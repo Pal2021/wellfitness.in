@@ -63,7 +63,7 @@ export default function OTPInput({ length = 6, onChange, error }) {
 
     const newOtp = [...otp];
     let focusIndex = 0;
-    
+
     for (let i = 0; i < length; i++) {
       if (typeof pasteData[i] !== 'undefined') {
         newOtp[i] = pasteData[i];
@@ -71,7 +71,7 @@ export default function OTPInput({ length = 6, onChange, error }) {
       }
     }
     setOtp(newOtp);
-    
+
     if (focusIndex < length - 1) {
       inputRefs.current[focusIndex + 1]?.focus();
     } else {
@@ -86,6 +86,9 @@ export default function OTPInput({ length = 6, onChange, error }) {
         <input
           key={index}
           ref={(ref) => (inputRefs.current[index] = ref)}
+          aria-label={`Verification digit ${index + 1} of ${length}`}
+          aria-invalid={!!error}
+          autoComplete={index === 0 ? "one-time-code" : "off"}
           type="text"
           inputMode="numeric"
           maxLength={1}
@@ -95,7 +98,7 @@ export default function OTPInput({ length = 6, onChange, error }) {
           onPaste={handlePaste}
           onFocus={(e) => {
             e.target.style.borderColor = 'var(--color-primary)';
-            e.target.style.boxShadow = '0 0 0 2px rgba(245,165,36,0.15)';
+            e.target.style.boxShadow = '0 0 0 2px rgba(96, 165, 250, 0.15)';
           }}
           onBlur={(e) => {
             e.target.style.borderColor = error ? 'var(--color-error)' : 'var(--color-border)';
@@ -114,12 +117,13 @@ export default function OTPInput({ length = 6, onChange, error }) {
 const styles = {
   container: {
     display: 'flex',
-    gap: '10px',
+    gap: '6px',
     justifyContent: 'center',
     margin: '8px 0',
   },
   box: {
-    width: '46px',
+    width: 'min(44px, 12vw)'
+    ,minWidth: 0,
     height: '56px',
     textAlign: 'center',
     fontSize: '24px',
@@ -128,7 +132,7 @@ const styles = {
     color: 'var(--color-text-primary)',
     backgroundColor: 'var(--color-bg-input)',
     border: '1px solid var(--color-border)',
-    borderRadius: '12px',
+    borderRadius: '6px',
     outline: 'none',
     transition: 'all 200ms ease',
     // Mobile responsive slightly tighter

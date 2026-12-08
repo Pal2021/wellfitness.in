@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate, useNavigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation } from "react-router-dom";
 import { AuthProvider, useAuth } from "./common/context/AuthContext";
 import { GoogleOAuthProvider } from "@react-oauth/google";
 import { Component, useEffect, useState } from "react";
@@ -47,7 +47,7 @@ function ProtectedRoute({ children }) {
   return children;
 }
 
-import { Menu } from "lucide-react";
+import AppHeader from "./common/components/AppHeader";
 
 // ──────────────────────────────────────────────
 // ProtectedLayout — responsive shell:
@@ -56,105 +56,24 @@ import { Menu } from "lucide-react";
 // ──────────────────────────────────────────────
 function ProtectedLayout({ children }) {
   const { isLoading } = useAuth();
-  const [isDesktop, setIsDesktop] = useState(() => window.innerWidth >= 768);
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => {
-    return localStorage.getItem("sidebar_collapsed") === "true";
+  const { pathname, hash } = useLocation();
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => localStorage.getItem("sidebar_collapsed") === "true");
+  const toggle = () => setIsSidebarCollapsed((previous) => {
+    localStorage.setItem("sidebar_collapsed", String(!previous));
+    return !previous;
   });
-
   useEffect(() => {
-    const mq = window.matchMedia("(min-width: 768px)");
-    const handler = (e) => setIsDesktop(e.matches);
-    mq.addEventListener("change", handler);
-    return () => mq.removeEventListener("change", handler);
-  }, []);
-
-  const handleToggleSidebar = () => {
-    setIsSidebarCollapsed((prev) => {
-      const next = !prev;
-      localStorage.setItem("sidebar_collapsed", String(next));
-      return next;
-    });
-  };
-
-  if (isLoading) {
-    return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="animate-spin w-8 h-8 border-4 border-[var(--color-primary)] border-t-transparent rounded-full" />
-      </div>
-    );
-  }
-
-  /* ── Desktop shell ── */
-  if (isDesktop) {
-    return (
-      <div style={{ display: "flex", minHeight: "100vh", background: "#0a0a0a", position: "relative" }}>
-        {/* Sticky sidebar */}
-        <SideNav isCollapsed={isSidebarCollapsed} onToggle={handleToggleSidebar} />
-
-        {/* Floating toggle button when sidebar is collapsed */}
-        {isSidebarCollapsed && (
-          <button
-            onClick={handleToggleSidebar}
-            aria-label="Expand sidebar"
-            style={{
-              position: "fixed",
-              top: "16px",
-              left: "16px",
-              zIndex: 99,
-              width: "40px",
-              height: "40px",
-              borderRadius: "12px",
-              background: "rgba(20, 20, 20, 0.8)",
-              backdropFilter: "blur(12px)",
-              border: "1px solid rgba(255, 255, 255, 0.08)",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              cursor: "pointer",
-              color: "#ffffff",
-              boxShadow: "0 4px 20px rgba(0, 0, 0, 0.4)",
-              transition: "all 200ms ease",
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.background = "rgba(245, 158, 11, 0.15)";
-              e.currentTarget.style.borderColor = "var(--color-primary)";
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.background = "rgba(20, 20, 20, 0.8)";
-              e.currentTarget.style.borderColor = "rgba(255, 255, 255, 0.08)";
-            }}
-          >
-            <Menu size={20} />
-          </button>
-        )}
-
-        {/* Page content — scrollable, full remaining width */}
-        <main
-          style={{
-            flex: 1,
-            minHeight: "100vh",
-            overflowY: "auto",
-            background: "var(--color-bg-primary)",
-            transition: "all 300ms cubic-bezier(0.4, 0, 0.2, 1)",
-          }}
-        >
-          {children}
-        </main>
-      </div>
-    );
-  }
-
-  /* ── Mobile shell ── */
-  return (
-    <>
-      {children}
-      <BottomNav />
-    </>
-  );
+    if (hash) requestAnimationFrame(() => document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' }));
+  }, [pathname, hash]);
+  if (isLoading) return <div role="status" className="p-6 text-muted">Loading your account…</div>;
+  return <div className={`app-shell${isSidebarCollapsed ? ' sidebar-collapsed' : ''}${pathname === '/workout/log' ? ' workout-focus' : ''}`}>
+    <a href="#app-content" className="skip-link">Skip to content</a>
+    <SideNav isCollapsed={isSidebarCollapsed} onToggle={toggle} />
+    <div className="app-workspace"><AppHeader /><div id="app-content" tabIndex={-1} className="app-content">{children}</div></div>
+    <BottomNav />
+  </div>;
 }
 
-
-// ──────────────────────────────────────────────
 function FeaturePage({ children }) {
   const { isAuthenticated } = useAuth();
   return <ProtectedLayout>{isAuthenticated ? children : <GuestPreview />}</ProtectedLayout>;
@@ -309,10 +228,10 @@ class AppErrorBoundary extends Component {
   render() {
     if (this.state.hasError) {
       return (
-        <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[#111] px-6 text-center text-white">
+        <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-panel px-6 text-center text-ink">
           <h1 className="text-2xl font-bold">Something went wrong</h1>
-          <p className="max-w-md text-sm text-white/60">The page could not be displayed. Reload it to try again.</p>
-          <button onClick={() => window.location.reload()} className="rounded-xl bg-amber-500 px-5 py-3 font-bold text-black">Reload page</button>
+          <p className="max-w-md text-sm text-muted">The page could not be displayed. Reload it to try again.</p>
+          <button onClick={() => window.location.reload()} className="rounded-xl bg-brand px-5 py-3 font-bold text-onbrand">Reload page</button>
         </div>
       );
     }

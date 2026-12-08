@@ -11,7 +11,7 @@ const PHASES = {
     desc: 'Track workouts, manage splits, log sets with weights & reps, view history, and hit new PRs.',
     features: [
       { emoji: '💪', label: 'Start Workout', desc: 'Log sets, weights, reps — with PR detection', path: '/workout' },
-      { emoji: '📋', label: 'My Split', desc: 'View/change splits, add/remove exercises per day', path: '/split' },
+      { emoji: '📋', label: 'Training plan', desc: 'View/change splits, add/remove exercises per day', path: '/split' },
       { emoji: '📚', label: 'Exercise Library', desc: '55+ exercises, search, filter, add custom exercises', path: '/exercises' },
       { emoji: '📖', label: 'Workout History', desc: 'View all past sessions with dates, exercises, sets', path: '/history' },
       { emoji: '👤', label: 'Profile', desc: 'Goals, body stats, settings, personal records', path: '/profile' },

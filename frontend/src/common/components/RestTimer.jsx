@@ -6,7 +6,7 @@
  * @param {Function} [props.onComplete] - Callback when timer finishes
  * @param {string} [props.className]
  */
-export default function RestTimer({ seconds, onComplete, className = '' }) {
+export default function RestTimer({ seconds, className = '' }) {
   // TODO: Implement countdown logic with useEffect + useState
   return (
     <div className={`rest-timer ${className}`}>

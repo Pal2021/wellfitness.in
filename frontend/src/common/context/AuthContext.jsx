@@ -181,6 +181,8 @@ export function AuthProvider({ children }) {
  *
  * @returns {{ user: Object|null, token: string|null, isLoading: boolean, isAuthenticated: boolean, login: Function, logout: Function, updateUser: Function }}
  */
+// Context and its hook are intentionally co-located; the provider API is stable.
+// eslint-disable-next-line react-refresh/only-export-components
 export function useAuth() {
   const context = useContext(AuthContext);
   if (!context) {

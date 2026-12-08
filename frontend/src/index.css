@@ -19,3 +19,5 @@
 
 /* Responsive overrides for tablet & desktop */
 @import "./assets/styles/responsive.css";
+
+@import "./assets/styles/application.css";

@@ -147,7 +147,7 @@ export default function OnboardingScreen() {
 
   return (
     <div style={S.page} data-page="onboarding">
-      
+
       {/* ── Progress Bar ── */}
       {step < 7 && (
         <div style={S.progressBarContainer}>
@@ -171,7 +171,7 @@ export default function OnboardingScreen() {
 
       {/* ── Scrollable Content Area ── */}
       <div style={S.container} data-container="onboarding">
-        
+
         {/* STEP 1 */}
         {step === 1 && (
           <div className={getTransClass()}>
@@ -185,17 +185,18 @@ export default function OnboardingScreen() {
                 return (
                   <button
                     key={opt.id}
+                    aria-pressed={isSel}
                     onClick={() => setFormData({ ...formData, goal: opt.id })}
                     style={{ ...S.optionCard, ...(isSel ? S.optionCardSelected : {}) }}
                   >
                     <Icon
                       size={28}
                       color={isSel ? 'var(--color-primary)' : 'var(--color-text-muted)'}
-                      style={{ marginBottom: '16px' }}
+                      style={{ float: 'left', marginRight: '12px' }}
                     />
                     <h3 style={{ ...S.cardTitle, ...(isSel ? S.cardTitleSelected : {}) }}>{opt.title}</h3>
                     <p style={isSel ? S.cardDescSelected : S.cardDesc}>{opt.desc}</p>
-                    
+
                     {isSel && (
                       <div style={S.checkmarkPos}>
                         <Check size={20} strokeWidth={3} color="var(--color-primary)" />
@@ -220,6 +221,7 @@ export default function OnboardingScreen() {
                 return (
                   <button
                     key={opt.id}
+                    aria-pressed={isSel}
                     onClick={() => setFormData({ ...formData, experience: opt.id })}
                     style={{ ...S.optionCard, ...(isSel ? S.optionCardSelected : {}) }}
                   >
@@ -329,7 +331,7 @@ export default function OnboardingScreen() {
                       <p style={isSel ? S.cardDescSelected : S.cardDesc}>
                         {tpl.description || 'Complete muscle development protocol'}
                       </p>
-                      
+
                       {isSel && (
                         <div style={S.checkmarkPosCenter}>
                           <Check size={20} strokeWidth={3} color="var(--color-primary)" />
@@ -356,6 +358,7 @@ export default function OnboardingScreen() {
                 return (
                   <button
                     key={opt.id}
+                    aria-pressed={isSel}
                     onClick={() => setFormData({ ...formData, notificationTime: opt.defaultTime })}
                     style={{ ...S.timeBlockRow, ...(isSel ? S.optionCardSelected : {}) }}
                   >
@@ -402,9 +405,9 @@ export default function OnboardingScreen() {
               </div>
             </div>
 
-            <h1 style={{ ...S.title, marginBottom: '12px' }}>You're all set!</h1>
+            <h1 style={{ ...S.title, marginBottom: '12px' }}>{submitError ? 'Your plan needs another try.' : 'Creating your plan…'}</h1>
             <p style={{ ...S.subtitle, maxWidth: '280px', margin: '0 auto 40px' }}>
-              Your personalized fitness plan is ready. Let's get to work.
+              {submitError ? 'Your selections are kept. Try saving again.' : 'Saving your goals, measurements, and training preferences.'}
             </p>
 
             {submitError && (
@@ -412,14 +415,14 @@ export default function OnboardingScreen() {
                 {submitError}
               </div>
             )}
-            
+
             <div style={S.tagsWrapper}>
               <span style={S.badgeOutline}>{formData.goal.replace('_', ' ')}</span>
               <span style={S.badgeOutline}>{formData.experience}</span>
               <span style={S.badgeOutline}>{formData.daysPerWeek} DAYS</span>
               <span style={S.badgeOutline}>{formData.bodyweightKg} KG</span>
             </div>
-            
+
             {submitError && !isSubmitLoading && (
               <button onClick={submitOnboarding} style={S.actionBtn}>
                 Retry Setup
@@ -441,7 +444,7 @@ export default function OnboardingScreen() {
                 ...( !canProceed() ? S.actionBtnDisabled : {} ),
               }}
             >
-              {step === 6 ? 'Create Plan' : 'Continue'}
+              {step === 6 ? 'Create my plan' : 'Continue'}
             </button>
           </div>
         </div>
@@ -456,7 +459,7 @@ export default function OnboardingScreen() {
 const S = {
   page: {
     position: 'relative',
-    minHeight: '100vh',
+    minHeight: '100dvh',
     background: 'var(--color-bg-primary)',
     color: 'var(--color-text-primary)',
     fontFamily: 'var(--font-sans)',
@@ -491,7 +494,7 @@ const S = {
   },
   container: {
     position: 'relative',
-    height: '100vh',
+    height: '100dvh',
     width: '100%',
     maxWidth: '430px',
     margin: '0 auto',
@@ -503,8 +506,8 @@ const S = {
   },
   title: {
     fontFamily: 'var(--font-display)',
-    fontSize: 'clamp(2rem, 8vw, 2.5rem)',
-    fontWeight: 'var(--font-extrabold)',
+    fontSize: '28px',
+    fontWeight: 'var(--font-semibold)',
     letterSpacing: '-0.02em',
     color: 'var(--color-text-primary)',
     marginBottom: '8px',
@@ -517,12 +520,12 @@ const S = {
   listGroup: {
     display: 'flex',
     flexDirection: 'column',
-    gap: '16px',
+    gap: '12px',
   },
   optionCard: {
     position: 'relative',
     width: '100%',
-    padding: '24px',
+    padding: '16px',
     paddingRight: '48px',
     borderRadius: 'var(--radius-2xl)',
     background: 'var(--color-bg-card)',
@@ -532,12 +535,12 @@ const S = {
     cursor: 'pointer',
   },
   optionCardSelected: {
-    background: 'var(--color-bg-elevated)', // typically subtly lighter to match active states
+    background: 'var(--color-selected)',
     borderColor: 'var(--color-primary)',
     boxShadow: '0 0 0 1px var(--color-primary)',
   },
   cardTitle: {
-    fontSize: 'var(--text-xl)',
+    fontSize: 'var(--text-base)',
     fontWeight: 'var(--font-bold)',
     color: 'var(--color-text-primary)',
     marginBottom: '4px',
@@ -579,7 +582,7 @@ const S = {
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    fontSize: 'var(--text-xl)',
+    fontSize: 'var(--text-base)',
     fontWeight: 'var(--font-bold)',
     background: 'var(--color-bg-card)',
     color: 'var(--color-text-secondary)',
@@ -611,7 +614,7 @@ const S = {
   timeBlockRow: {
     display: 'flex',
     alignItems: 'center',
-    gap: '16px',
+    gap: '12px',
     width: '100%',
     padding: '16px',
     borderRadius: 'var(--radius-xl)',
@@ -646,7 +649,7 @@ const S = {
     width: '100%',
     textAlign: 'center',
     fontSize: '36px',
-    fontWeight: 'var(--font-extrabold)',
+    fontWeight: 'var(--font-semibold)',
     background: 'transparent',
     border: 'none',
     color: 'var(--color-text-primary)',
@@ -654,7 +657,7 @@ const S = {
     fontFamily: 'var(--font-sans)',
   },
   errorBanner: {
-    padding: '24px',
+    padding: '16px',
     borderRadius: 'var(--radius-2xl)',
     background: 'rgba(239, 68, 68, 0.1)',
     border: '1px solid rgba(239, 68, 68, 0.2)',
@@ -684,7 +687,7 @@ const S = {
     flexDirection: 'column',
     alignItems: 'center',
     justifyContent: 'center',
-    padding: '24px',
+    padding: '16px',
     textAlign: 'center',
     zIndex: 50,
   },
@@ -730,8 +733,8 @@ const S = {
     bottom: 0,
     left: 0,
     right: 0,
-    padding: '24px',
-    backgroundImage: 'linear-gradient(to top, var(--color-bg-primary) 50%, transparent 100%)',
+    padding: '16px',
+    background: 'var(--color-bg-primary)',
     zIndex: 50,
   },
   actionBtn: {

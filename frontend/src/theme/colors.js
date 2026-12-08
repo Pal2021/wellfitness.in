@@ -1,52 +1,12 @@
-/**
- * Brand color tokens
- * Mirror the CSS custom properties in theme.css for JS-side usage
- */
-
+// CSS is the single source of truth, including light-mode overrides.
+const token = (name) => `var(--color-${name})`;
 export const colors = {
-  primary: {
-    DEFAULT: '#6C63FF',
-    light: '#8B85FF',
-    dark: '#4A42DB',
-  },
-  secondary: {
-    DEFAULT: '#00D9A6',
-    light: '#33E4BC',
-    dark: '#00B88A',
-  },
-  accent: {
-    DEFAULT: '#FF6B6B',
-    light: '#FF9494',
-    dark: '#E04848',
-  },
-  bg: {
-    primary: '#0F0F1A',
-    secondary: '#1A1A2E',
-    tertiary: '#252542',
-    card: '#1E1E36',
-    elevated: '#2A2A4A',
-  },
-  surface: '#16162B',
-  border: {
-    DEFAULT: '#2E2E52',
-    light: '#3D3D6B',
-  },
-  text: {
-    primary: '#FFFFFF',
-    secondary: '#A0A0C0',
-    muted: '#6B6B8D',
-    inverse: '#0F0F1A',
-  },
-  semantic: {
-    success: '#22C55E',
-    warning: '#F59E0B',
-    error: '#EF4444',
-    info: '#3B82F6',
-  },
+  primary: { DEFAULT: token('primary'), light: token('primary-light'), dark: token('primary-dark') },
+  secondary: { DEFAULT: token('secondary'), light: token('secondary-light'), dark: token('secondary-dark') },
+  accent: { DEFAULT: token('ai'), light: token('ai'), dark: token('ai') },
+  bg: { primary: token('bg-primary'), secondary: token('bg-secondary'), tertiary: token('bg-tertiary'), card: token('bg-card'), elevated: token('bg-elevated') },
+  surface: token('surface'), border: { DEFAULT: token('border'), light: token('border-light') },
+  text: { primary: token('text-primary'), secondary: token('text-secondary'), muted: token('text-muted'), inverse: token('on-primary') },
+  semantic: { success: token('success'), warning: token('warning'), error: token('error'), info: token('primary') },
 };
-
-export const gradients = {
-  primary: `linear-gradient(135deg, ${colors.primary.DEFAULT}, ${colors.secondary.DEFAULT})`,
-  accent: `linear-gradient(135deg, ${colors.accent.DEFAULT}, ${colors.primary.DEFAULT})`,
-  dark: `linear-gradient(180deg, ${colors.bg.primary}, ${colors.bg.secondary})`,
-};
+export const gradients = { primary: token('primary'), accent: token('ai'), dark: token('bg-primary') };

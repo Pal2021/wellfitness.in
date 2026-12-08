@@ -50,6 +50,8 @@ export default function AppInput({
         <input
           id={inputId}
           name={name}
+          aria-invalid={!!error}
+          aria-describedby={error ? `${inputId}-error` : undefined}
           type={type}
           value={value}
           onChange={onChange}
@@ -65,7 +67,7 @@ export default function AppInput({
             fontFamily: 'var(--font-sans)',
             color: 'var(--color-text-primary)',
             backgroundColor: 'var(--color-bg-tertiary)',
-            border: `1.5px solid ${error ? 'var(--color-error)' : 'var(--color-border)'}`,
+            border: `1.5px solid ${error ? 'var(--color-error)' : 'var(--color-border-interactive)'}`,
             borderRadius: 'var(--radius-lg)',
             outline: 'none',
             transition: 'all 200ms ease',
@@ -75,11 +77,11 @@ export default function AppInput({
           onFocus={(e) => {
             if (!error) {
               e.target.style.borderColor = 'var(--color-primary)';
-              e.target.style.boxShadow = '0 0 0 3px rgba(249, 115, 22, 0.15)';
+              e.target.style.boxShadow = '0 0 0 3px rgba(96, 165, 250, 0.15)';
             }
           }}
           onBlur={(e) => {
-            e.target.style.borderColor = error ? 'var(--color-error)' : 'var(--color-border)';
+            e.target.style.borderColor = error ? 'var(--color-error)' : 'var(--color-border-interactive)';
             e.target.style.boxShadow = 'none';
           }}
           {...rest}
@@ -99,6 +101,7 @@ export default function AppInput({
       {/* Error message */}
       {error && (
         <p
+          id={`${inputId}-error`} role="alert"
           className="text-xs animate-fade-in-up"
           style={{
             color: 'var(--color-error)',

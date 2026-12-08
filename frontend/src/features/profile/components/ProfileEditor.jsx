@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import useDialogFocus from '../../../common/hooks/useDialogFocus';
+import { useRef, useState } from 'react';
 import { X } from 'lucide-react';
 
 const fields = {
@@ -10,7 +11,7 @@ const fields = {
   units: { title: 'Display units', description: 'Choose how measurements appear on your profile.' },
 };
 
-const inputClass = 'mt-2 min-h-12 w-full rounded-xl border px-4 text-sm outline-none focus:border-amber-500';
+const inputClass = 'mt-2 min-h-12 w-full rounded-xl border px-4 text-sm outline-none focus:border-brand';
 const inputStyle = { background: 'var(--color-bg-input)', borderColor: 'var(--color-border)', color: 'var(--color-text-primary)' };
 
 function initialValues(user) {
@@ -32,6 +33,8 @@ function initialValues(user) {
 export default function ProfileEditor({ type, user, saving, error, onSave, onClose }) {
   const [draft, setDraft] = useState(() => initialValues(user));
   const [localError, setLocalError] = useState('');
+  const dialogRef = useRef(null);
+  useDialogFocus(dialogRef, onClose, saving);
   const set = (key, value) => setDraft((current) => ({ ...current, [key]: value }));
 
   const submit = (event) => {
@@ -64,9 +67,9 @@ export default function ProfileEditor({ type, user, saving, error, onSave, onClo
 
   return (
     <div className="fixed inset-0 z-[120] flex items-end justify-center bg-black/70 p-0 sm:items-center sm:p-4" onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) onClose(); }}>
-      <section role="dialog" aria-modal="true" aria-labelledby="profile-editor-title" onKeyDown={(event) => { if (event.key === 'Escape' && !saving) onClose(); }} className="max-h-[90dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-3xl border p-5 shadow-2xl sm:rounded-3xl sm:p-7" style={{ background: 'var(--color-bg-card)', borderColor: 'var(--color-border)' }}>
+      <section ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="profile-editor-title" className="max-h-[90dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-xl border p-5  sm:rounded-xl sm:p-7" style={{ background: 'var(--color-bg-card)', borderColor: 'var(--color-border)' }}>
         <div className="mb-6 flex items-start justify-between gap-4">
-          <div><p className="text-[11px] font-extrabold uppercase tracking-widest text-amber-500">Profile settings</p><h2 id="profile-editor-title" className="mt-1 text-2xl font-black" style={{ color: 'var(--color-text-primary)' }}>{fields[type].title}</h2><p className="mt-2 text-sm" style={{ color: 'var(--color-text-secondary)' }}>{fields[type].description}</p></div>
+          <div><p className="text-[11px] font-semibold uppercase tracking-widest text-brand">Profile settings</p><h2 id="profile-editor-title" className="mt-1 text-2xl font-semibold" style={{ color: 'var(--color-text-primary)' }}>{fields[type].title}</h2><p className="mt-2 text-sm" style={{ color: 'var(--color-text-secondary)' }}>{fields[type].description}</p></div>
           <button type="button" onClick={onClose} disabled={saving} aria-label="Close settings" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border" style={{ borderColor: 'var(--color-border)' }}><X size={20} /></button>
         </div>
 
@@ -83,15 +86,15 @@ export default function ProfileEditor({ type, user, saving, error, onSave, onClo
           {type === 'height' && label(`Height (${user?.unitsHeight === 'IN' ? 'in' : 'cm'})`, <input autoFocus required type="number" min="1" max="250" step={user?.unitsHeight === 'IN' ? '0.1' : '1'} inputMode="decimal" value={draft.height} onChange={(event) => set('height', event.target.value)} className={inputClass} style={inputStyle} />)}
           {type === 'reminder' && <>
             {label('Preferred workout time', <input autoFocus type="time" value={draft.notificationTime} onChange={(event) => set('notificationTime', event.target.value)} className={inputClass} style={inputStyle} />)}
-            <button type="button" onClick={() => set('notificationTime', '')} className="text-sm font-bold text-amber-500">Clear time</button>
+            <button type="button" onClick={() => set('notificationTime', '')} className="text-sm font-bold text-brand">Clear time</button>
             <p className="text-xs leading-relaxed" style={{ color: 'var(--color-text-secondary)' }}>This saves your preferred time. Device notifications are not enabled yet.</p>
           </>}
           {type === 'units' && <div className="grid grid-cols-2 gap-3">
             {label('Weight', <select autoFocus value={draft.unitsWeight} onChange={(event) => set('unitsWeight', event.target.value)} className={inputClass} style={inputStyle}><option value="KG">Kilograms (kg)</option><option value="LB">Pounds (lb)</option></select>)}
             {label('Height', <select value={draft.unitsHeight} onChange={(event) => set('unitsHeight', event.target.value)} className={inputClass} style={inputStyle}><option value="CM">Centimetres (cm)</option><option value="IN">Inches (in)</option></select>)}
           </div>}
-          {(localError || error) && <p role="alert" className="rounded-xl bg-red-500/10 px-4 py-3 text-sm text-red-400">{localError || error}</p>}
-          <div className="flex gap-3 pt-2"><button type="button" onClick={onClose} disabled={saving} className="min-h-12 flex-1 rounded-xl border text-sm font-bold" style={{ borderColor: 'var(--color-border)', color: 'var(--color-text-primary)' }}>Cancel</button><button type="submit" disabled={saving} className="min-h-12 flex-1 rounded-xl bg-amber-500 px-4 text-sm font-extrabold text-black transition hover:bg-amber-400 disabled:opacity-60">{saving ? 'Saving…' : 'Save changes'}</button></div>
+          {(localError || error) && <p role="alert" className="rounded-xl bg-negative/10 px-4 py-3 text-sm text-negative">{localError || error}</p>}
+          <div className="flex gap-3 pt-2"><button type="button" onClick={onClose} disabled={saving} className="min-h-12 flex-1 rounded-xl border text-sm font-bold" style={{ borderColor: 'var(--color-border)', color: 'var(--color-text-primary)' }}>Cancel</button><button type="submit" disabled={saving} className="min-h-12 flex-1 rounded-xl bg-brand px-4 text-sm font-semibold text-onbrand transition hover:bg-brand-hover disabled:opacity-60">{saving ? 'Saving…' : 'Save changes'}</button></div>
         </form>
       </section>
     </div>

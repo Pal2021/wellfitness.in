@@ -1,16 +1,19 @@
+import useDialogFocus from '../../../common/hooks/useDialogFocus';
 import { useEffect, useRef, useState } from 'react';
 import { Sparkles, Trash2, X } from 'lucide-react';
 import { estimateMealNutrition } from '../../../services/apiClient';
 
 const fieldStyle = { background: 'var(--color-bg-input)', borderColor: 'var(--color-border)', color: 'var(--color-text-primary)' };
-const fieldClass = 'mt-2 min-h-12 w-full rounded-xl border px-4 text-sm outline-none focus:border-amber-500';
+const fieldClass = 'mt-2 min-h-12 w-full rounded-xl border px-4 text-sm outline-none focus:border-brand';
 
 function Dialog({ title, description, children, onClose, busy }) {
+  const dialogRef = useRef(null);
+  useDialogFocus(dialogRef, onClose, busy);
   return (
     <div className="fixed inset-0 z-[120] flex items-end justify-center bg-black/70 sm:items-center sm:p-4" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) onClose(); }}>
-      <section role="dialog" aria-modal="true" aria-labelledby="diet-dialog-title" onKeyDown={(event) => { if (event.key === 'Escape' && !busy) onClose(); }} className="max-h-[92dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-3xl border p-5 shadow-2xl sm:rounded-3xl sm:p-7" style={{ background: 'var(--color-bg-card)', borderColor: 'var(--color-border)', color: 'var(--color-text-primary)' }}>
+      <section ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="diet-dialog-title" className="max-h-[92dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-xl border p-5  sm:rounded-xl sm:p-7" style={{ background: 'var(--color-bg-card)', borderColor: 'var(--color-border)', color: 'var(--color-text-primary)' }}>
         <div className="mb-6 flex items-start justify-between gap-4">
-          <div><p className="text-[11px] font-extrabold uppercase tracking-widest text-amber-500">Diet diary</p><h2 id="diet-dialog-title" className="mt-1 text-2xl font-black">{title}</h2><p className="mt-1 text-sm" style={{ color: 'var(--color-text-secondary)' }}>{description}</p></div>
+          <div><p className="text-[11px] font-semibold uppercase tracking-widest text-brand">Nutrition</p><h2 id="diet-dialog-title" className="mt-1 text-2xl font-semibold">{title}</h2><p className="mt-1 text-sm" style={{ color: 'var(--color-text-secondary)' }}>{description}</p></div>
           <button type="button" disabled={busy} onClick={onClose} aria-label="Close" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border" style={{ borderColor: 'var(--color-border)' }}><X size={20} /></button>
         </div>
         {children}
@@ -93,6 +96,7 @@ export function MealEditor({ entry, mealType, initialName = '', date, busy, erro
 
   const submit = (event) => {
     event.preventDefault();
+    if (busy || estimatePending.current) return;
     const calories = Number(form.calories);
     if (!form.foodName.trim() || form.calories === '' || !Number.isInteger(calories) || calories < 0 || calories > 10000) {
       setLocalError('Enter a food name and calories between 0 and 10,000.');
@@ -106,18 +110,18 @@ export function MealEditor({ entry, mealType, initialName = '', date, busy, erro
       fatGrams: optionalNumber(form.fatGrams) });
   };
 
-  return <Dialog title={entry ? 'Edit food' : 'Log food'} description="Enter values from the serving you ate. Macros are optional." busy={busy} onClose={onClose}>
+  return <Dialog title={entry ? 'Edit food' : 'Log food'} description="Enter values from the serving you ate. Macros are optional." busy={busy} onClose={() => { if (revision.current === 0 || window.confirm("Discard unsaved meal changes?")) onClose(); }}>
     <form onSubmit={submit} className="space-y-4">
       <Field label="Meal"><select value={form.mealType} onChange={(event) => set('mealType', event.target.value)} className={fieldClass} style={fieldStyle}>{['BREAKFAST', 'LUNCH', 'DINNER', 'SNACK'].map((type) => <option key={type} value={type}>{type[0] + type.slice(1).toLowerCase()}</option>)}</select></Field>
       <Field label="Food name"><input autoFocus required maxLength={120} placeholder="e.g. Oats with milk" value={form.foodName} onChange={(event) => set('foodName', event.target.value)} className={fieldClass} style={fieldStyle} /></Field>
       <Field label="Serving (optional for manual entry)"><input maxLength={80} placeholder="e.g. Entire omelette made with 6 eggs" value={form.serving} onChange={(event) => set('serving', event.target.value)} className={fieldClass} style={fieldStyle} /></Field>
       <Field label="Ingredients / remarks (optional)"><textarea maxLength={1000} rows={3} placeholder="e.g. 6 large eggs, 1 tsp butter, 50 g onion, 30 g cheese. Include quantities and cooking method." value={form.remarks} onChange={(event) => set('remarks', event.target.value)} className={`${fieldClass} py-3`} style={fieldStyle} /></Field>
       <div className="space-y-2 rounded-xl border border-violet-500/20 bg-violet-500/5 p-3">
-        <button type="button" onClick={estimate} disabled={busy || estimating} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-violet-500 px-4 text-sm font-extrabold text-white hover:bg-violet-400 disabled:opacity-60"><Sparkles size={17} aria-hidden="true" />{estimating ? 'Estimating nutrition…' : 'Estimate nutrition with AI'}</button>
-        <p className="text-xs leading-relaxed" style={{ color: 'var(--color-text-secondary)' }}>Optional: sends food name, serving, and remarks to Azure AI. Replaces the four nutrition values, but never saves automatically. AI estimates are not exact; you can always enter or edit values yourself.</p>
-        {estimating && <p role="status" className="text-xs text-violet-400">You can keep editing or save manually. Your edits will not be overwritten.</p>}
-        {estimateMessage && <p role="status" className="text-xs text-violet-400">{estimateMessage}</p>}
-        {estimateError && <p role="alert" className="text-xs text-red-400">{estimateError} Your existing values are unchanged; you can still enter and save them manually.</p>}
+        <button type="button" onClick={estimate} disabled={busy || estimating} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-coach-panel px-4 text-sm font-semibold text-ink hover:bg-elevated disabled:opacity-60"><Sparkles size={17} aria-hidden="true" />{estimating ? 'Estimating nutrition…' : 'Estimate nutrition with AI'}</button>
+        <p className="text-xs leading-relaxed" style={{ color: 'var(--color-text-secondary)' }}>Estimates are approximate and remain editable. Review the values before saving. You can always enter nutrition manually.</p>
+        {estimating && <p role="status" className="text-xs text-coach">You can keep editing. Your edits will not be overwritten.</p>}
+        {estimateMessage && <p role="status" className="text-xs text-coach">{estimateMessage}</p>}
+        {estimateError && <p role="alert" className="text-xs text-negative">{estimateError} Your existing values are unchanged; you can still enter and save them manually.</p>}
       </div>
       <NumberField label="Calories (kcal)" value={form.calories} onChange={(value) => set('calories', value)} required max={10000} step="1" />
       <div className="grid grid-cols-3 gap-3">
@@ -126,9 +130,9 @@ export function MealEditor({ entry, mealType, initialName = '', date, busy, erro
         <NumberField label="Fat (g)" value={form.fatGrams} onChange={(value) => set('fatGrams', value)} />
       </div>
       <p className="text-xs leading-relaxed" style={{ color: 'var(--color-text-secondary)' }}>Daily macro totals include only values you enter.</p>
-      {(localError || error) && <p role="alert" className="rounded-xl bg-red-500/10 px-4 py-3 text-sm text-red-400">{localError || error}</p>}
-      {entry && <div className="pt-1">{confirmDelete ? <div className="flex items-center justify-between gap-3 rounded-xl border border-red-500/30 bg-red-500/5 p-3"><span className="text-xs">Delete this food entry?</span><button type="button" disabled={busy} onClick={onDelete} className="text-sm font-bold text-red-500">Confirm delete</button></div> : <button type="button" onClick={() => setConfirmDelete(true)} className="inline-flex items-center gap-2 text-sm font-bold text-red-500"><Trash2 size={16} /> Delete entry</button>}</div>}
-      <div className="flex gap-3 pt-2"><button type="button" disabled={busy} onClick={onClose} className="min-h-12 flex-1 rounded-xl border text-sm font-bold" style={{ borderColor: 'var(--color-border)' }}>Cancel</button><button type="submit" disabled={busy} className="min-h-12 flex-1 rounded-xl bg-amber-500 text-sm font-extrabold text-black disabled:opacity-60">{busy ? 'Saving…' : 'Save food'}</button></div>
+      {(localError || error) && <p role="alert" className="rounded-xl bg-negative/10 px-4 py-3 text-sm text-negative">{localError || error}</p>}
+      {entry && <div className="pt-1">{confirmDelete ? <div className="flex items-center justify-between gap-3 rounded-xl border border-negative/30 bg-negative/5 p-3"><span className="text-xs">Delete this food entry?</span><button type="button" disabled={busy} onClick={onDelete} className="text-sm font-bold text-negative">Confirm delete</button></div> : <button type="button" onClick={() => setConfirmDelete(true)} className="inline-flex items-center gap-2 text-sm font-bold text-negative"><Trash2 size={16} /> Delete entry</button>}</div>}
+      <div className="flex gap-3 pt-2"><button type="button" disabled={busy} onClick={onClose} className="min-h-12 flex-1 rounded-xl border text-sm font-bold" style={{ borderColor: 'var(--color-border)' }}>Cancel</button><button type="submit" disabled={busy} className="min-h-12 flex-1 rounded-xl bg-brand text-sm font-semibold text-onbrand disabled:opacity-60">{busy ? 'Saving…' : 'Save meal'}</button></div>
     </form>
   </Dialog>;
 }
@@ -145,6 +149,7 @@ export function TargetEditor({ targets, busy, error, onSave, onClose }) {
 
   const submit = (event) => {
     event.preventDefault();
+    if (busy) return;
     onSave({ calories: toValue(form.calories), proteinGrams: toValue(form.proteinGrams),
       carbsGrams: toValue(form.carbsGrams), fatGrams: toValue(form.fatGrams) });
   };
@@ -158,8 +163,8 @@ export function TargetEditor({ targets, busy, error, onSave, onClose }) {
         <NumberField label="Fat (g)" value={form.fatGrams} onChange={(value) => set('fatGrams', value)} min="0.1" />
       </div>
       <p className="text-xs leading-relaxed" style={{ color: 'var(--color-text-secondary)' }}>These are tracking preferences, not a recommended diet. Clearing all fields removes your targets.</p>
-      {error && <p role="alert" className="rounded-xl bg-red-500/10 px-4 py-3 text-sm text-red-400">{error}</p>}
-      <div className="flex gap-3 pt-2"><button type="button" disabled={busy} onClick={onClose} className="min-h-12 flex-1 rounded-xl border text-sm font-bold" style={{ borderColor: 'var(--color-border)' }}>Cancel</button><button type="submit" disabled={busy} className="min-h-12 flex-1 rounded-xl bg-amber-500 text-sm font-extrabold text-black disabled:opacity-60">{busy ? 'Saving…' : 'Save targets'}</button></div>
+      {error && <p role="alert" className="rounded-xl bg-negative/10 px-4 py-3 text-sm text-negative">{error}</p>}
+      <div className="flex gap-3 pt-2"><button type="button" disabled={busy} onClick={onClose} className="min-h-12 flex-1 rounded-xl border text-sm font-bold" style={{ borderColor: 'var(--color-border)' }}>Cancel</button><button type="submit" disabled={busy} className="min-h-12 flex-1 rounded-xl bg-brand text-sm font-semibold text-onbrand disabled:opacity-60">{busy ? 'Saving…' : 'Save targets'}</button></div>
     </form>
   </Dialog>;
 }

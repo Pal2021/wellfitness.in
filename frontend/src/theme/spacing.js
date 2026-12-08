@@ -21,18 +21,11 @@ export const spacing = {
 
 export const borderRadius = {
   sm: '0.375rem',
-  md: '0.5rem',
-  lg: '0.75rem',
-  xl: '1rem',
-  '2xl': '1.5rem',
+  md: '10px',
+  lg: '10px',
+  xl: '10px',
+  '2xl': '10px',
   full: '9999px',
 };
 
-export const shadows = {
-  sm: '0 1px 2px rgba(0, 0, 0, 0.3)',
-  md: '0 4px 6px -1px rgba(0, 0, 0, 0.4)',
-  lg: '0 10px 15px -3px rgba(0, 0, 0, 0.5)',
-  xl: '0 20px 25px -5px rgba(0, 0, 0, 0.5)',
-  glow: '0 0 20px rgba(108, 99, 255, 0.3)',
-  glowAccent: '0 0 20px rgba(255, 107, 107, 0.3)',
-};
+export const shadows = { sm: 'none', md: 'none', lg: 'none', xl: 'none', glow: 'none', glowAccent: 'none' };

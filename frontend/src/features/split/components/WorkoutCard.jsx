@@ -10,21 +10,21 @@ export default function WorkoutCard({ dayName, muscleGroups, dayId }) {
 
   return (
     <div
-      className="p-5 rounded-[16px] flex items-center justify-between shadow-2xl relative overflow-hidden"
+      className="p-5 rounded-xl flex items-center justify-between  relative overflow-hidden"
       style={{
         background: "rgba(255, 255, 255, 0.03)",
         border: "1px solid rgba(255, 255, 255, 0.08)",
       }}
     >
       {/* Background Accent Blur */}
-      <div 
+      <div
         className="absolute -top-10 -left-10 w-32 h-32 rounded-full blur-3xl opacity-20 pointer-events-none"
         style={{ background: "var(--color-primary)" }}
       />
-      
+
       <div className="flex flex-col relative z-10">
         <h3
-          className="text-xl font-extrabold tracking-tight"
+          className="text-xl font-semibold tracking-tight"
           style={{ color: "var(--color-text-primary)" }}
         >
           {dayName || "Workout"}
@@ -43,7 +43,7 @@ export default function WorkoutCard({ dayName, muscleGroups, dayId }) {
         style={{
           background: "linear-gradient(135deg, #f59e0b, #d97706)",
           color: "black",
-          boxShadow: "0 4px 14px rgba(245, 158, 11, 0.3)",
+          boxShadow: "0 4px 14px rgba(96, 165, 250, 0.3)",
         }}
       >
         <span>Start</span>

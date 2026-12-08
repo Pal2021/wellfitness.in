@@ -1,98 +1,141 @@
-import { Link } from 'react-router-dom';
-import {
-  ArrowRight, ArrowUpRight, BookOpen, CalendarDays, Check,
-  Clock3, Cpu, Dumbbell, LayoutList, LineChart, Sparkles,
-  Utensils, UserRound, Zap,
-} from 'lucide-react';
-import './LandingPage.css';
-
-const features = [
-  { icon: Dumbbell, title: 'Track workouts', text: 'Record exercises, sets, reps, and weights in each session.', path: '/workout' },
-  { icon: LayoutList, title: 'Build your split', text: 'Organize training days around your goal and schedule.', path: '/splits' },
-  { icon: BookOpen, title: 'Explore exercises', text: 'Browse movements and find exercises for your next session.', path: '/exercises' },
-  { icon: Clock3, title: 'Review history', text: 'See completed sessions and what you lifted before.', path: '/workout/history' },
-  { icon: LineChart, title: 'Follow progress', text: 'Compare every logged session for each exercise over time.', path: '/progress' },
-  { icon: Cpu, title: 'Ask your AI Coach', text: 'Get answers that use your goal, body metrics, meals, and training.', path: '/ai-coach' },
-  { icon: Utensils, title: 'Log food', text: 'Keep a daily diary with calories, macros, and meal ideas.', path: '/diet' },
-  { icon: UserRound, title: 'Make it yours', text: 'Set your goal, body measurements, and profile preferences.', path: '/profile' },
+import { createElement } from "react";
+import { Link } from "react-router-dom";
+import { ArrowRight, Dumbbell, Sparkles, Utensils, Check } from "lucide-react";
+import "./LandingPage.css";
+const benefits = [
+  {
+    icon: Dumbbell,
+    title: "Smarter training.",
+    text: "Plan your week, log every set, and see how your lifts progress.",
+    to: "/workout",
+  },
+  {
+    icon: Utensils,
+    title: "Better nutrition.",
+    text: "Keep your meals, calories, and macros together in a daily diary.",
+    to: "/diet",
+  },
+  {
+    icon: Sparkles,
+    title: "Personalized AI coaching.",
+    text: "Get answers informed by your goals and the activity you save.",
+    to: "/ai-coach",
+  },
 ];
-
-const steps = [
-  { number: '01', title: 'Explore freely', text: 'Open the dashboard and tabs to see clearly marked sample data. No account is needed to look around.' },
-  { number: '02', title: 'Start your own record', text: 'Sign up when you start a workout, log food, or ask the AI Coach. Onboarding sets your goal and training plan.' },
-  { number: '03', title: 'Build on every session', text: 'Your saved workouts, meals, and measurements make progress views and AI answers more personal.' },
-];
-
 export default function LandingPage() {
   return (
     <div className="wf-landing">
-      <a className="wf-landing__skip" href="#landing-main">Skip to content</a>
-      <header className="wf-landing__header wf-landing__container">
-        <Link className="wf-landing__brand" to="/" aria-label="WellFitness home">
-          <span className="wf-landing__brand-mark"><Zap size={21} fill="currentColor" aria-hidden="true" /></span>
-          <span>WellFitness<span className="wf-landing__brand-dot">.</span></span>
+      <a className="skip-link" href="#landing-main">
+        Skip to content
+      </a>
+      <header className="landing-header landing-container">
+        <Link to="/" className="landing-brand">
+          <Dumbbell size={24} />
+          WellFitness<span>.</span>
         </Link>
-        <nav className="wf-landing__nav" aria-label="Landing page navigation">
-          <a className="wf-landing__nav-link" href="#features">Features</a>
-          <a className="wf-landing__nav-link" href="#how-it-works">How it works</a>
-          <Link className="wf-landing__nav-link" to="/login">Log in</Link>
-          <Link className="wf-landing__button wf-landing__button--small" to="/dashboard">Explore dashboard <ArrowRight size={16} aria-hidden="true" /></Link>
-        </nav>
+        <Link to="/login" className="app-button app-button--ghost">
+          Log in <ArrowRight size={16} />
+        </Link>
       </header>
-
       <main id="landing-main">
-        <section className="wf-landing__hero wf-landing__container" aria-labelledby="landing-title">
-          <div className="wf-landing__hero-copy">
-            <p className="wf-landing__eyebrow"><span /> TRAIN · EAT · GROW</p>
-            <h1 id="landing-title">A clearer path to <span>stronger you.</span></h1>
-            <p className="wf-landing__intro">Plan workouts, log every set and meal, see your progress, and ask an AI Coach that learns from the fitness record you build.</p>
-            <div className="wf-landing__hero-actions">
-              <Link className="wf-landing__button" to="/dashboard">Start your journey <ArrowRight size={19} aria-hidden="true" /></Link>
-              <a className="wf-landing__text-link" href="#features">See everything inside <ArrowUpRight size={17} aria-hidden="true" /></a>
+        <section className="landing-hero landing-container">
+          <div>
+            <p className="landing-eyebrow">Your everyday training companion</p>
+            <h1>
+              Train smarter.
+              <br />
+              Track your progress.
+              <br />
+              <span>Get stronger.</span>
+            </h1>
+            <p className="landing-description">
+              Your workouts, nutrition and personal AI coach — together in one
+              fitness app.
+            </p>
+            <div className="landing-actions">
+              <Link to="/register" className="app-button app-button--primary">
+                Get started <ArrowRight size={18} />
+              </Link>
+              <Link to="/dashboard" className="app-button app-button--outline">
+                Explore the demo
+              </Link>
             </div>
-            <p className="wf-landing__guest-note"><Check size={17} aria-hidden="true" /> Explore the dashboard and sample data before signing up.</p>
+            <p className="landing-note">A clear view of the work you put in.</p>
           </div>
-
-          <div className="wf-landing__preview" aria-label="Illustrative workout dashboard preview">
-            <div className="wf-landing__preview-head"><span>YOUR TRAINING SPACE</span><span className="wf-landing__sample">SAMPLE PREVIEW</span></div>
-            <div className="wf-landing__preview-hero"><span className="wf-landing__preview-kicker">TODAY'S FOCUS</span><strong>Show up for your next rep.</strong><p>A simple place to keep training, food, and progress together.</p></div>
-            <div className="wf-landing__preview-stats">
-              <div><Dumbbell size={19} aria-hidden="true" /><strong>Workout</strong><span>Log each set</span></div>
-              <div><Utensils size={19} aria-hidden="true" /><strong>Diet</strong><span>See daily totals</span></div>
-              <div><LineChart size={19} aria-hidden="true" /><strong>Progress</strong><span>Follow your lifts</span></div>
+          <section
+            className="product-preview"
+            aria-label="Sample workout preview"
+          >
+            <div className="preview-heading">
+              <span>WellFitness</span>
+              <span className="sample-label">Sample data</span>
             </div>
-            <div className="wf-landing__preview-coach"><Sparkles size={20} aria-hidden="true" /><div><strong>AI Coach</strong><span>Answers grounded in your saved activity</span></div><ArrowUpRight size={18} aria-hidden="true" /></div>
-          </div>
+            <p className="landing-eyebrow">Monday · Today’s training</p>
+            <h2>Upper body</h2>
+            <p className="text-sm text-muted">
+              Push / Pull / Legs · 3 exercises
+            </p>
+            <div className="preview-exercises">
+              {[
+                ["Bench press", "3 × 8", "60 kg"],
+                ["Shoulder press", "3 × 10", "20 kg"],
+                ["Triceps pushdown", "3 × 12", "15 kg"],
+              ].map(([name, sets, weight]) => (
+                <div key={name}>
+                  <span className="preview-check">
+                    <Check size={16} />
+                  </span>
+                  <span>
+                    <strong>{name}</strong>
+                    <small>{sets}</small>
+                  </span>
+                  <span className="numeric">{weight}</span>
+                </div>
+              ))}
+            </div>
+            <Link
+              to="/workout"
+              className="app-button app-button--primary w-full"
+            >
+              Explore workouts <ArrowRight size={16} />
+            </Link>
+            <div className="preview-footer">
+              <Sparkles size={18} />
+              <span>Your training. A little more perspective.</span>
+            </div>
+          </section>
         </section>
-
-        <section id="features" className="wf-landing__features wf-landing__container" aria-labelledby="features-title">
-          <div className="wf-landing__section-heading"><p className="wf-landing__eyebrow">EVERYTHING IN ONE PLACE</p><h2 id="features-title">Your whole fitness routine, connected.</h2><p>Browse these tabs with sample data. Your own record starts when you choose to save something.</p></div>
-          <div className="wf-landing__feature-grid">
-            {features.map(({ icon: Icon, title, text, path }) => {
-              const FeatureIcon = Icon;
-              return <Link className="wf-landing__feature" to={path} key={path}>
-                <span className="wf-landing__feature-icon"><FeatureIcon size={23} aria-hidden="true" /></span>
-                <h3>{title}</h3><p>{text}</p><span className="wf-landing__feature-action">Explore tab <ArrowRight size={15} aria-hidden="true" /></span>
-              </Link>;
-            })}
-          </div>
+        <section
+          className="landing-benefits landing-container"
+          aria-label="Product benefits"
+        >
+          {benefits.map(({ icon: Icon, title, text, to }) => (
+            <Link key={to} to={to}>
+              {createElement(Icon, {
+                size: 23,
+                className: to === "/ai-coach" ? "text-coach" : "text-muted",
+              })}
+              <h2>{title}</h2>
+              <p>{text}</p>
+              <span className="text-brand">
+                <ArrowRight size={18} />
+              </span>
+            </Link>
+          ))}
         </section>
-
-        <section className="wf-landing__ai wf-landing__container" aria-labelledby="ai-title">
-          <div className="wf-landing__ai-copy"><p className="wf-landing__eyebrow"><Sparkles size={16} aria-hidden="true" /> WELLFITNESS AI</p><h2 id="ai-title">A coach with your context.</h2><p>After you create a profile and start logging, the AI Coach can use your fitness goal, body measurements, diet diary, and workout history to answer your questions. It can look up older records when a question needs them.</p><Link className="wf-landing__button" to="/ai-coach">Explore AI Coach <ArrowRight size={18} aria-hidden="true" /></Link></div>
-          <div className="wf-landing__ai-details">
-            <div><Cpu size={22} aria-hidden="true" /><div><h3>Personal training answers</h3><p>Ask about an exercise, a trend, or what to focus on next.</p></div></div>
-            <div><Utensils size={22} aria-hidden="true" /><div><h3>Meal ideas</h3><p>Get ideas based on your goal, daily diary, and nutrition targets.</p></div></div>
-            <div><Sparkles size={22} aria-hidden="true" /><div><h3>Editable nutrition estimates</h3><p>Estimate a food's calories and macros, review them, then choose what to save.</p></div></div>
-          </div>
+        <section className="landing-final landing-container">
+          <h2>Build a record you can build on.</h2>
+          <p>Your next step starts with a plan.</p>
+          <Link to="/register" className="app-button app-button--primary">
+            Get started <ArrowRight size={16} />
+          </Link>
         </section>
-
-        <section id="how-it-works" className="wf-landing__steps wf-landing__container" aria-labelledby="steps-title"><div className="wf-landing__section-heading"><p className="wf-landing__eyebrow"><CalendarDays size={16} aria-hidden="true" /> GET STARTED</p><h2 id="steps-title">Explore first. Make it yours when you're ready.</h2></div><div className="wf-landing__steps-grid">{steps.map((step) => <div className="wf-landing__step" key={step.number}><span>{step.number}</span><h3>{step.title}</h3><p>{step.text}</p></div>)}</div></section>
-
-        <section className="wf-landing__closing wf-landing__container" aria-labelledby="closing-title"><div><p className="wf-landing__eyebrow">READY WHEN YOU ARE</p><h2 id="closing-title">Take a look inside.</h2><p>See the dashboard, browse the tabs, and start building your own record when it feels right.</p></div><Link className="wf-landing__button" to="/dashboard">Explore dashboard <ArrowRight size={18} aria-hidden="true" /></Link></section>
       </main>
-
-      <footer className="wf-landing__footer wf-landing__container"><Link className="wf-landing__brand" to="/" aria-label="WellFitness home"><Zap size={19} fill="currentColor" aria-hidden="true" /> WellFitness<span className="wf-landing__brand-dot">.</span></Link><p>Train with purpose. See your progress.</p><span>© {new Date().getFullYear()} WellFitness</span></footer>
+      <footer className="landing-footer landing-container">
+        <span>WellFitness</span>
+        <span>Workouts. Nutrition. Progress.</span>
+        <Link to="/login">Log in</Link>
+      </footer>
     </div>
   );
 }

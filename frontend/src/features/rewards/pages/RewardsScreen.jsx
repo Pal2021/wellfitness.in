@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import AppCard from '../../../common/components/AppCard';
 import Badge from '../../../common/components/Badge';
-import { colors, typography } from '../../../theme';
+import { colors } from '../../../theme';
 
 const BADGES_PREVIEW = [
   { emoji: '🏋️', name: 'First Workout', earned: true },

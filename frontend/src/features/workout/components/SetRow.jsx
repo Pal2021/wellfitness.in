@@ -163,7 +163,7 @@ export default function SetRow({
           animation: done ? "scaleIn 0.3s ease" : "none",
         }}
       >
-        {done ? "✓" : "○"}
+        {done ? (isPR ? "★" : "✓") : "○"}
       </div>
     </div>
   );
