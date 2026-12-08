@@ -109,7 +109,6 @@ export default function AiCoachScreen() {
             <textarea id="coach-question" value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); send(); } }} maxLength={1000} rows={2} placeholder="Ask about your training or diet…" className="min-h-12 max-h-36 flex-1 resize-y bg-transparent px-3 py-2 text-base outline-none placeholder:opacity-50" disabled={loading} />
             <button type="submit" disabled={!draft.trim() || loading} aria-label="Send question" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-coach-panel text-ink transition hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50"><ArrowUp size={20} strokeWidth={2.6} /></button>
           </form>
-          <p className="mt-3 text-center text-xs" style={{ color: 'var(--color-text-secondary)' }}>Coach answers are guidance. For medical concerns, speak with a professional.</p>
         </div>
       </div>
     </main>
