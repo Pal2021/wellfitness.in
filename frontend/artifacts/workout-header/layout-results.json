@@ -1,0 +1,78 @@
+{
+  "checks": [
+    {
+      "width": 320,
+      "overflow": false,
+      "headerBackground": "rgb(23, 24, 32)",
+      "screenBackground": "rgb(23, 24, 32)",
+      "aligned": true,
+      "sameRow": true,
+      "statsGap": 20
+    },
+    {
+      "width": 360,
+      "overflow": false,
+      "headerBackground": "rgb(23, 24, 32)",
+      "screenBackground": "rgb(23, 24, 32)",
+      "aligned": true,
+      "sameRow": true,
+      "statsGap": 20
+    },
+    {
+      "width": 390,
+      "overflow": false,
+      "headerBackground": "rgb(23, 24, 32)",
+      "screenBackground": "rgb(23, 24, 32)",
+      "aligned": true,
+      "sameRow": true,
+      "statsGap": 20
+    },
+    {
+      "width": 430,
+      "overflow": false,
+      "headerBackground": "rgb(23, 24, 32)",
+      "screenBackground": "rgb(23, 24, 32)",
+      "aligned": true,
+      "sameRow": true,
+      "statsGap": 20
+    },
+    {
+      "width": 768,
+      "overflow": false,
+      "headerBackground": "rgb(23, 24, 32)",
+      "screenBackground": "rgb(23, 24, 32)",
+      "aligned": true,
+      "sameRow": true,
+      "statsGap": 20
+    },
+    {
+      "width": 1024,
+      "overflow": false,
+      "headerBackground": "rgb(23, 24, 32)",
+      "screenBackground": "rgb(23, 24, 32)",
+      "aligned": true,
+      "sameRow": true,
+      "statsGap": 20
+    },
+    {
+      "width": 1440,
+      "overflow": false,
+      "headerBackground": "rgb(23, 24, 32)",
+      "screenBackground": "rgb(23, 24, 32)",
+      "aligned": true,
+      "sameRow": true,
+      "statsGap": 20
+    },
+    {
+      "width": 1920,
+      "overflow": false,
+      "headerBackground": "rgb(23, 24, 32)",
+      "screenBackground": "rgb(23, 24, 32)",
+      "aligned": true,
+      "sameRow": true,
+      "statsGap": 20
+    }
+  ],
+  "longTitleFits320px": true,
+  "pageErrors": []
+}

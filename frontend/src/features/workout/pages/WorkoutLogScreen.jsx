@@ -549,36 +549,36 @@ export default function WorkoutLogScreen() {
   };
 
   return (
-    <div className="min-h-screen bg-panel pb-32 text-ink md:pb-12">
-      <div className="mx-auto max-w-5xl px-5 py-6 md:px-8 md:py-10">
-        <header className="workout-session-header mb-6 flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <button
-              onClick={() => navigate("/workout")}
-              className="mb-4 flex items-center gap-2 text-sm text-muted hover:text-ink"
-            >
-              <ArrowLeft size={17} /> Workout tracker
-            </button>
-            <h1 className="text-3xl font-semibold tracking-tight md:text-4xl">
+    <div className="min-h-screen bg-canvas pb-32 text-ink md:pb-12">
+      <div className="mx-auto max-w-5xl px-4 py-4 sm:px-6 md:px-8 md:py-8">
+        <header className="workout-session-header mb-5">
+          <button
+            onClick={() => navigate("/workout")}
+            className="mb-2 flex min-h-11 w-fit items-center gap-2 text-sm text-muted hover:text-ink"
+          >
+            <ArrowLeft size={17} aria-hidden="true" /> Workout tracker
+          </button>
+          <div className="flex items-center justify-between gap-3">
+            <h1 className="min-w-0 flex-1 break-words text-2xl font-semibold tracking-tight md:text-3xl">
               {session
                 ? session.splitDayLabel || "Freestyle Workout"
                 : "Start Workout"}
             </h1>
-            <p className="mt-2 text-sm text-muted">
-              {session
-                ? "Log your sets, then finish when you are done."
-                : "Choose a training day or start a freestyle session."}
-            </p>
+            {session && (
+              <button
+                onClick={handleFinish}
+                disabled={busy || savingExerciseId !== null}
+                className="app-button app-button--primary app-button--sm shrink-0"
+              >
+                {busy ? "Finishing…" : "Finish workout"}
+              </button>
+            )}
           </div>
-          {session && (
-            <button
-              onClick={handleFinish}
-              disabled={busy || savingExerciseId !== null}
-              className="app-button app-button--primary"
-            >
-              {busy ? "Finishing…" : "Finish workout"}
-            </button>
-          )}
+          <p className="mt-2 text-sm text-muted">
+            {session
+              ? "Log your sets, then finish when you are done."
+              : "Choose a training day or start a freestyle session."}
+          </p>
         </header>
 
         {error && (
