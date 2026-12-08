@@ -19,7 +19,7 @@ public class MealSuggestionService {
         List<String> foods = day.entries().stream()
                 .map(entry -> entry.foodName())
                 .limit(25).toList();
-        return mealIdeaClient.suggest(request.date(), request.mealType(), goal,
+        return mealIdeaClient.suggest(userId, request.date(), request.mealType(), goal,
                 foods, day.totals(), day.targets(), request.preferences());
     }
 }

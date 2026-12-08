@@ -7,7 +7,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 public interface MealIdeaClient {
-    List<MealIdea> suggest(LocalDate date, MealType mealType, String goal,
+    List<MealIdea> suggest(java.util.UUID userId, LocalDate date, MealType mealType, String goal,
                            List<String> loggedFoods, NutritionValues totals,
                            NutritionValues targets, String preferences);
 }

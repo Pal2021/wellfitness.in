@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ArrowRight, Sparkles } from 'lucide-react';
 import { getMealSuggestions } from '../../../services/apiClient';
+import { aiErrorMessage } from '../../../common/utils/aiError';
 
 export default function MealIdeas({ date, onLogIdea }) {
   const [mealType, setMealType] = useState('LUNCH');
@@ -18,7 +19,7 @@ export default function MealIdeas({ date, onLogIdea }) {
       const response = await getMealSuggestions({ date, mealType, preferences: preferences.trim() });
       setIdeas(response.data?.data || []);
     } catch (requestError) {
-      setError(requestError.response?.data?.message || requestError.message || 'Could not get meal ideas.');
+      setError(aiErrorMessage(requestError, 'Could not get meal ideas.'));
     } finally {
       setLoading(false);
     }

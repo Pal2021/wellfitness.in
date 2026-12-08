@@ -59,6 +59,62 @@ npm run dev
 
 Open `http://localhost:5173`. The local frontend defaults to `http://localhost:8080/api`; set `VITE_API_URL` if your API is elsewhere. To run the three services with Docker instead, see [`docker-compose.yml`](docker-compose.yml) and the [frontend setup guide](frontend/README.md). Docker Compose receives Azure variables from its launching environment or a root `.env`; `backend/.env` is for the local Spring Boot run.
 
+## Daily AI usage limits
+
+AI Coach, nutrition estimation, and meal suggestions share **10 actions and 25,000
+input + output tokens per authenticated user per day** by default. A coach question
+is one action, but every model/tool round contributes token usage. Reasoning
+tokens are included in the provider's output count, so they are not added twice.
+Manual meal logging and other non-AI features remain available after exhaustion.
+
+The reset is midnight **UTC**, the same instant worldwide. Limit errors include an
+ISO `resetAt`; the frontend displays it in the viewer's local timezone, including
+US daylight-saving changes. This is a shared reset, not midnight for each user.
+No scheduled reset job is needed: new actions use a new date-keyed counter.
+
+Configure these in backend environment variables (or equivalent Spring properties):
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `AI_DAILY_ACTIONS` | `10` | Shared actions per user/day |
+| `AI_DAILY_TOKENS` | `25000` | Shared input + output token allowance |
+| `AI_QUOTA_TIMEZONE` | `UTC` | Server-controlled reset timezone; accepts IANA zones |
+| `AI_COACH_OUTPUT_TOKENS` | `2400` | Maximum generated tokens per coach model call |
+| `AI_DIET_OUTPUT_TOKENS` | `1800` | Maximum generated tokens per diet model call |
+| `AI_ACTION_TOKENS` | `16000` | Input + output allowance across one action's model calls |
+| `AI_MAX_REQUEST_BYTES` | `24000` | Maximum serialized model request size |
+| `AI_INPUT_OVERHEAD_TOKENS` | `1024` | Extra input reservation for model framing |
+
+`AiQuotaService` reserves serialized UTF-8 request bytes plus framing overhead as
+a conservative input estimate, along with output allowance. This is not an exact
+model tokenizer. The output cap is reduced when necessary to fit the available
+allowance. `AiQuotaLedger` uses short independent transactions and a database user
+row lock to serialize reservations, including initial counter creation, across
+backend instances. No database lock is held during the AI network request.
+
+Every returned provider usage object replaces its reservation with actual input
+and output counts, including incomplete responses. Unknown usage (timeouts,
+missing usage, provider errors) retains the full reservation as estimated usage;
+the action also remains counted. No automatic AI retries are added. A process
+crash leaves its reservation held for that counter's day. Existing actions spanning
+midnight stay attributed to their starting day.
+
+Daily exhaustion returns HTTP `429` / `AI_DAILY_LIMIT`, reset metadata and
+`Retry-After`. Oversized context or per-action exhaustion returns `422` /
+`AI_QUESTION_LIMIT`. A provider output cap returns `422` / `AI_OUTPUT_LIMIT` after
+recording usage; incomplete structured nutrition is never saved as valid data.
+Quota-storage failure prevents the model request. Available allowance includes
+in-flight reservations, so a request can be rejected before actual usage reaches
+the daily total. Unexpected actual usage above an estimate is still recorded and
+blocks later calls; this is not an absolute monetary spending cap. Validate the
+reservation settings against your deployed model's usage before production use.
+
+With local `ddl-auto=update`, Hibernate creates `ai_daily_usage` on startup. For
+production schema management, apply
+[`2026_12_08_ai_daily_usage.sql`](backend/sql/2026_12_08_ai_daily_usage.sql) before
+deploying the backend. Existing user, workout and meal data is unchanged. Quota
+tests use isolated H2 databases and mocked AI responses, not live accounts or AI.
+
 ## Checks and deployment
 
 ```powershell

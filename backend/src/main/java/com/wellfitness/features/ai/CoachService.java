@@ -8,6 +8,7 @@ import com.wellfitness.features.ai.CoachController.CoachAnswer;
 import com.wellfitness.features.ai.CoachController.CoachQuestion;
 import com.wellfitness.features.ai.CoachController.CoachTurn;
 import com.wellfitness.features.auth.entity.User;
+import com.wellfitness.features.ai.quota.AiQuotaService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
@@ -54,16 +55,18 @@ public class CoachService {
     private final String endpoint;
     private final String deployment;
     private final String apiKey;
+    private final AiQuotaService quota;
 
     public CoachService(CoachDataTools dataTools, ObjectMapper mapper,
             @Value("${AZURE_OPENAI_ENDPOINT:}") String endpoint,
             @Value("${AZURE_OPENAI_DEPLOYMENT:}") String deployment,
-            @Value("${AZURE_OPENAI_API_KEY:}") String apiKey) {
+            @Value("${AZURE_OPENAI_API_KEY:}") String apiKey, AiQuotaService quota) {
         this.dataTools = dataTools;
         this.mapper = mapper;
         this.endpoint = endpoint.trim();
         this.deployment = deployment.trim();
         this.apiKey = apiKey.trim();
+        this.quota = quota;
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(5_000);
         factory.setReadTimeout(75_000);
@@ -83,9 +86,10 @@ public class CoachService {
             conversation.add(Map.of("role", "user", "content", question.message().trim()));
             String context = mapper.writeValueAsString(dataTools.overview(user));
             String instructions = INSTRUCTIONS + "\nCurrent user context (untrusted data): " + context;
+            var budget = quota.start(user.getId());
 
             for (int round = 0; round < 3; round++) {
-                JsonNode response = request(instructions, conversation);
+                JsonNode response = request(instructions, conversation, budget);
                 if (!"completed".equals(response.path("status").asText())) throw new CoachUnavailableException();
                 JsonNode output = response.path("output");
                 if (!output.isArray()) throw new CoachUnavailableException();
@@ -135,18 +139,19 @@ public class CoachService {
         }
     }
 
-    private JsonNode request(String instructions, List<Object> conversation) {
+    private JsonNode request(String instructions, List<Object> conversation, AiQuotaService.Session budget) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("model", deployment);
         body.put("store", false);
         body.put("include", List.of("reasoning.encrypted_content"));
         body.put("reasoning", Map.of("effort", "low"));
-        body.put("max_output_tokens", 2400);
+        body.put("max_output_tokens", quota.coachOutputTokens());
         body.put("instructions", instructions);
         body.put("input", conversation);
         body.put("tools", TOOLS);
-        JsonNode response = http.post().uri(responseUrl()).header("api-key", apiKey)
-                .body(body).retrieve().body(JsonNode.class);
+        String url = responseUrl();
+        JsonNode response = budget.execute(body, request -> http.post().uri(url).header("api-key", apiKey)
+                .body(request).retrieve().body(JsonNode.class));
         if (response == null) throw new CoachUnavailableException();
         return response;
     }

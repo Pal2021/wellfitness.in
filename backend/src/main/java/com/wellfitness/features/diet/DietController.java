@@ -25,7 +25,7 @@ public class DietController {
     @PostMapping("/nutrition-estimate")
     public ResponseEntity<ApiResponse<NutritionValues>> estimateNutrition(
             @AuthenticationPrincipal User user, @Valid @RequestBody NutritionEstimateRequest request) {
-        return ResponseEntity.ok(ApiResponse.success(nutritionEstimateClient.estimate(request)));
+        return ResponseEntity.ok(ApiResponse.success(nutritionEstimateClient.estimate(user.getId(), request)));
     }
 
     @ExceptionHandler(NutritionEstimateUnavailableException.class)

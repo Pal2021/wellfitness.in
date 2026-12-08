@@ -6,6 +6,7 @@ import com.wellfitness.config.CorsConfig;
 import com.wellfitness.config.SecurityConfig;
 import com.wellfitness.features.auth.UserRepository;
 import com.wellfitness.features.auth.entity.User;
+import com.wellfitness.features.ai.quota.AiQuotaException;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -24,6 +25,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 
 @WebMvcTest(CoachController.class)
 @Import({SecurityConfig.class, CorsConfig.class, JwtAuthFilter.class})
@@ -65,5 +67,22 @@ class CoachControllerTest {
                         .content("{\"message\":\"  \"}"))
                 .andExpect(status().isBadRequest());
         verifyNoInteractions(coach);
+    }
+
+    @Test
+    void returnsDailyQuotaWithResetInstantAndRetryAfter() throws Exception {
+        UUID owner = UUID.randomUUID();
+        when(jwt.validateToken("coach-token")).thenReturn(true);
+        when(jwt.getUserIdFromToken("coach-token")).thenReturn(owner);
+        when(users.findById(owner)).thenReturn(Optional.of(User.builder().id(owner).build()));
+        var reset = java.time.Instant.now().plusSeconds(3600);
+        when(coach.answer(any(), any())).thenThrow(AiQuotaException.daily(reset));
+        mvc.perform(post("/api/coach/ask").header("Authorization", "Bearer coach-token")
+                        .contentType("application/json").content("{\"message\":\"How is my training?\"}"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().exists("Retry-After"))
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error").value("AI_DAILY_LIMIT"))
+                .andExpect(jsonPath("$.data.resetAt").value(reset.toString()));
     }
 }

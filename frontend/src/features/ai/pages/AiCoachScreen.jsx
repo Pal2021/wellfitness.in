@@ -2,16 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ArrowUp, Dumbbell, HeartPulse, Sparkles, Utensils } from 'lucide-react';
 import { askCoach } from '../../../services/apiClient';
+import { aiErrorMessage } from '../../../common/utils/aiError';
 
 const suggestions = [
   { icon: <Dumbbell size={19} className="mt-0.5 shrink-0 text-coach" />, text: 'How has my strength changed recently?' },
   { icon: <Utensils size={19} className="mt-0.5 shrink-0 text-coach" />, text: 'How has my diet looked this week?' },
   { icon: <HeartPulse size={19} className="mt-0.5 shrink-0 text-coach" />, text: 'What should I focus on for my goal?' },
 ];
-
-function errorMessage(error) {
-  return error?.response?.data?.message || error?.message || 'Could not reach your coach. Please try again.';
-}
 
 export default function AiCoachScreen() {
   const location = useLocation();
@@ -43,7 +40,7 @@ export default function AiCoachScreen() {
     } catch (requestError) {
       setMessages((current) => current.slice(0, -1));
       setDraft(question);
-      setError(errorMessage(requestError));
+      setError(aiErrorMessage(requestError, 'Could not reach your coach. Please try again.'));
     } finally {
       setLoading(false);
     }

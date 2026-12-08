@@ -5,6 +5,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.wellfitness.features.ai.quota.AiQuotaService;
 import com.wellfitness.features.diet.dto.MealIdea;
 import com.wellfitness.features.diet.dto.NutritionEstimateRequest;
 import com.wellfitness.features.diet.dto.NutritionValues;
@@ -22,6 +23,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 @Component
 @Slf4j
@@ -50,23 +52,25 @@ public class AzureMealIdeaClient implements MealIdeaClient, NutritionEstimateCli
     private final String apiKey;
     private final ObjectMapper mapper;
     private final RestClient restClient;
+    private final AiQuotaService quota;
 
     @Autowired
     public AzureMealIdeaClient(
             @Value("${AZURE_OPENAI_ENDPOINT:}") String endpoint,
             @Value("${AZURE_OPENAI_DEPLOYMENT:}") String deployment,
             @Value("${AZURE_OPENAI_API_KEY:}") String apiKey,
-            ObjectMapper mapper) {
-        this(endpoint, deployment, apiKey, mapper, defaultRestClient());
+            ObjectMapper mapper, AiQuotaService quota) {
+        this(endpoint, deployment, apiKey, mapper, defaultRestClient(), quota);
     }
 
     AzureMealIdeaClient(String endpoint, String deployment, String apiKey,
-                        ObjectMapper mapper, RestClient restClient) {
+                        ObjectMapper mapper, RestClient restClient, AiQuotaService quota) {
         this.endpoint = endpoint.trim();
         this.deployment = deployment.trim();
         this.apiKey = apiKey.trim();
         this.mapper = mapper;
         this.restClient = restClient;
+        this.quota = quota;
     }
 
     private static RestClient defaultRestClient() {
@@ -77,7 +81,7 @@ public class AzureMealIdeaClient implements MealIdeaClient, NutritionEstimateCli
     }
 
     @Override
-    public List<MealIdea> suggest(LocalDate date, MealType mealType, String goal,
+    public List<MealIdea> suggest(UUID userId, LocalDate date, MealType mealType, String goal,
                                   List<String> loggedFoods, NutritionValues totals,
                                   NutritionValues targets, String preferences) {
         if (endpoint.isBlank() || deployment.isBlank() || apiKey.isBlank()) {
@@ -94,7 +98,7 @@ public class AzureMealIdeaClient implements MealIdeaClient, NutritionEstimateCli
             context.put("userSetTargets", targets);
             context.put("dietaryPreferencesOrAllergies", preferences == null ? "" : preferences.trim());
 
-            return parseIdeas(request(INSTRUCTIONS, context, jsonFormat()));
+            return parseIdeas(request(userId, INSTRUCTIONS, context, jsonFormat()));
         } catch (RestClientException | JsonProcessingException | IllegalArgumentException ex) {
             log.warn("Azure meal ideas request failed: {}", ex.getClass().getSimpleName());
             throw new MealSuggestionUnavailableException();
@@ -102,13 +106,13 @@ public class AzureMealIdeaClient implements MealIdeaClient, NutritionEstimateCli
     }
 
     @Override
-    public NutritionValues estimate(NutritionEstimateRequest input) {
+    public NutritionValues estimate(UUID userId, NutritionEstimateRequest input) {
         try {
             Map<String, Object> context = Map.of(
                     "foodName", input.foodName().trim(),
                     "serving", input.serving().trim(),
                     "remarks", input.remarks() == null ? "" : input.remarks().trim());
-            return parseNutrition(request(NUTRITION_INSTRUCTIONS, context, nutritionFormat()));
+            return parseNutrition(request(userId, NUTRITION_INSTRUCTIONS, context, nutritionFormat()));
         } catch (RestClientException | JsonProcessingException | IllegalArgumentException
                  | MealSuggestionUnavailableException ex) {
             log.warn("Azure nutrition estimate request failed: {}", ex.getClass().getSimpleName());
@@ -116,7 +120,7 @@ public class AzureMealIdeaClient implements MealIdeaClient, NutritionEstimateCli
         }
     }
 
-    private JsonNode request(String instructions, Map<String, Object> context, Map<String, Object> format)
+    private JsonNode request(UUID userId, String instructions, Map<String, Object> context, Map<String, Object> format)
             throws JsonProcessingException {
         if (endpoint.isBlank() || deployment.isBlank() || apiKey.isBlank()) {
             throw new MealSuggestionUnavailableException();
@@ -125,17 +129,18 @@ public class AzureMealIdeaClient implements MealIdeaClient, NutritionEstimateCli
                 "model", deployment,
                 "store", false,
                 "reasoning", Map.of("effort", "low"),
-                "max_output_tokens", 1800,
+                "max_output_tokens", quota.dietOutputTokens(),
                 "instructions", instructions,
                 "input", mapper.writeValueAsString(context),
                 "text", Map.of("format", format)
         );
-        return restClient.post()
-                .uri(responseUrl())
+        String url = responseUrl();
+        return quota.start(userId).execute(request, meteredRequest -> restClient.post()
+                .uri(url)
                 .header("api-key", apiKey)
-                .body(request)
+                .body(meteredRequest)
                 .retrieve()
-                .body(JsonNode.class);
+                .body(JsonNode.class));
     }
 
     private Map<String, Object> nutritionFormat() {

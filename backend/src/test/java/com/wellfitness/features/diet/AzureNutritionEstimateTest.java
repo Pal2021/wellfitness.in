@@ -2,6 +2,7 @@ package com.wellfitness.features.diet;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.wellfitness.features.ai.quota.AiQuotaTestSupport;
 import com.wellfitness.features.diet.dto.NutritionEstimateRequest;
 import com.wellfitness.features.diet.dto.NutritionValues;
 import org.junit.jupiter.api.Test;
@@ -28,7 +29,7 @@ class AzureNutritionEstimateTest {
     private final RestClient.Builder builder = RestClient.builder();
     private final MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
     private final AzureMealIdeaClient client = new AzureMealIdeaClient(
-            "https://offline.example", "test-deployment", "test-placeholder", mapper, builder.build());
+            "https://offline.example", "test-deployment", "test-placeholder", mapper, builder.build(), AiQuotaTestSupport.create());
     private final NutritionEstimateRequest input = new NutritionEstimateRequest(
             " Oats ", " 1 bowl ", " 40g oats, 200ml milk ");
     private static final String VALID = "{\"calories\":300,\"proteinGrams\":12.5,\"carbsGrams\":45,\"fatGrams\":8.1}";
@@ -56,7 +57,7 @@ class AzureNutritionEstimateTest {
                 .andExpect(jsonPath("$.text.format.schema.additionalProperties").value(false))
                 .andRespond(withSuccess(response(VALID).toString(), MediaType.APPLICATION_JSON));
 
-        NutritionValues result = client.estimate(input);
+        NutritionValues result = client.estimate(java.util.UUID.randomUUID(), input);
 
         assertThat(result.calories()).isEqualTo(300);
         assertThat(result.proteinGrams()).isEqualByComparingTo("12.5");
@@ -98,7 +99,7 @@ class AzureNutritionEstimateTest {
     void rejectsInvalidModelOutputThroughSafePublicApi(String text) {
         server.expect(requestTo("https://offline.example/openai/v1/responses"))
                 .andRespond(withSuccess(response(text).toString(), MediaType.APPLICATION_JSON));
-        assertThatThrownBy(() -> client.estimate(input))
+        assertThatThrownBy(() -> client.estimate(java.util.UUID.randomUUID(), input))
                 .isInstanceOf(NutritionEstimateUnavailableException.class)
                 .hasMessage("Nutrition estimation is unavailable right now. Please enter nutrition values manually.");
         server.verify();
@@ -127,7 +128,7 @@ class AzureNutritionEstimateTest {
     void hidesProviderErrors(int status) {
         server.expect(requestTo("https://offline.example/openai/v1/responses"))
                 .andRespond(withStatus(HttpStatus.valueOf(status)).body("private provider details"));
-        assertThatThrownBy(() -> client.estimate(input)).isInstanceOf(NutritionEstimateUnavailableException.class)
+        assertThatThrownBy(() -> client.estimate(java.util.UUID.randomUUID(), input)).isInstanceOf(NutritionEstimateUnavailableException.class)
                 .hasMessageNotContaining("private provider details");
         server.verify();
     }
@@ -136,7 +137,7 @@ class AzureNutritionEstimateTest {
     void handlesTimeoutWithoutLeakingDetails() {
         server.expect(requestTo("https://offline.example/openai/v1/responses"))
                 .andRespond(withException(new IOException("private connection details")));
-        assertThatThrownBy(() -> client.estimate(input)).isInstanceOf(NutritionEstimateUnavailableException.class)
+        assertThatThrownBy(() -> client.estimate(java.util.UUID.randomUUID(), input)).isInstanceOf(NutritionEstimateUnavailableException.class)
                 .hasMessageNotContaining("private connection details");
         server.verify();
     }
@@ -144,21 +145,21 @@ class AzureNutritionEstimateTest {
     @Test
     void missingConfigurationOrInsecureEndpointNeverMakesARequest() {
         for (String endpoint : List.of("", "http://offline.example")) {
-            var unconfigured = new AzureMealIdeaClient(endpoint, "test-deployment", "test-placeholder", mapper, builder.build());
-            assertThatThrownBy(() -> unconfigured.estimate(input)).isInstanceOf(NutritionEstimateUnavailableException.class);
+            var unconfigured = new AzureMealIdeaClient(endpoint, "test-deployment", "test-placeholder", mapper, builder.build(), AiQuotaTestSupport.create());
+            assertThatThrownBy(() -> unconfigured.estimate(java.util.UUID.randomUUID(), input)).isInstanceOf(NutritionEstimateUnavailableException.class);
         }
-        var missingKey = new AzureMealIdeaClient("https://offline.example", "test-deployment", "", mapper, builder.build());
-        assertThatThrownBy(() -> missingKey.estimate(input)).isInstanceOf(NutritionEstimateUnavailableException.class);
+        var missingKey = new AzureMealIdeaClient("https://offline.example", "test-deployment", "", mapper, builder.build(), AiQuotaTestSupport.create());
+        assertThatThrownBy(() -> missingKey.estimate(java.util.UUID.randomUUID(), input)).isInstanceOf(NutritionEstimateUnavailableException.class);
         server.verify();
     }
 
     @Test
     void sharedRequestPreservesMealIdeasAndExistingV1Endpoint() {
-        var existing = new AzureMealIdeaClient("https://offline.example/openai/v1/", "test-deployment", "test-placeholder", mapper, builder.build());
+        var existing = new AzureMealIdeaClient("https://offline.example/openai/v1/", "test-deployment", "test-placeholder", mapper, builder.build(), AiQuotaTestSupport.create());
         server.expect(requestTo("https://offline.example/openai/v1/responses"))
                 .andExpect(jsonPath("$.text.format.name").value("meal_ideas"))
                 .andRespond(withSuccess(response("{\"ideas\":[{\"title\":\"Dal\",\"description\":\"Rice and lentils\"}]}").toString(), MediaType.APPLICATION_JSON));
-        assertThat(existing.suggest(LocalDate.of(2026, 11, 8), MealType.LUNCH, "STAY_FIT", List.of("Oats"),
+        assertThat(existing.suggest(java.util.UUID.randomUUID(), LocalDate.of(2026, 11, 8), MealType.LUNCH, "STAY_FIT", List.of("Oats"),
                 new NutritionValues(300, null, null, null), null, "vegetarian"))
                 .hasSize(1).first().extracting("title").isEqualTo("Dal");
         server.verify();

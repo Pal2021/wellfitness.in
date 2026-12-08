@@ -1,6 +1,7 @@
 package com.wellfitness.common.exception;
 
 import com.wellfitness.common.response.ApiResponse;
+import com.wellfitness.features.ai.quota.AiQuotaException;
 import com.wellfitness.features.diet.MealSuggestionUnavailableException;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
@@ -18,6 +19,19 @@ import java.util.stream.Collectors;
 @Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    @ExceptionHandler(AiQuotaException.class)
+    public ResponseEntity<ApiResponse<java.util.Map<String, Object>>> handleAiQuota(AiQuotaException ex) {
+        var response = ResponseEntity.status(ex.getStatus());
+        var body = ApiResponse.<java.util.Map<String, Object>>builder()
+                .success(false).error(ex.getCode()).message(ex.getMessage());
+        if (ex.getResetAt() != null) {
+            long retryAfter = Math.max(1, java.time.Duration.between(java.time.Instant.now(), ex.getResetAt()).getSeconds());
+            response.header("Retry-After", Long.toString(retryAfter));
+            body.data(java.util.Map.of("resetAt", ex.getResetAt().toString(), "retryAfterSeconds", retryAfter));
+        }
+        return response.body(body.build());
+    }
 
     @ExceptionHandler(AsyncRequestNotUsableException.class)
     public void handleClientDisconnect(AsyncRequestNotUsableException ex) {

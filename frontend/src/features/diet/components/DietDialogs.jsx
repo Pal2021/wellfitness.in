@@ -2,6 +2,7 @@ import useDialogFocus from '../../../common/hooks/useDialogFocus';
 import { useEffect, useRef, useState } from 'react';
 import { Sparkles, Trash2, X } from 'lucide-react';
 import { estimateMealNutrition } from '../../../services/apiClient';
+import { aiErrorMessage } from '../../../common/utils/aiError';
 
 const fieldStyle = { background: 'var(--color-bg-input)', borderColor: 'var(--color-border)', color: 'var(--color-text-primary)' };
 const fieldClass = 'mt-2 min-h-12 w-full rounded-xl border px-4 text-sm outline-none focus:border-brand';
@@ -86,7 +87,7 @@ export function MealEditor({ entry, mealType, initialName = '', date, busy, erro
       setEstimateMessage('AI estimate—not exact. Values are for the serving you ate. Review or edit every value, then Save food.');
     } catch (requestError) {
       if (revision.current === requestRevision) {
-        setEstimateError(requestError.response?.data?.message || requestError.message || 'Could not estimate nutrition.');
+        setEstimateError(aiErrorMessage(requestError, 'Could not estimate nutrition.'));
       }
     } finally {
       estimatePending.current = false;

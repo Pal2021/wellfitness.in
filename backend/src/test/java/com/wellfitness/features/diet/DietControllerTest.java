@@ -7,6 +7,7 @@ import com.wellfitness.config.CorsConfig;
 import com.wellfitness.config.SecurityConfig;
 import com.wellfitness.features.auth.UserRepository;
 import com.wellfitness.features.auth.entity.User;
+import com.wellfitness.features.ai.quota.AiQuotaException;
 import com.wellfitness.features.diet.dto.MealEntryRequest;
 import com.wellfitness.features.diet.dto.MealEntryResponse;
 import com.wellfitness.features.diet.dto.NutritionEstimateRequest;
@@ -58,7 +59,7 @@ class DietControllerTest {
         when(jwtUtil.validateToken("offline-test-token")).thenReturn(true);
         when(jwtUtil.getUserIdFromToken("offline-test-token")).thenReturn(owner);
         when(users.findById(owner)).thenReturn(Optional.of(User.builder().id(owner).build()));
-        when(estimates.estimate(any())).thenReturn(new NutritionValues(420, new BigDecimal("20.1"),
+        when(estimates.estimate(eq(owner), any())).thenReturn(new NutritionValues(420, new BigDecimal("20.1"),
                 new BigDecimal("50.0"), new BigDecimal("15.0")));
 
         mvc.perform(post("/api/diet/nutrition-estimate").header("Authorization", "Bearer offline-test-token")
@@ -69,7 +70,7 @@ class DietControllerTest {
                 .andExpect(jsonPath("$.data.proteinGrams").value(20.1))
                 .andExpect(jsonPath("$.data.carbsGrams").value(50.0))
                 .andExpect(jsonPath("$.data.fatGrams").value(15.0));
-        verify(estimates).estimate(new NutritionEstimateRequest("Dal and rice", "1 bowl", "150g rice, 100g dal"));
+        verify(estimates).estimate(owner, new NutritionEstimateRequest("Dal and rice", "1 bowl", "150g rice, 100g dal"));
         verifyNoInteractions(dietService, suggestions);
     }
 
@@ -112,7 +113,7 @@ class DietControllerTest {
 
     @Test
     void acceptsMaximumInputLengthsAndOptionalRemarks() throws Exception {
-        when(estimates.estimate(any())).thenReturn(new NutritionValues(0, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO));
+        when(estimates.estimate(eq(owner), any())).thenReturn(new NutritionValues(0, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO));
         for (String remarks : new String[]{null, "", "x".repeat(1000)}) {
             mvc.perform(post("/api/diet/nutrition-estimate").with(authenticated()).contentType("application/json")
                             .content(mapper.writeValueAsString(new NutritionEstimateRequest("x".repeat(120), "x".repeat(80), remarks))))
@@ -123,7 +124,7 @@ class DietControllerTest {
 
     @Test
     void aiUnavailableDoesNotPreventExplicitManualSaveOrEdit() throws Exception {
-        when(estimates.estimate(any())).thenThrow(new NutritionEstimateUnavailableException());
+        when(estimates.estimate(eq(owner), any())).thenThrow(new NutritionEstimateUnavailableException());
         mvc.perform(post("/api/diet/nutrition-estimate").with(authenticated()).contentType("application/json")
                         .content("{\"foodName\":\"Oats\",\"serving\":\"1 bowl\"}"))
                 .andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.error").value("AI_UNAVAILABLE"))
@@ -166,5 +167,25 @@ class DietControllerTest {
     private MealEntryResponse response(UUID id, MealEntryRequest request) {
         return new MealEntryResponse(id, request.loggedDate(), request.mealType(), request.foodName(), request.serving(),
                 request.calories(), request.proteinGrams(), request.carbsGrams(), request.fatGrams(), request.remarks());
+    }
+
+    @Test
+    void bothAiFeaturesReturnQuotaErrorsAndManualLoggingRemainsAvailable() throws Exception {
+        var reset = java.time.Instant.now().plusSeconds(3600);
+        when(estimates.estimate(eq(owner), any())).thenThrow(AiQuotaException.daily(reset));
+        when(suggestions.suggest(eq(owner), any(), any())).thenThrow(AiQuotaException.daily(reset));
+        mvc.perform(post("/api/diet/nutrition-estimate").with(authenticated()).contentType("application/json")
+                        .content("{\"foodName\":\"Oats\",\"serving\":\"1 bowl\"}"))
+                .andExpect(status().isTooManyRequests()).andExpect(jsonPath("$.error").value("AI_DAILY_LIMIT"))
+                .andExpect(jsonPath("$.data.resetAt").value(reset.toString()));
+        mvc.perform(post("/api/diet/suggestions").with(authenticated()).contentType("application/json")
+                        .content("{\"date\":\"2026-12-08\",\"mealType\":\"LUNCH\"}"))
+                .andExpect(status().isTooManyRequests()).andExpect(jsonPath("$.error").value("AI_DAILY_LIMIT"));
+        var manual = new MealEntryRequest(LocalDate.of(2026, 12, 8), MealType.LUNCH, "Oats", "1 bowl", 300,
+                null, null, null, null);
+        when(dietService.addEntry(eq(owner), any())).thenReturn(response(UUID.randomUUID(), manual));
+        mvc.perform(post("/api/diet/entries").with(authenticated()).contentType("application/json")
+                        .content(mapper.writeValueAsString(manual)))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.data.calories").value(300));
     }
 }
