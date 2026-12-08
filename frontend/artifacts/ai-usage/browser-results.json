@@ -1,11 +1,15 @@
 {
-  "passed": 17,
+  "passed": 21,
   "checks": [
+    "Coach allowance sits immediately above the question input",
+    "Normal allowance is a compact text row",
     "Countdown uses backend time despite a one-year client/server clock difference",
     "Countdown visibly ticks each second",
     "Successful coach request refreshes remaining calls",
     "Reload restores backend count",
+    "Meal allowance sits below the AI suggestion button",
     "Nutrition uses the same shared allowance and refreshes after suggestions",
+    "Estimate allowance sits below its AI button",
     "Rejected estimate refreshes both counters while manual saving remains enabled",
     "Returning to the page refreshes usage from another device",
     "Failed reads do not display an invented or stale allowance",

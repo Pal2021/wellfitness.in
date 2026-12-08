@@ -72,8 +72,10 @@ ISO `resetAt`; the frontend displays it in the viewer's local timezone, includin
 US daylight-saving changes. This is a shared reset, not midnight for each user.
 No scheduled reset job is needed: new actions use a new date-keyed counter.
 
-Coach, meal ideas and the nutrition-estimate dialog display remaining calls,
-remaining tokens and a live `HH:MM:SS` reset countdown. The authenticated
+Coach, meal ideas and the nutrition-estimate dialog display remaining calls
+and a live `HH:MM:SS` reset countdown in a compact text row next to the AI action:
+above the Coach input and below each nutrition AI button. Token accounting stays
+on the backend; token balances are not shown in this minimal display. The authenticated
 `GET /api/ai/usage` endpoint returns only the current account's allowance and
 disables HTTP caching. Reading usage does not create a counter or consume calls.
 In-flight reservations and unknown usage are included in the token balance.

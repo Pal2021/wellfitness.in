@@ -74,8 +74,6 @@ export default function AiCoachScreen() {
           </div>
         </header>
 
-        <AiUsageNotice className="mb-5" />
-
         {messages.length === 0 && (
           <section className="rounded-xl border p-5 sm:p-7" style={{ background: 'var(--color-bg-card)', borderColor: 'var(--color-border)' }} aria-label="Suggested questions">
             <div className="flex items-center gap-2 text-sm font-bold"><Sparkles size={16} className="text-coach" /> How can I help you today?</div>
@@ -105,6 +103,7 @@ export default function AiCoachScreen() {
 
         <div className="coach-composer mt-6 md:mt-8">
           {error && <p role="alert" className="mb-3 rounded-xl border border-negative/25 bg-negative/10 px-4 py-3 text-sm text-negative">{error}</p>}
+          <AiUsageNotice className="mb-2 px-1" />
           <form onSubmit={onSubmit} className="flex items-end gap-2 rounded-xl border p-2 shadow-sm focus-within:border-brand" style={{ background: 'var(--color-bg-card)', borderColor: 'var(--color-border)' }}>
             <label htmlFor="coach-question" className="sr-only">Ask your AI Coach</label>
             <textarea id="coach-question" value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); send(); } }} maxLength={1000} rows={2} placeholder="Ask about your training or diet…" className="min-h-12 max-h-36 flex-1 resize-y bg-transparent px-3 py-2 text-base outline-none placeholder:opacity-50" disabled={loading} />

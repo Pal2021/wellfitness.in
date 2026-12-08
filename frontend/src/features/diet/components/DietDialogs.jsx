@@ -119,8 +119,8 @@ export function MealEditor({ entry, mealType, initialName = '', date, busy, erro
       <Field label="Serving (optional for manual entry)"><input maxLength={80} placeholder="e.g. Entire omelette made with 6 eggs" value={form.serving} onChange={(event) => set('serving', event.target.value)} className={fieldClass} style={fieldStyle} /></Field>
       <Field label="Ingredients / remarks (optional)"><textarea maxLength={1000} rows={3} placeholder="e.g. 6 large eggs, 1 tsp butter, 50 g onion, 30 g cheese. Include quantities and cooking method." value={form.remarks} onChange={(event) => set('remarks', event.target.value)} className={`${fieldClass} py-3`} style={fieldStyle} /></Field>
       <div className="space-y-2 rounded-xl border border-violet-500/20 bg-violet-500/5 p-3">
-        <AiUsageNotice />
         <button type="button" onClick={estimate} disabled={busy || estimating} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-coach-panel px-4 text-sm font-semibold text-ink hover:bg-elevated disabled:opacity-60"><Sparkles size={17} aria-hidden="true" />{estimating ? 'Estimating nutrition…' : 'Estimate nutrition with AI'}</button>
+        <AiUsageNotice />
         <p className="text-xs leading-relaxed" style={{ color: 'var(--color-text-secondary)' }}>Estimates are approximate and remain editable. Review the values before saving. You can always enter nutrition manually.</p>
         {estimating && <p role="status" className="text-xs text-coach">You can keep editing. Your edits will not be overwritten.</p>}
         {estimateMessage && <p role="status" className="text-xs text-coach">{estimateMessage}</p>}
