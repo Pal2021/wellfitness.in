@@ -37,6 +37,15 @@ public class AiQuotaService {
     public int coachOutputTokens() { return properties.getCoachOutputTokens(); }
     public int dietOutputTokens() { return properties.getDietOutputTokens(); }
 
+    public AiUsageController.Usage usage(UUID userId) {
+        var now = clock.instant();
+        var today = now.atZone(properties.getTimezone()).toLocalDate();
+        var snapshot = ledger.snapshot(userId, today);
+        return new AiUsageController.Usage(snapshot.dailyActions(), snapshot.usedActions(),
+                snapshot.remainingActions(), snapshot.dailyTokens(), snapshot.remainingTokens(),
+                today.plusDays(1).atStartOfDay(properties.getTimezone()).toInstant(), now);
+    }
+
     public class Session {
         private final UUID userId;
         // Attribute every tool round to the day on which the user action started.

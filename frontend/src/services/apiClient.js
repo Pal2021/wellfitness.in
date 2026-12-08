@@ -256,9 +256,16 @@ export const addMealEntry = (data) => api.post('/diet/entries', data);
 export const updateMealEntry = (id, data) => api.put(`/diet/entries/${id}`, data);
 export const deleteMealEntry = (id) => api.delete(`/diet/entries/${id}`);
 export const saveNutritionTargets = (data) => api.put('/diet/targets', data);
-export const getMealSuggestions = (data) => api.post('/diet/suggestions', data);
-export const estimateMealNutrition = (data) => api.post('/diet/nutrition-estimate', data, { timeout: 70000 });
+export const getAiUsage = () => api.get('/ai/usage');
+
+// Refresh mounted allowance displays on both successful and failed AI requests.
+const refreshAiUsageAfter = (request) => request.finally(() => {
+  window.dispatchEvent(new Event('wellfitness:ai-usage-changed'));
+});
+
+export const getMealSuggestions = (data) => refreshAiUsageAfter(api.post('/diet/suggestions', data));
+export const estimateMealNutrition = (data) => refreshAiUsageAfter(api.post('/diet/nutrition-estimate', data, { timeout: 70000 }));
 
 // Personal AI Coach. History is bounded; the backend loads the current user's data.
 export const askCoach = (message, history = []) =>
-  api.post('/coach/ask', { message, history }, { timeout: 240000 });
+  refreshAiUsageAfter(api.post('/coach/ask', { message, history }, { timeout: 240000 }));

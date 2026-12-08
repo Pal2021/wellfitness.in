@@ -72,6 +72,22 @@ ISO `resetAt`; the frontend displays it in the viewer's local timezone, includin
 US daylight-saving changes. This is a shared reset, not midnight for each user.
 No scheduled reset job is needed: new actions use a new date-keyed counter.
 
+Coach, meal ideas and the nutrition-estimate dialog display remaining calls,
+remaining tokens and a live `HH:MM:SS` reset countdown. The authenticated
+`GET /api/ai/usage` endpoint returns only the current account's allowance and
+disables HTTP caching. Reading usage does not create a counter or consume calls.
+In-flight reservations and unknown usage are included in the token balance.
+The UI refreshes after AI requests, on page focus, every 30 seconds while visible,
+and at reset. Countdown calculations use the backend's `serverNow` so a different
+device clock does not make the reset occur early. Failed usage reads show an
+unavailable state with Retry instead of a fabricated allowance. The existing
+daily-usage table is reused; this display requires no additional SQL migration.
+
+To verify the display using isolated browser fixtures with Vite running:
+`cd frontend` then `python scripts/verify_ai_usage.py` (Python Playwright and
+Chromium required). The fixture test covers successful/failed AI calls, shared
+counts, refresh, second-by-second countdown, reset rollover and narrow layouts.
+
 Configure these in backend environment variables (or equivalent Spring properties):
 
 | Variable | Default | Purpose |

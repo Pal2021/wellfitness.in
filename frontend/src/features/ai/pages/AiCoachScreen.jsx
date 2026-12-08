@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { ArrowUp, Dumbbell, HeartPulse, Sparkles, Utensils } from 'lucide-react';
 import { askCoach } from '../../../services/apiClient';
 import { aiErrorMessage } from '../../../common/utils/aiError';
+import AiUsageNotice from '../../../common/components/AiUsageNotice';
 
 const suggestions = [
   { icon: <Dumbbell size={19} className="mt-0.5 shrink-0 text-coach" />, text: 'How has my strength changed recently?' },
@@ -72,6 +73,8 @@ export default function AiCoachScreen() {
             <p className="mt-1 text-sm leading-relaxed" style={{ color: 'var(--color-text-secondary)' }}>Ask about your training, meals, or goals. Answers can use your saved activity.</p>
           </div>
         </header>
+
+        <AiUsageNotice className="mb-5" />
 
         {messages.length === 0 && (
           <section className="rounded-xl border p-5 sm:p-7" style={{ background: 'var(--color-bg-card)', borderColor: 'var(--color-border)' }} aria-label="Suggested questions">

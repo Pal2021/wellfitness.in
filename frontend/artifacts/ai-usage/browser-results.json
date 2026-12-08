@@ -1,0 +1,23 @@
+{
+  "passed": 17,
+  "checks": [
+    "Countdown uses backend time despite a one-year client/server clock difference",
+    "Countdown visibly ticks each second",
+    "Successful coach request refreshes remaining calls",
+    "Reload restores backend count",
+    "Nutrition uses the same shared allowance and refreshes after suggestions",
+    "Rejected estimate refreshes both counters while manual saving remains enabled",
+    "Returning to the page refreshes usage from another device",
+    "Failed reads do not display an invented or stale allowance",
+    "Usage error supports manual retry",
+    "Countdown reaching zero automatically fetches the new daily allowance",
+    "Coach usage has no overflow at 320px",
+    "Nutrition usage has no overflow at 320px",
+    "Coach usage has no overflow at 390px",
+    "Nutrition usage has no overflow at 390px",
+    "Coach usage has no overflow at 1440px",
+    "Nutrition usage has no overflow at 1440px",
+    "No JavaScript page errors"
+  ],
+  "pageErrors": []
+}

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ArrowRight, Sparkles } from 'lucide-react';
 import { getMealSuggestions } from '../../../services/apiClient';
 import { aiErrorMessage } from '../../../common/utils/aiError';
+import AiUsageNotice from '../../../common/components/AiUsageNotice';
 
 export default function MealIdeas({ date, onLogIdea }) {
   const [mealType, setMealType] = useState('LUNCH');
@@ -28,6 +29,7 @@ export default function MealIdeas({ date, onLogIdea }) {
   return <section aria-labelledby="meal-ideas-title" className="rounded-xl border p-5 sm:p-6" style={{ background: 'var(--color-bg-card)', borderColor: 'var(--color-border)' }}>
     <div className="mb-5 flex items-start gap-3"><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-violet-500/10 text-coach"><Sparkles size={22} aria-hidden="true" /></span><div><p className="text-[11px] font-semibold uppercase tracking-widest text-coach">AI meal suggestions</p><h2 id="meal-ideas-title" className="mt-1 text-xl font-semibold">Meal ideas for you</h2><p className="mt-1 text-sm" style={{ color: 'var(--color-text-secondary)' }}>Get ideas using this day’s log and your targets.</p></div></div>
     <div className="space-y-4">
+      <AiUsageNotice />
       <label className="block text-sm font-bold">Which meal?<select value={mealType} onChange={(event) => { setMealType(event.target.value); setIdeas([]); }} className="mt-2 min-h-12 w-full rounded-xl border px-4 text-sm outline-none focus:border-violet-400" style={{ background: 'var(--color-bg-input)', borderColor: 'var(--color-border)', color: 'var(--color-text-primary)' }}><option value="BREAKFAST">Breakfast</option><option value="LUNCH">Lunch</option><option value="DINNER">Dinner</option><option value="SNACK">Snack</option></select></label>
       <label className="block text-sm font-bold">Preferences or ingredients to avoid<textarea value={preferences} onChange={(event) => setPreferences(event.target.value)} maxLength={500} rows={3} placeholder="e.g. vegetarian, no peanuts, quick meals" className="mt-2 w-full rounded-xl border px-4 py-3 text-sm outline-none focus:border-violet-400" style={{ background: 'var(--color-bg-input)', borderColor: 'var(--color-border)', color: 'var(--color-text-primary)' }} /></label>
       <button type="button" onClick={suggest} disabled={loading} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-coach-panel px-5 text-sm font-semibold text-ink transition hover:bg-elevated disabled:opacity-60"><Sparkles size={17} aria-hidden="true" />{loading ? 'Thinking of ideas…' : 'Suggest meals'}</button>

@@ -37,6 +37,17 @@ class AiQuotaServiceTest {
 
     private Map<String, Object> body() { return Map.of("input", "Hello", "max_output_tokens", 2400); }
 
+    @Test
+    void usageSuppliesServerTimeAndNextResetWithoutReservingTokens() {
+        when(ledger.snapshot(owner, LocalDate.of(2026, 12, 8)))
+                .thenReturn(new AiQuotaLedger.Snapshot(10, 3, 7, 25000, 18000));
+        var usage = quota.usage(owner);
+        assertThat(usage.remainingActions()).isEqualTo(7);
+        assertThat(usage.serverNow()).isEqualTo(clock.instant());
+        assertThat(usage.resetAt()).isEqualTo(Instant.parse("2026-12-09T00:00:00Z"));
+        verify(ledger, never()).reserve(any(), any(), any(), anyBoolean(), anyLong(), anyInt());
+    }
+
     private JsonNode response(String status, int input, int output) {
         var response = mapper.createObjectNode().put("status", status);
         response.putObject("usage").put("input_tokens", input).put("output_tokens", output)

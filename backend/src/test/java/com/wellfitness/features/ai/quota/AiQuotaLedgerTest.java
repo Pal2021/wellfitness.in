@@ -48,6 +48,22 @@ class AiQuotaLedgerTest {
     }
 
     @Test
+    void readingUsageDoesNotConsumeAllowanceAndIncludesInFlightAndUnknownTokens() {
+        var initial = ledger.snapshot(owner, day);
+        assertThat(initial.remainingActions()).isEqualTo(10);
+        assertThat(initial.remainingTokens()).isEqualTo(25000);
+        assertThat(usage()).isNull();
+        var reservation = ledger.reserve(owner, day, resetAt, true, 2000, 2400);
+        assertThat(ledger.snapshot(owner, day).remainingActions()).isEqualTo(9);
+        assertThat(ledger.snapshot(owner, day).remainingTokens()).isEqualTo(20600);
+        ledger.settle(reservation, null, null);
+        assertThat(ledger.snapshot(owner, day).remainingTokens()).isEqualTo(20600);
+        assertThat(ledger.snapshot(UUID.randomUUID(), day).remainingActions()).isEqualTo(10);
+        assertThat(ledger.snapshot(owner, day.plusDays(1)).remainingTokens()).isEqualTo(25000);
+        assertThat(usage().getActions()).isEqualTo(1);
+    }
+
+    @Test
     void reservationsSurviveTransactionsAndActualUsageReleasesUnusedTokens() {
         var reservation = ledger.reserve(owner, day, resetAt, true, 2000, 2400);
         assertThat(usage().getReservedTokens()).isEqualTo(4400);

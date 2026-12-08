@@ -18,6 +18,16 @@ public class AiQuotaLedger {
     private final EntityManager entities;
     private final AiQuotaProperties properties;
 
+    @Transactional(readOnly = true)
+    public Snapshot snapshot(UUID userId, LocalDate day) {
+        var usage = entities.find(AiDailyUsage.class, AiDailyUsage.key(userId, day));
+        int actions = usage == null ? 0 : usage.getActions();
+        long committed = usage == null ? 0 : usage.committed();
+        return new Snapshot(properties.getDailyActions(), actions,
+                Math.max(0, properties.getDailyActions() - actions), properties.getDailyTokens(),
+                Math.max(0, properties.getDailyTokens() - committed));
+    }
+
     // Lock the existing user row even when today's counter does not exist yet.
     // This serializes first-row creation and reservations across backend instances.
     @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -55,4 +65,6 @@ public class AiQuotaLedger {
     }
 
     public record Reservation(UUID userId, LocalDate day, long tokens, int outputTokens) {}
+    public record Snapshot(int dailyActions, int usedActions, int remainingActions,
+                           long dailyTokens, long remainingTokens) {}
 }
