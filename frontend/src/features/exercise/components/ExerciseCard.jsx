@@ -10,6 +10,7 @@ export default function ExerciseCard({ exercise, onSelect }) {
     >
       <ExercisePhoto
         exercise={exercise}
+        thumbnail
         className="h-16 w-16 shrink-0 overflow-hidden rounded-lg"
       />
       <span className="min-w-0 flex-1">

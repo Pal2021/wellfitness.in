@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { getWorkspaceLinks, trainingLinks, isSectionActive } from "../navigation";
 import useFeatures from '../hooks/useFeatures';
+import BrandLogo from './BrandLogo';
 const icons = {
   home: House,
   workout: Dumbbell,
@@ -54,10 +55,7 @@ export default function SideNav({ isCollapsed, onToggle }) {
         className="side-nav__brand"
         aria-label="WellFitness home"
       >
-        <Dumbbell size={26} />
-        <span className="side-nav__label">
-          WellFitness<span className="text-brand">.</span>
-        </span>
+        <BrandLogo compact={isCollapsed} />
       </Link>
       <nav aria-label="Workspace">
         <p className="side-nav__group">Workspace</p>

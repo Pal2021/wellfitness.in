@@ -1,0 +1,33 @@
+{
+  "passed": 27,
+  "checks": [
+    "63 licensed photos plus 63 thumbnail variants decode correctly",
+    "every photograph has source and license metadata",
+    "/ fits mobile with shared logo",
+    "/login fits mobile with shared logo",
+    "/register fits mobile with shared logo",
+    "/exercises fits 320px",
+    "/exercises fits 390px",
+    "/exercises fits 1440px",
+    "missing custom photo uses local fallback",
+    "/diet fits 320px",
+    "/diet fits 390px",
+    "/diet fits 1440px",
+    "all four nutrition categories show local photos",
+    "/splits fits 320px",
+    "/splits fits 390px",
+    "/splits fits 1440px",
+    "split template has relevant training thumbnail",
+    "/ai-coach fits 320px",
+    "/ai-coach fits 390px",
+    "/ai-coach fits 1440px",
+    "exercise detail uses full-size local demonstration",
+    "all goal options have local photo thumbnails",
+    "experience options show activity examples",
+    "equipment photo controls fit 320px",
+    "equipment photo controls fit 390px",
+    "equipment photo controls fit 1440px",
+    "no browser page errors"
+  ],
+  "pageErrors": []
+}

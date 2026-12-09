@@ -13,6 +13,7 @@ import {
 import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
 import useDialogFocus from "../hooks/useDialogFocus";
+import BrandLogo from './BrandLogo';
 
 function Avatar({ user }) {
   const [failed, setFailed] = useState(false);
@@ -120,7 +121,7 @@ export default function AppHeader() {
   return (
     <header className="app-header">
       <Link to="/dashboard" className="app-header__brand">
-        WellFitness<span>.</span>
+        <BrandLogo />
       </Link>
       <div className="flex items-center gap-3">
         {!isAuthenticated && (

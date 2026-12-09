@@ -1,6 +1,8 @@
 import useDialogFocus from '../../../common/hooks/useDialogFocus';
 import { useRef, useEffect, useState } from 'react';
 import { Check, X } from 'lucide-react';
+import AssetImage from '../../../common/components/AssetImage';
+import { trainingImage } from '../../../common/visualAssets';
 import * as splitService from '../services/splitService';
 
 export default function ChangeSplitModal({ onClose, onSplitChanged, currentSplitName }) {
@@ -65,6 +67,7 @@ export default function ChangeSplitModal({ onClose, onSplitChanged, currentSplit
             const selected = selectedId === template.id;
             return <button type="button" key={template.id} onClick={() => setSelectedId(template.id)} disabled={applying} aria-pressed={selected} className={`flex w-full items-start gap-3 rounded-xl border p-4 text-left transition ${selected ? 'border-brand bg-brand/10' : 'border-line bg-elevated hover:border-control'}`}>
               <span className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border ${selected ? 'border-brand bg-brand text-onbrand' : 'border-control'}`}>{selected && <Check size={14} strokeWidth={3} aria-hidden="true" />}</span>
+              <AssetImage src={trainingImage(template.name)} width={56} height={56} className="h-14 w-14 shrink-0" />
               <span className="min-w-0 flex-1">
                 <span className="block font-semibold">{template.name}</span>
                 {template.description && <span className="mt-1 block text-xs leading-relaxed text-muted">{template.description}</span>}

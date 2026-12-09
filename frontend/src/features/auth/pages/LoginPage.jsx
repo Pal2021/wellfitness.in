@@ -5,7 +5,6 @@ import {
   EyeOff,
   ArrowLeft,
   ArrowUpRight,
-  Dumbbell,
   LoaderCircle,
 } from "lucide-react";
 import { login as apiLogin, googleAuth } from "../../../services/apiClient";
@@ -13,6 +12,7 @@ import { useAuth } from "../../../common/context/AuthContext";
 import { GoogleLogin } from "@react-oauth/google";
 import "./LoginPage.css";
 import { finishAuthentication } from "../../../common/guestIntent";
+import BrandLogo from '../../../common/components/BrandLogo';
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -100,10 +100,7 @@ export default function LoginPage() {
     <main className="wf-login">
       <header className="wf-login__header">
         <Link to="/" className="wf-login__brand" aria-label="Wellfitness home">
-          <span>
-            <Dumbbell size={22} aria-hidden="true" />
-          </span>
-          WellFitness
+          <BrandLogo />
         </Link>
         <Link to="/" className="wf-login__back">
           <ArrowLeft size={16} aria-hidden="true" /> Back to home

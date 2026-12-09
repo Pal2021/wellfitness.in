@@ -13,7 +13,7 @@ export default function SplitExerciseCard({ exercise, index, onPlay, onDelete, b
   return (
     <article className="rounded-xl border p-3 sm:p-4" style={{ background: 'var(--color-bg-tertiary)', borderColor: 'var(--color-border)' }}>
       <div className="flex items-start gap-3">
-        <ExercisePhoto exercise={photoExercise} className="h-16 w-16 shrink-0 rounded-lg sm:h-20 sm:w-20" />
+        <ExercisePhoto exercise={photoExercise} thumbnail className="h-16 w-16 shrink-0 rounded-lg sm:h-20 sm:w-20" />
         <div className="min-w-0 flex-1 py-0.5">
           <p className="text-[10px] font-semibold uppercase tracking-wider text-brand">Exercise {index}</p>
           <h4 className="mt-1 text-sm font-semibold leading-snug sm:text-base">{name}</h4>

@@ -21,6 +21,9 @@ import { useAuth } from "../../../common/context/AuthContext";
 import useFeatures from "../../../common/hooks/useFeatures";
 import Skeleton from "../../../common/components/Skeleton";
 import AccessibleSelect from "../../../common/components/AccessibleSelect";
+import AssetImage from '../../../common/components/AssetImage';
+import BrandLogo from '../../../common/components/BrandLogo';
+import { optionImages, equipmentImages } from '../../../common/visualAssets';
 import "../onboarding.css";
 import DraftNumber from "../../../common/components/DraftNumber";
 import {
@@ -115,6 +118,7 @@ function Select({ title, value, onChange, options, hint, disabled = false }) {
         value={value}
         onChange={onChange}
         options={options}
+        optionImages={optionImages[title]}
       />
     </Field>
   );
@@ -527,7 +531,7 @@ export default function IntelligentOnboarding() {
         className="onboarding-shell mx-auto flex max-w-3xl flex-col px-4 py-4"
       >
         <Link to="/dashboard" className="text-base font-semibold">
-          WellFitness<span className="text-brand">.</span>
+          <BrandLogo />
         </Link>
         <div className="mt-6 flex items-center justify-between gap-3">
           <p className="text-xs text-muted">
@@ -798,19 +802,21 @@ export default function IntelligentOnboarding() {
                       <legend className="text-sm font-medium">
                         Available equipment <RequiredMark />
                       </legend>
-                      <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1">
+                      <div className="mt-2 grid grid-cols-2 gap-2">
                         {LOCATION_EQUIPMENT[form.trainingLocation].map(
                           (item) => (
                             <label
                               key={item}
-                              className="flex min-h-11 items-center gap-2 text-sm"
+                              className={`flex min-h-12 items-center gap-2 rounded-[10px] border px-2 py-1 text-xs sm:text-sm ${form.equipment.includes(item) ? 'border-brand bg-[var(--color-selected)]' : 'border-line bg-panel'}`}
                             >
                               <input
                                 type="checkbox"
+                                className="accent-brand"
                                 checked={form.equipment.includes(item)}
                                 onChange={() => toggle("equipment", item)}
                               />
-                              {label(item)}
+                              <AssetImage src={equipmentImages[item]} width={28} height={28} className="h-7 w-7 shrink-0" />
+                              <span className="min-w-0">{label(item)}</span>
                             </label>
                           ),
                         )}

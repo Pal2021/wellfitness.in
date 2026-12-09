@@ -1,12 +1,13 @@
 import { useState } from 'react';
+import AssetImage from '../../common/components/AssetImage';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowRight, BookOpen, Clock3, Cpu, Dumbbell, LayoutList, Plus, Sparkles, TrendingUp, Utensils, UserRound } from 'lucide-react';
 import { saveGuestAction } from '../../common/guestIntent';
 
 const exercises = [
-  { name: 'Lat pulldown', group: 'Back', image: '/exercise-images/lat-pulldown.jpg', detail: '3 sets · 8–12 reps' },
-  { name: 'Barbell squat', group: 'Legs', image: '/exercise-images/barbell-squat.jpg', detail: '3 sets · 6–10 reps' },
-  { name: 'Bench press', group: 'Chest', image: '/exercise-images/barbell-bench-press.jpg', detail: '3 sets · 6–10 reps' },
+  { name: 'Lat pulldown', group: 'Back', image: '/assets/exercises/lat-pulldown.webp', detail: '3 sets · 8–12 reps' },
+  { name: 'Barbell squat', group: 'Legs', image: '/assets/exercises/barbell-squat.webp', detail: '3 sets · 6–10 reps' },
+  { name: 'Bench press', group: 'Chest', image: '/assets/exercises/barbell-bench-press.webp', detail: '3 sets · 6–10 reps' },
 ];
 
 const tools = [
@@ -34,7 +35,7 @@ function PageHeading({ eyebrow, title, description, icon: Icon }) {
 }
 
 function ExerciseCards() {
-  return <div className="grid gap-3 sm:grid-cols-3">{exercises.map((exercise) => <article key={exercise.name} className="overflow-hidden rounded-xl border border-line bg-panel"><img src={exercise.image} alt="" className="h-40 w-full object-cover" loading="lazy" /><div className="p-4"><p className="text-xs font-bold uppercase tracking-wider text-brand">{exercise.group}</p><h3 className="mt-1 text-lg font-bold">{exercise.name}</h3><p className="mt-1 text-sm text-muted">{exercise.detail}</p></div></article>)}</div>;
+  return <div className="grid gap-3 sm:grid-cols-3">{exercises.map((exercise) => <article key={exercise.name} className="overflow-hidden rounded-xl border border-line bg-panel"><AssetImage src={exercise.image} className="h-40 w-full" /><div className="p-4"><p className="text-xs font-bold uppercase tracking-wider text-brand">{exercise.group}</p><h3 className="mt-1 text-lg font-bold">{exercise.name}</h3><p className="mt-1 text-sm text-muted">{exercise.detail}</p></div></article>)}</div>;
 }
 
 function DashboardPreview() {

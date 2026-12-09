@@ -1,0 +1,951 @@
+[
+  {
+    "file": "/assets/exercises/barbell-bench-press.webp",
+    "width": 800,
+    "height": 534,
+    "bytes": 38474,
+    "thumbnail": {
+      "file": "/assets/exercises/barbell-bench-press-thumb.webp",
+      "bytes": 3802
+    },
+    "source": "https://github.com/yuhonas/free-exercise-db/blob/main/exercises/Barbell_Bench_Press_-_Medium_Grip/0.jpg",
+    "license": "Unlicense",
+    "licenseUrl": "https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md",
+    "attributionRequired": false,
+    "reusedExistingAsset": true
+  },
+  {
+    "file": "/assets/exercises/incline-db-press.webp",
+    "width": 800,
+    "height": 534,
+    "bytes": 31694,
+    "thumbnail": {
+      "file": "/assets/exercises/incline-db-press-thumb.webp",
+      "bytes": 2676
+    },
+    "source": "https://github.com/yuhonas/free-exercise-db/blob/main/exercises/Incline_Dumbbell_Press/0.jpg",
+    "license": "Unlicense",
+    "licenseUrl": "https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md",
+    "attributionRequired": false,
+    "reusedExistingAsset": true
+  },
+  {
+    "file": "/assets/exercises/decline-bench.webp",
+    "width": 800,
+    "height": 534,
+    "bytes": 46930,
+    "thumbnail": {
+      "file": "/assets/exercises/decline-bench-thumb.webp",
+      "bytes": 3804
+    },
+    "source": "https://github.com/yuhonas/free-exercise-db/blob/main/exercises/Decline_Barbell_Bench_Press/0.jpg",
+    "license": "Unlicense",
+    "licenseUrl": "https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md",
+    "attributionRequired": false,
+    "reusedExistingAsset": true
+  },
+  {
+    "file": "/assets/exercises/cable-fly.webp",
+    "width": 800,
+    "height": 534,
+    "bytes": 37094,
+    "thumbnail": {
+      "file": "/assets/exercises/cable-fly-thumb.webp",
+      "bytes": 2740
+    },
+    "source": "https://github.com/yuhonas/free-exercise-db/blob/main/exercises/Flat_Bench_Cable_Flyes/0.jpg",
+    "license": "Unlicense",
+    "licenseUrl": "https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md",
+    "attributionRequired": false,
+    "reusedExistingAsset": true
+  },
+  {
+    "file": "/assets/exercises/dumbbell-fly.webp",
+    "width": 800,
+    "height": 534,
+    "bytes": 31266,
+    "thumbnail": {
+      "file": "/assets/exercises/dumbbell-fly-thumb.webp",
+      "bytes": 3036
+    },
+    "source": "https://github.com/yuhonas/free-exercise-db/blob/main/exercises/Dumbbell_Flyes/0.jpg",
+    "license": "Unlicense",
+    "licenseUrl": "https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md",
+    "attributionRequired": false,
+    "reusedExistingAsset": true
+  },
+  {
+    "file": "/assets/exercises/chest-dip.webp",
+    "width": 800,
+    "height": 534,
+    "bytes": 39552,
+    "thumbnail": {
+      "file": "/assets/exercises/chest-dip-thumb.webp",
+      "bytes": 3108
+    },
+    "source": "https://github.com/yuhonas/free-exercise-db/blob/main/exercises/Dips_-_Chest_Version/0.jpg",
+    "license": "Unlicense",
+    "licenseUrl": "https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md",
+    "attributionRequired": false,
+    "reusedExistingAsset": true
+  },
+  {
+    "file": "/assets/exercises/pec-deck.webp",
+    "width": 800,
+    "height": 534,
+    "bytes": 50768,
+    "thumbnail": {
+      "file": "/assets/exercises/pec-deck-thumb.webp",
+      "bytes": 3762
+    },
+    "source": "https://github.com/yuhonas/free-exercise-db/blob/main/exercises/Butterfly/0.jpg",
+    "license": "Unlicense",
+    "licenseUrl": "https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md",
+    "attributionRequired": false,
+    "reusedExistingAsset": true
+  },
+  {
+    "file": "/assets/exercises/push-up.webp",
+    "width": 800,
+    "height": 534,
+    "bytes": 34116,
+    "thumbnail": {
+      "file": "/assets/exercises/push-up-thumb.webp",
+      "bytes": 2396
+    },
+    "source": "https://github.com/yuhonas/free-exercise-db/blob/main/exercises/Pushups/0.jpg",
+    "license": "Unlicense",
+    "licenseUrl": "https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md",
+    "attributionRequired": false,
+    "reusedExistingAsset": true
+  },
+  {
+    "file": "/assets/exercises/close-grip-bench-press.webp",
+    "width": 800,
+    "height": 534,
+    "bytes": 40566,
+    "thumbnail": {
+      "file": "/assets/exercises/close-grip-bench-press-thumb.webp",
+      "bytes": 3262
+    },
+    "source": "https://github.com/yuhonas/free-exercise-db/blob/main/exercises/Close-Grip_Barbell_Bench_Press/0.jpg",
+    "license": "Unlicense",
+    "licenseUrl": "https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md",
+    "attributionRequired": false,
+    "reusedExistingAsset": true
+  },
+  {
+    "file": "/assets/exercises/incline-barbell-press.webp",
+    "width": 800,
+    "height": 534,
+    "bytes": 37568,
+    "thumbnail": {
+      "file": "/assets/exercises/incline-barbell-press-thumb.webp",
+      "bytes": 3936
+    },
+    "source": "https://github.com/yuhonas/free-exercise-db/blob/main/exercises/Barbell_Incline_Bench_Press_-_Medium_Grip/0.jpg",
+    "license": "Unlicense",
+    "licenseUrl": "https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md",
+    "attributionRequired": false,
+    "reusedExistingAsset": true
+  },
+  {
+    "file": "/assets/exercises/deadlift.webp",
+    "width": 800,
+    "height": 534,
+    "bytes": 36576,
+    "thumbnail": {
+      "file": "/assets/exercises/deadlift-thumb.webp",
+      "bytes": 3344
+    },
+    "source": "https://github.com/yuhonas/free-exercise-db/blob/main/exercises/Barbell_Deadlift/0.jpg",
+    "license": "Unlicense",
+    "licenseUrl": "https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md",
+    "attributionRequired": false,
+    "reusedExistingAsset": true
+  },
+  {
+    "file": "/assets/exercises/pull-up.webp",
+    "width": 800,
+    "height": 534,
+    "bytes": 17808,
+    "thumbnail": {
+      "file": "/assets/exercises/pull-up-thumb.webp",
+      "bytes": 2134
+    },
+    "source": "https://github.com/yuhonas/free-exercise-db/blob/main/exercises/Pullups/0.jpg",
+    "license": "Unlicense",
+    "licenseUrl": "https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md",
+    "attributionRequired": false,
+    "reusedExistingAsset": true
+  },
+  {
+    "file": "/assets/exercises/barbell-row.webp",
+    "width": 800,
+    "height": 534,
+    "bytes": 30556,
+    "thumbnail": {
+      "file": "/assets/exercises/barbell-row-thumb.webp",
+      "bytes": 3614
+    },
+    "source": "https://github.com/yuhonas/free-exercise-db/blob/main/exercises/Bent_Over_Barbell_Row/0.jpg",
+    "license": "Unlicense",
+    "licenseUrl": "https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md",
+    "attributionRequired": false,
+    "reusedExistingAsset": true
+  },
+  {
+    "file": "/assets/exercises/cable-row.webp",
+    "width": 800,
+    "height": 534,
+    "bytes": 31606,
+    "thumbnail": {
+      "file": "/assets/exercises/cable-row-thumb.webp",
+      "bytes": 2854
+    },
+    "source": "https://github.com/yuhonas/free-exercise-db/blob/main/exercises/Seated_Cable_Rows/0.jpg",
+    "license": "Unlicense",
+    "licenseUrl": "https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md",
+    "attributionRequired": false,
+    "reusedExistingAsset": true
+  },
+  {
+    "file": "/assets/exercises/lat-pulldown.webp",
+    "width": 800,
+    "height": 534,
+    "bytes": 37492,
+    "thumbnail": {
+      "file": "/assets/exercises/lat-pulldown-thumb.webp",
+      "bytes": 3026
+    },
+    "source": "https://github.com/yuhonas/free-exercise-db/blob/main/exercises/Wide-Grip_Lat_Pulldown/0.jpg",
+    "license": "Unlicense",
+    "licenseUrl": "https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md",
+    "attributionRequired": false,
+    "reusedExistingAsset": true
+  },
+  {
+    "file": "/assets/exercises/t-bar-row.webp",
+    "width": 400,
+    "height": 600,
+    "bytes": 19672,
+    "thumbnail": {
+      "file": "/assets/exercises/t-bar-row-thumb.webp",
+      "bytes": 2176
+    },
+    "source": "https://github.com/yuhonas/free-exercise-db/blob/main/exercises/T-Bar_Row_with_Handle/0.jpg",
+    "license": "Unlicense",
+    "licenseUrl": "https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md",
+    "attributionRequired": false,
+    "reusedExistingAsset": true
+  },
+  {
+    "file": "/assets/exercises/single-arm-db-row.webp",
+    "width": 800,
+    "height": 534,
+    "bytes": 37394,
+    "thumbnail": {
+      "file": "/assets/exercises/single-arm-db-row-thumb.webp",
+      "bytes": 3798
+    },
+    "source": "https://github.com/yuhonas/free-exercise-db/blob/main/exercises/One-Arm_Dumbbell_Row/0.jpg",
+    "license": "Unlicense",
+    "licenseUrl": "https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md",
+    "attributionRequired": false,
+    "reusedExistingAsset": true
+  },
+  {
+    "file": "/assets/exercises/face-pull.webp",
+    "width": 800,
+    "height": 534,
+    "bytes": 22706,
+    "thumbnail": {
+      "file": "/assets/exercises/face-pull-thumb.webp",
+      "bytes": 3336
+    },
+    "source": "https://github.com/yuhonas/free-exercise-db/blob/main/exercises/Face_Pull/0.jpg",
+    "license": "Unlicense",
+    "licenseUrl": "https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md",
+    "attributionRequired": false,
+    "reusedExistingAsset": true
+  },
+  {
+    "file": "/assets/exercises/straight-arm-pulldown.webp",
+    "width": 800,
+    "height": 534,
+    "bytes": 31978,
+    "thumbnail": {
+      "file": "/assets/exercises/straight-arm-pulldown-thumb.webp",
+      "bytes": 2892
+    },
+    "source": "https://github.com/yuhonas/free-exercise-db/blob/main/exercises/Straight-Arm_Pulldown/0.jpg",
+    "license": "Unlicense",
+    "licenseUrl": "https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md",
+    "attributionRequired": false,
+    "reusedExistingAsset": true
+  },
+  {
+    "file": "/assets/exercises/barbell-squat.webp",
+    "width": 800,
+    "height": 534,
+    "bytes": 37088,
+    "thumbnail": {
+      "file": "/assets/exercises/barbell-squat-thumb.webp",
+      "bytes": 3824
+    },
+    "source": "https://github.com/yuhonas/free-exercise-db/blob/main/exercises/Barbell_Squat/0.jpg",
+    "license": "Unlicense",
+    "licenseUrl": "https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md",
+    "attributionRequired": false,
+    "reusedExistingAsset": true
+  },
+  {
+    "file": "/assets/exercises/front-squat.webp",
+    "width": 800,
+    "height": 534,
+    "bytes": 37506,
+    "thumbnail": {
+      "file": "/assets/exercises/front-squat-thumb.webp",
+      "bytes": 3822
+    },
+    "source": "https://github.com/yuhonas/free-exercise-db/blob/main/exercises/Front_Barbell_Squat/0.jpg",
+    "license": "Unlicense",
+    "licenseUrl": "https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md",
+    "attributionRequired": false,
+    "reusedExistingAsset": true
+  },
+  {
+    "file": "/assets/exercises/romanian-deadlift.webp",
+    "width": 800,
+    "height": 534,
+    "bytes": 28624,
+    "thumbnail": {
+      "file": "/assets/exercises/romanian-deadlift-thumb.webp",
+      "bytes": 2940
+    },
+    "source": "https://github.com/yuhonas/free-exercise-db/blob/main/exercises/Romanian_Deadlift/0.jpg",
+    "license": "Unlicense",
+    "licenseUrl": "https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md",
+    "attributionRequired": false,
+    "reusedExistingAsset": true
+  },
+  {
+    "file": "/assets/exercises/leg-press.webp",
+    "width": 800,
+    "height": 534,
+    "bytes": 46694,
+    "thumbnail": {
+      "file": "/assets/exercises/leg-press-thumb.webp",
+      "bytes": 3654
+    },
+    "source": "https://github.com/yuhonas/free-exercise-db/blob/main/exercises/Leg_Press/0.jpg",
+    "license": "Unlicense",
+    "licenseUrl": "https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md",
+    "attributionRequired": false,
+    "reusedExistingAsset": true
+  },
+  {
+    "file": "/assets/exercises/hack-squat.webp",
+    "width": 600,
+    "height": 600,
+    "bytes": 39932,
+    "thumbnail": {
+      "file": "/assets/exercises/hack-squat-thumb.webp",
+      "bytes": 3898
+    },
+    "source": "https://github.com/yuhonas/free-exercise-db/blob/main/exercises/Hack_Squat/0.jpg",
+    "license": "Unlicense",
+    "licenseUrl": "https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md",
+    "attributionRequired": false,
+    "reusedExistingAsset": true
+  },
+  {
+    "file": "/assets/exercises/leg-curl.webp",
+    "width": 800,
+    "height": 534,
+    "bytes": 41322,
+    "thumbnail": {
+      "file": "/assets/exercises/leg-curl-thumb.webp",
+      "bytes": 3644
+    },
+    "source": "https://github.com/yuhonas/free-exercise-db/blob/main/exercises/Lying_Leg_Curls/0.jpg",
+    "license": "Unlicense",
+    "licenseUrl": "https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md",
+    "attributionRequired": false,
+    "reusedExistingAsset": true
+  },
+  {
+    "file": "/assets/exercises/leg-extension.webp",
+    "width": 800,
+    "height": 534,
+    "bytes": 42250,
+    "thumbnail": {
+      "file": "/assets/exercises/leg-extension-thumb.webp",
+      "bytes": 3982
+    },
+    "source": "https://github.com/yuhonas/free-exercise-db/blob/main/exercises/Leg_Extensions/0.jpg",
+    "license": "Unlicense",
+    "licenseUrl": "https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md",
+    "attributionRequired": false,
+    "reusedExistingAsset": true
+  },
+  {
+    "file": "/assets/exercises/hip-thrust.webp",
+    "width": 800,
+    "height": 534,
+    "bytes": 25512,
+    "thumbnail": {
+      "file": "/assets/exercises/hip-thrust-thumb.webp",
+      "bytes": 3240
+    },
+    "source": "https://github.com/yuhonas/free-exercise-db/blob/main/exercises/Barbell_Hip_Thrust/0.jpg",
+    "license": "Unlicense",
+    "licenseUrl": "https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md",
+    "attributionRequired": false,
+    "reusedExistingAsset": true
+  },
+  {
+    "file": "/assets/exercises/bulgarian-split-squat.webp",
+    "width": 800,
+    "height": 534,
+    "bytes": 17100,
+    "thumbnail": {
+      "file": "/assets/exercises/bulgarian-split-squat-thumb.webp",
+      "bytes": 2384
+    },
+    "source": "https://github.com/yuhonas/free-exercise-db/blob/main/exercises/Split_Squats/0.jpg",
+    "license": "Unlicense",
+    "licenseUrl": "https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md",
+    "attributionRequired": false,
+    "reusedExistingAsset": true
+  },
+  {
+    "file": "/assets/exercises/calf-raise.webp",
+    "width": 800,
+    "height": 534,
+    "bytes": 29124,
+    "thumbnail": {
+      "file": "/assets/exercises/calf-raise-thumb.webp",
+      "bytes": 2612
+    },
+    "source": "https://github.com/yuhonas/free-exercise-db/blob/main/exercises/Standing_Calf_Raises/0.jpg",
+    "license": "Unlicense",
+    "licenseUrl": "https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md",
+    "attributionRequired": false,
+    "reusedExistingAsset": true
+  },
+  {
+    "file": "/assets/exercises/nordic-curl.webp",
+    "width": 750,
+    "height": 500,
+    "bytes": 32616,
+    "thumbnail": {
+      "file": "/assets/exercises/nordic-curl-thumb.webp",
+      "bytes": 3342
+    },
+    "source": "https://github.com/yuhonas/free-exercise-db/blob/main/exercises/Natural_Glute_Ham_Raise/0.jpg",
+    "license": "Unlicense",
+    "licenseUrl": "https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md",
+    "attributionRequired": false,
+    "reusedExistingAsset": true
+  },
+  {
+    "file": "/assets/exercises/overhead-press.webp",
+    "width": 800,
+    "height": 534,
+    "bytes": 26644,
+    "thumbnail": {
+      "file": "/assets/exercises/overhead-press-thumb.webp",
+      "bytes": 2564
+    },
+    "source": "https://github.com/yuhonas/free-exercise-db/blob/main/exercises/Standing_Military_Press/0.jpg",
+    "license": "Unlicense",
+    "licenseUrl": "https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md",
+    "attributionRequired": false,
+    "reusedExistingAsset": true
+  },
+  {
+    "file": "/assets/exercises/seated-db-press.webp",
+    "width": 800,
+    "height": 534,
+    "bytes": 31514,
+    "thumbnail": {
+      "file": "/assets/exercises/seated-db-press-thumb.webp",
+      "bytes": 2968
+    },
+    "source": "https://github.com/yuhonas/free-exercise-db/blob/main/exercises/Seated_Dumbbell_Press/0.jpg",
+    "license": "Unlicense",
+    "licenseUrl": "https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md",
+    "attributionRequired": false,
+    "reusedExistingAsset": true
+  },
+  {
+    "file": "/assets/exercises/lateral-raise.webp",
+    "width": 800,
+    "height": 534,
+    "bytes": 26640,
+    "thumbnail": {
+      "file": "/assets/exercises/lateral-raise-thumb.webp",
+      "bytes": 2574
+    },
+    "source": "https://github.com/yuhonas/free-exercise-db/blob/main/exercises/Side_Lateral_Raise/0.jpg",
+    "license": "Unlicense",
+    "licenseUrl": "https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md",
+    "attributionRequired": false,
+    "reusedExistingAsset": true
+  },
+  {
+    "file": "/assets/exercises/front-raise.webp",
+    "width": 800,
+    "height": 534,
+    "bytes": 23230,
+    "thumbnail": {
+      "file": "/assets/exercises/front-raise-thumb.webp",
+      "bytes": 2548
+    },
+    "source": "https://github.com/yuhonas/free-exercise-db/blob/main/exercises/Front_Dumbbell_Raise/0.jpg",
+    "license": "Unlicense",
+    "licenseUrl": "https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md",
+    "attributionRequired": false,
+    "reusedExistingAsset": true
+  },
+  {
+    "file": "/assets/exercises/rear-delt-fly.webp",
+    "width": 800,
+    "height": 534,
+    "bytes": 27346,
+    "thumbnail": {
+      "file": "/assets/exercises/rear-delt-fly-thumb.webp",
+      "bytes": 2710
+    },
+    "source": "https://github.com/yuhonas/free-exercise-db/blob/main/exercises/Reverse_Flyes/0.jpg",
+    "license": "Unlicense",
+    "licenseUrl": "https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md",
+    "attributionRequired": false,
+    "reusedExistingAsset": true
+  },
+  {
+    "file": "/assets/exercises/upright-row.webp",
+    "width": 800,
+    "height": 534,
+    "bytes": 24292,
+    "thumbnail": {
+      "file": "/assets/exercises/upright-row-thumb.webp",
+      "bytes": 2664
+    },
+    "source": "https://github.com/yuhonas/free-exercise-db/blob/main/exercises/Upright_Barbell_Row/0.jpg",
+    "license": "Unlicense",
+    "licenseUrl": "https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md",
+    "attributionRequired": false,
+    "reusedExistingAsset": true
+  },
+  {
+    "file": "/assets/exercises/shrugs.webp",
+    "width": 800,
+    "height": 534,
+    "bytes": 23132,
+    "thumbnail": {
+      "file": "/assets/exercises/shrugs-thumb.webp",
+      "bytes": 2522
+    },
+    "source": "https://github.com/yuhonas/free-exercise-db/blob/main/exercises/Dumbbell_Shrug/0.jpg",
+    "license": "Unlicense",
+    "licenseUrl": "https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md",
+    "attributionRequired": false,
+    "reusedExistingAsset": true
+  },
+  {
+    "file": "/assets/exercises/arnold-press.webp",
+    "width": 800,
+    "height": 534,
+    "bytes": 26414,
+    "thumbnail": {
+      "file": "/assets/exercises/arnold-press-thumb.webp",
+      "bytes": 2844
+    },
+    "source": "https://github.com/yuhonas/free-exercise-db/blob/main/exercises/Arnold_Dumbbell_Press/0.jpg",
+    "license": "Unlicense",
+    "licenseUrl": "https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md",
+    "attributionRequired": false,
+    "reusedExistingAsset": true
+  },
+  {
+    "file": "/assets/exercises/barbell-curl.webp",
+    "width": 800,
+    "height": 534,
+    "bytes": 25090,
+    "thumbnail": {
+      "file": "/assets/exercises/barbell-curl-thumb.webp",
+      "bytes": 2710
+    },
+    "source": "https://github.com/yuhonas/free-exercise-db/blob/main/exercises/Barbell_Curl/0.jpg",
+    "license": "Unlicense",
+    "licenseUrl": "https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md",
+    "attributionRequired": false,
+    "reusedExistingAsset": true
+  },
+  {
+    "file": "/assets/exercises/hammer-curl.webp",
+    "width": 800,
+    "height": 534,
+    "bytes": 22632,
+    "thumbnail": {
+      "file": "/assets/exercises/hammer-curl-thumb.webp",
+      "bytes": 2412
+    },
+    "source": "https://github.com/yuhonas/free-exercise-db/blob/main/exercises/Hammer_Curls/0.jpg",
+    "license": "Unlicense",
+    "licenseUrl": "https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md",
+    "attributionRequired": false,
+    "reusedExistingAsset": true
+  },
+  {
+    "file": "/assets/exercises/preacher-curl.webp",
+    "width": 800,
+    "height": 534,
+    "bytes": 28904,
+    "thumbnail": {
+      "file": "/assets/exercises/preacher-curl-thumb.webp",
+      "bytes": 3124
+    },
+    "source": "https://github.com/yuhonas/free-exercise-db/blob/main/exercises/Preacher_Curl/0.jpg",
+    "license": "Unlicense",
+    "licenseUrl": "https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md",
+    "attributionRequired": false,
+    "reusedExistingAsset": true
+  },
+  {
+    "file": "/assets/exercises/concentration-curl.webp",
+    "width": 800,
+    "height": 534,
+    "bytes": 32912,
+    "thumbnail": {
+      "file": "/assets/exercises/concentration-curl-thumb.webp",
+      "bytes": 3304
+    },
+    "source": "https://github.com/yuhonas/free-exercise-db/blob/main/exercises/Concentration_Curls/0.jpg",
+    "license": "Unlicense",
+    "licenseUrl": "https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md",
+    "attributionRequired": false,
+    "reusedExistingAsset": true
+  },
+  {
+    "file": "/assets/exercises/cable-curl.webp",
+    "width": 800,
+    "height": 534,
+    "bytes": 31612,
+    "thumbnail": {
+      "file": "/assets/exercises/cable-curl-thumb.webp",
+      "bytes": 2762
+    },
+    "source": "https://github.com/yuhonas/free-exercise-db/blob/main/exercises/Standing_Biceps_Cable_Curl/0.jpg",
+    "license": "Unlicense",
+    "licenseUrl": "https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md",
+    "attributionRequired": false,
+    "reusedExistingAsset": true
+  },
+  {
+    "file": "/assets/exercises/incline-db-curl.webp",
+    "width": 800,
+    "height": 534,
+    "bytes": 24684,
+    "thumbnail": {
+      "file": "/assets/exercises/incline-db-curl-thumb.webp",
+      "bytes": 2472
+    },
+    "source": "https://github.com/yuhonas/free-exercise-db/blob/main/exercises/Incline_Dumbbell_Curl/0.jpg",
+    "license": "Unlicense",
+    "licenseUrl": "https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md",
+    "attributionRequired": false,
+    "reusedExistingAsset": true
+  },
+  {
+    "file": "/assets/exercises/skull-crusher.webp",
+    "width": 750,
+    "height": 500,
+    "bytes": 23678,
+    "thumbnail": {
+      "file": "/assets/exercises/skull-crusher-thumb.webp",
+      "bytes": 2578
+    },
+    "source": "https://github.com/yuhonas/free-exercise-db/blob/main/exercises/EZ-Bar_Skullcrusher/0.jpg",
+    "license": "Unlicense",
+    "licenseUrl": "https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md",
+    "attributionRequired": false,
+    "reusedExistingAsset": true
+  },
+  {
+    "file": "/assets/exercises/tricep-pushdown.webp",
+    "width": 800,
+    "height": 534,
+    "bytes": 40328,
+    "thumbnail": {
+      "file": "/assets/exercises/tricep-pushdown-thumb.webp",
+      "bytes": 3162
+    },
+    "source": "https://github.com/yuhonas/free-exercise-db/blob/main/exercises/Triceps_Pushdown/0.jpg",
+    "license": "Unlicense",
+    "licenseUrl": "https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md",
+    "attributionRequired": false,
+    "reusedExistingAsset": true
+  },
+  {
+    "file": "/assets/exercises/overhead-tricep-extension.webp",
+    "width": 800,
+    "height": 534,
+    "bytes": 26050,
+    "thumbnail": {
+      "file": "/assets/exercises/overhead-tricep-extension-thumb.webp",
+      "bytes": 2604
+    },
+    "source": "https://github.com/yuhonas/free-exercise-db/blob/main/exercises/Standing_Dumbbell_Triceps_Extension/0.jpg",
+    "license": "Unlicense",
+    "licenseUrl": "https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md",
+    "attributionRequired": false,
+    "reusedExistingAsset": true
+  },
+  {
+    "file": "/assets/exercises/tricep-dip.webp",
+    "width": 800,
+    "height": 534,
+    "bytes": 39176,
+    "thumbnail": {
+      "file": "/assets/exercises/tricep-dip-thumb.webp",
+      "bytes": 3744
+    },
+    "source": "https://github.com/yuhonas/free-exercise-db/blob/main/exercises/Dips_-_Triceps_Version/0.jpg",
+    "license": "Unlicense",
+    "licenseUrl": "https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md",
+    "attributionRequired": false,
+    "reusedExistingAsset": true
+  },
+  {
+    "file": "/assets/exercises/diamond-push-up.webp",
+    "width": 800,
+    "height": 534,
+    "bytes": 34030,
+    "thumbnail": {
+      "file": "/assets/exercises/diamond-push-up-thumb.webp",
+      "bytes": 3172
+    },
+    "source": "https://github.com/yuhonas/free-exercise-db/blob/main/exercises/Push-Ups_-_Close_Triceps_Position/0.jpg",
+    "license": "Unlicense",
+    "licenseUrl": "https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md",
+    "attributionRequired": false,
+    "reusedExistingAsset": true
+  },
+  {
+    "file": "/assets/exercises/plank.webp",
+    "width": 800,
+    "height": 534,
+    "bytes": 19626,
+    "thumbnail": {
+      "file": "/assets/exercises/plank-thumb.webp",
+      "bytes": 1514
+    },
+    "source": "https://github.com/yuhonas/free-exercise-db/blob/main/exercises/Plank/0.jpg",
+    "license": "Unlicense",
+    "licenseUrl": "https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md",
+    "attributionRequired": false,
+    "reusedExistingAsset": true
+  },
+  {
+    "file": "/assets/exercises/ab-wheel.webp",
+    "width": 800,
+    "height": 533,
+    "bytes": 35266,
+    "thumbnail": {
+      "file": "/assets/exercises/ab-wheel-thumb.webp",
+      "bytes": 2454
+    },
+    "source": "https://github.com/yuhonas/free-exercise-db/blob/main/exercises/Ab_Roller/0.jpg",
+    "license": "Unlicense",
+    "licenseUrl": "https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md",
+    "attributionRequired": false,
+    "reusedExistingAsset": true
+  },
+  {
+    "file": "/assets/exercises/cable-crunch.webp",
+    "width": 800,
+    "height": 534,
+    "bytes": 33270,
+    "thumbnail": {
+      "file": "/assets/exercises/cable-crunch-thumb.webp",
+      "bytes": 2638
+    },
+    "source": "https://github.com/yuhonas/free-exercise-db/blob/main/exercises/Cable_Crunch/0.jpg",
+    "license": "Unlicense",
+    "licenseUrl": "https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md",
+    "attributionRequired": false,
+    "reusedExistingAsset": true
+  },
+  {
+    "file": "/assets/exercises/hanging-leg-raise.webp",
+    "width": 800,
+    "height": 534,
+    "bytes": 23208,
+    "thumbnail": {
+      "file": "/assets/exercises/hanging-leg-raise-thumb.webp",
+      "bytes": 2734
+    },
+    "source": "https://github.com/yuhonas/free-exercise-db/blob/main/exercises/Hanging_Leg_Raise/0.jpg",
+    "license": "Unlicense",
+    "licenseUrl": "https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md",
+    "attributionRequired": false,
+    "reusedExistingAsset": true
+  },
+  {
+    "file": "/assets/exercises/russian-twist.webp",
+    "width": 800,
+    "height": 534,
+    "bytes": 37678,
+    "thumbnail": {
+      "file": "/assets/exercises/russian-twist-thumb.webp",
+      "bytes": 2660
+    },
+    "source": "https://github.com/yuhonas/free-exercise-db/blob/main/exercises/Russian_Twist/0.jpg",
+    "license": "Unlicense",
+    "licenseUrl": "https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md",
+    "attributionRequired": false,
+    "reusedExistingAsset": true
+  },
+  {
+    "file": "/assets/exercises/dead-bug.webp",
+    "width": 800,
+    "height": 450,
+    "bytes": 8982,
+    "thumbnail": {
+      "file": "/assets/exercises/dead-bug-thumb.webp",
+      "bytes": 1026
+    },
+    "source": "https://github.com/yuhonas/free-exercise-db/blob/main/exercises/Dead_Bug/0.jpg",
+    "license": "Unlicense",
+    "licenseUrl": "https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md",
+    "attributionRequired": false,
+    "reusedExistingAsset": true
+  },
+  {
+    "file": "/assets/photos/home.webp",
+    "width": 800,
+    "height": 533,
+    "bytes": 71428,
+    "thumbnail": {
+      "file": "/assets/photos/home-thumb.webp",
+      "bytes": 3532
+    },
+    "source": "https://unsplash.com/photos/IZOAOjvwhaM",
+    "download": "https://images.unsplash.com/photo-1584735935682-2f2b69dff9d2?w=800&q=80&fit=max&fm=jpg",
+    "author": "Kelly Sikkema",
+    "license": "Unsplash License",
+    "licenseUrl": "https://unsplash.com/license",
+    "attributionRequired": false
+  },
+  {
+    "file": "/assets/photos/gym.webp",
+    "width": 800,
+    "height": 533,
+    "bytes": 51442,
+    "thumbnail": {
+      "file": "/assets/photos/gym-thumb.webp",
+      "bytes": 2912
+    },
+    "source": "https://unsplash.com/photos/3K7OhJYhkQ0",
+    "download": "https://images.unsplash.com/photo-1685633225090-6b93b9b739b6?w=800&q=80&fit=max&fm=jpg",
+    "author": "Ambitious Studio / Rick Barrett",
+    "license": "Unsplash License",
+    "licenseUrl": "https://unsplash.com/license",
+    "attributionRequired": false
+  },
+  {
+    "file": "/assets/photos/outdoor.webp",
+    "width": 800,
+    "height": 500,
+    "bytes": 20906,
+    "thumbnail": {
+      "file": "/assets/photos/outdoor-thumb.webp",
+      "bytes": 1260
+    },
+    "source": "https://unsplash.com/photos/MFCzJQoFXzc",
+    "download": "https://images.unsplash.com/photo-1699959381686-2bb76f9a64c7?w=800&q=80&fit=max&fm=jpg",
+    "author": "Lucas Canino",
+    "license": "Unsplash License",
+    "licenseUrl": "https://unsplash.com/license",
+    "attributionRequired": false
+  },
+  {
+    "file": "/assets/photos/breakfast.webp",
+    "width": 450,
+    "height": 600,
+    "bytes": 45154,
+    "thumbnail": {
+      "file": "/assets/photos/breakfast-thumb.webp",
+      "bytes": 2670
+    },
+    "source": "https://unsplash.com/photos/RF4uFHkCQ0s",
+    "download": "https://images.unsplash.com/photo-1702648982253-8b851013e81f?w=800&q=80&fit=max&fm=jpg",
+    "author": "Victoria V",
+    "license": "Unsplash License",
+    "licenseUrl": "https://unsplash.com/license",
+    "attributionRequired": false
+  },
+  {
+    "file": "/assets/photos/balanced-meal.webp",
+    "width": 800,
+    "height": 597,
+    "bytes": 35232,
+    "thumbnail": {
+      "file": "/assets/photos/balanced-meal-thumb.webp",
+      "bytes": 2634
+    },
+    "source": "https://unsplash.com/photos/xeTv9N2FjXA",
+    "download": "https://images.unsplash.com/photo-1607532941433-304659e8198a?w=800&q=80&fit=max&fm=jpg",
+    "author": "Tania Melnyczuk",
+    "license": "Unsplash License",
+    "licenseUrl": "https://unsplash.com/license",
+    "attributionRequired": false
+  },
+  {
+    "file": "/assets/photos/fruit.webp",
+    "width": 400,
+    "height": 600,
+    "bytes": 16600,
+    "thumbnail": {
+      "file": "/assets/photos/fruit-thumb.webp",
+      "bytes": 1224
+    },
+    "source": "https://unsplash.com/photos/9002s2VnOAY",
+    "download": "https://images.unsplash.com/photo-1580052614034-c55d20bfee3b?w=800&q=80&fit=max&fm=jpg",
+    "author": "Mae Mu",
+    "license": "Unsplash License",
+    "licenseUrl": "https://unsplash.com/license",
+    "attributionRequired": false
+  },
+  {
+    "file": "/assets/photos/kettlebell.webp",
+    "width": 800,
+    "height": 536,
+    "bytes": 21016,
+    "thumbnail": {
+      "file": "/assets/photos/kettlebell-thumb.webp",
+      "bytes": 2324
+    },
+    "source": "https://github.com/yuhonas/free-exercise-db/blob/main/exercises/One-Arm_Kettlebell_Swings/0.jpg",
+    "license": "Unlicense",
+    "licenseUrl": "https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md",
+    "attributionRequired": false
+  },
+  {
+    "file": "/assets/photos/resistance-band.webp",
+    "width": 800,
+    "height": 534,
+    "bytes": 33750,
+    "thumbnail": {
+      "file": "/assets/photos/resistance-band-thumb.webp",
+      "bytes": 3650
+    },
+    "source": "https://github.com/yuhonas/free-exercise-db/blob/main/exercises/Band_Pull_Apart/0.jpg",
+    "license": "Unlicense",
+    "licenseUrl": "https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md",
+    "attributionRequired": false
+  }
+]

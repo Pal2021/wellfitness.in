@@ -5,6 +5,7 @@ import { useAuth } from "../../../common/context/AuthContext";
 import { finishAuthentication } from "../../../common/guestIntent";
 import { verifyEmailOtp, sendEmailOtp } from "../../../services/apiClient";
 import OTPInput from "../../../common/components/OTPInput";
+import BrandLogo from '../../../common/components/BrandLogo';
 
 export default function VerifyOTPPage() {
   const navigate = useNavigate();
@@ -98,7 +99,7 @@ export default function VerifyOTPPage() {
         data-container="auth"
       >
         <header style={S.header}>
-          <h1 style={S.brand}>Wellfitness</h1>
+          <h1 style={S.brand}><BrandLogo /></h1>
           <p style={S.subtitle}>VERIFICATION</p>
         </header>
 

@@ -76,7 +76,7 @@ export default function SelectExerciseModal({ onClose, onExerciseAdded, splitId,
           {!loading && !error && filtered.length === 0 && <p className="py-10 text-center text-sm text-muted">{available.length === 0 ? 'All available exercises are already on this day.' : 'No exercises match your search.'}</p>}
           {!loading && filtered.map((exercise) => (
             <div key={exercise.id} className="flex items-center gap-3 rounded-xl border border-line bg-elevated p-2.5">
-              <ExercisePhoto exercise={exercise} className="h-14 w-14 shrink-0 rounded-lg" />
+              <ExercisePhoto exercise={exercise} thumbnail className="h-14 w-14 shrink-0 rounded-lg" />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-semibold">{exercise.name}</p>
                 <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-wider text-muted">{exercise.muscleGroup || 'Exercise'}</p>

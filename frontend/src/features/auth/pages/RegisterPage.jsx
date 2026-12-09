@@ -6,6 +6,7 @@ import {
   googleAuth,
 } from "../../../services/apiClient";
 import { GoogleLogin } from "@react-oauth/google";
+import BrandLogo from '../../../common/components/BrandLogo';
 import { useAuth } from "../../../common/context/AuthContext";
 import { finishAuthentication } from "../../../common/guestIntent";
 import "./RegisterPage.css";
@@ -124,7 +125,7 @@ export default function RegisterPage() {
     <main className="wf-login">
       <header className="wf-login__header">
         <Link to="/" className="wf-login__brand">
-          WellFitness
+          <BrandLogo />
         </Link>
         <Link to="/login" className="wf-login__back">
           <ArrowLeft size={16} /> Log in

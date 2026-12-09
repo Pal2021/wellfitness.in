@@ -1,47 +1,43 @@
+import BrandLogo from '../../../common/components/BrandLogo';
+import FeatureIcon from '../../../common/components/FeatureIcon';
 import { useNavigate } from "react-router-dom";
 import { colors, typography } from "../../../theme";
 import "./LandingScreen.css";
 
 const FEATURES = [
   {
-    emoji: "🏋️",
     title: "Smart Workout Tracking",
     desc: "Log sets, reps, and weights with intelligent PR detection",
   },
   {
-    emoji: "📊",
     title: "Progress Analytics",
     desc: "Track your strength gains with visual charts and reports",
   },
   {
-    emoji: "📋",
     title: "Custom Splits",
     desc: "PPL, Upper/Lower, Bro Split, Arnold — or build your own",
   },
   {
-    emoji: "🏆",
     title: "PR Detection",
     desc: "Automatic personal record tracking across all exercises",
   },
   {
-    emoji: "🤖",
     title: "AI Coach",
     desc: "Get personalized training advice powered by AI (Coming Soon)",
   },
   {
-    emoji: "🥗",
     title: "Diet & Nutrition",
     desc: "Indian food database with macro tracking (Coming Soon)",
   },
 ];
 
 const BENEFITS = [
-  { icon: "⚡", text: "Track workouts in seconds" },
-  { icon: "📈", text: "See your strength progress over time" },
-  { icon: "🎯", text: "Never forget what you lifted last session" },
-  { icon: "🔥", text: "Build consistency with streak tracking" },
-  { icon: "💪", text: "55+ exercises with custom additions" },
-  { icon: "🆓", text: "Phase 1 is completely free" },
+  { text: "Track workouts in seconds" },
+  { text: "See your strength progress over time" },
+  { text: "Never forget what you lifted last session" },
+  { text: "Build consistency with streak tracking" },
+  { text: "55+ exercises with custom additions" },
+  { text: "Phase 1 is completely free" },
 ];
 
 export default function LandingScreen() {
@@ -67,7 +63,7 @@ export default function LandingScreen() {
         <div className="hero-inner">
           <div className="hero-left">
             <div className="kicker">SMART GYM TRACKER</div>
-            <h1 className="title">Wellfitness</h1>
+            <h1 className="title"><BrandLogo /></h1>
             <div className="subtitle">Track. Lift. Progress.</div>
             <p className="description">
               The smart gym companion that remembers every rep, tracks your PRs,
@@ -80,7 +76,7 @@ export default function LandingScreen() {
                 className="btn-primary"
                 onClick={() => navigate("/login")}
               >
-                Get Started — It's Free 💪
+                Get Started — It's Free
               </button>
               <button
                 aria-label="Sign in"
@@ -93,7 +89,7 @@ export default function LandingScreen() {
 
             <ul className="mini-features">
               <li>
-                ⚡ Track workouts in seconds • 📊 Progress charts • 🏆 PR
+                 Track workouts in seconds •  Progress charts •  PR
                 detection
               </li>
             </ul>
@@ -131,7 +127,7 @@ export default function LandingScreen() {
         <div className="features-grid">
           {FEATURES.map((f, i) => (
             <article key={i} className="feature-card">
-              <div className="emoji">{f.emoji}</div>
+              <div className="emoji"><FeatureIcon name={f.label || f.title} /></div>
               <h3>{f.title}</h3>
               <p>{f.desc}</p>
             </article>
@@ -149,7 +145,7 @@ export default function LandingScreen() {
         <ul className="benefits-list">
           {BENEFITS.map((b, i) => (
             <li key={i}>
-              <span className="icon">{b.icon}</span>
+              <span className="icon"><FeatureIcon name={b.text} /></span>
               <span className="text">{b.text}</span>
             </li>
           ))}

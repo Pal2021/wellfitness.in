@@ -2,15 +2,19 @@ import { createElement } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, Dumbbell, Sparkles, Utensils, Check } from "lucide-react";
 import "./LandingPage.css";
+import BrandLogo from '../../../common/components/BrandLogo';
+import AssetImage from '../../../common/components/AssetImage';
 const benefits = [
   {
     icon: Dumbbell,
+    image: '/assets/photos/gym.webp',
     title: "Smarter training.",
     text: "Plan your week, log every set, and see how your lifts progress.",
     to: "/workout",
   },
   {
     icon: Utensils,
+    image: '/assets/photos/balanced-meal.webp',
     title: "Better nutrition.",
     text: "Keep your meals, calories, and macros together in a daily diary.",
     to: "/diet",
@@ -30,8 +34,7 @@ export default function LandingPage() {
       </a>
       <header className="landing-header landing-container">
         <Link to="/" className="landing-brand">
-          <Dumbbell size={24} />
-          WellFitness<span>.</span>
+          <BrandLogo />
         </Link>
         <Link to="/login" className="app-button app-button--ghost">
           Log in <ArrowRight size={16} />
@@ -109,9 +112,9 @@ export default function LandingPage() {
           className="landing-benefits landing-container"
           aria-label="Product benefits"
         >
-          {benefits.map(({ icon: Icon, title, text, to }) => (
+          {benefits.map(({ icon: Icon, image, title, text, to }) => (
             <Link key={to} to={to}>
-              {createElement(Icon, {
+              {image ? <AssetImage src={image} width={64} height={48} className="h-12 w-16" /> : createElement(Icon, {
                 size: 23,
                 className: to === "/ai-coach" ? "text-coach" : "text-muted",
               })}
@@ -132,7 +135,7 @@ export default function LandingPage() {
         </section>
       </main>
       <footer className="landing-footer landing-container">
-        <span>WellFitness</span>
+        <BrandLogo />
         <span>Workouts. Nutrition. Progress.</span>
         <Link to="/login">Log in</Link>
       </footer>

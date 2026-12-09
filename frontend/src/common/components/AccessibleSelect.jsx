@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown } from "lucide-react";
+import AssetImage from './AssetImage';
 
 // The hidden native control retains form validation; the visible control owns interaction.
 export default function AccessibleSelect({
@@ -13,6 +14,7 @@ export default function AccessibleSelect({
   required = false,
   className = "",
   placeholder = "Choose an option",
+  optionImages = {},
   ...aria
 }) {
   const generatedId = useId();
@@ -158,6 +160,7 @@ export default function AccessibleSelect({
         onClick={() => (open ? setOpen(false) : show())}
         onKeyDown={keyboard}
       >
+        {optionImages[value] && <AssetImage src={optionImages[value]} width={32} height={32} className="h-8 w-8 shrink-0" />}
         <span className="min-w-0 flex-1 truncate">
           {choices[selected]?.text || placeholder}
         </span>
@@ -208,7 +211,8 @@ export default function AccessibleSelect({
                 onClick={() => choose(index)}
                 className={`flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm leading-5 ${index === selected ? "bg-[var(--color-selected)] text-brand" : index === active ? "bg-elevated" : "hover:bg-elevated"}`}
               >
-                <span className="min-w-0 break-words">{item.text}</span>
+                {optionImages[item.value] && <AssetImage src={optionImages[item.value]} width={40} height={32} className="h-8 w-10 shrink-0" />}
+                <span className="min-w-0 flex-1 break-words">{item.text}</span>
                 {index === selected && (
                   <Check size={16} aria-hidden="true" className="shrink-0" />
                 )}
