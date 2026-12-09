@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { Bell, CalendarDays, History, LayoutList, LogOut, Moon, Pencil, RefreshCw, Ruler, Settings2, Sun, Target, UserRound, Weight } from 'lucide-react';
 import { useAuth } from '../../../common/context/AuthContext';
 import { useTheme } from '../../../common/context/ThemeContext';
-import { getProfile, updateProfile } from '../../../services/apiClient';
+import { getProfile, updateProfile, getAccountDeletionAvailability } from '../../../services/apiClient';
+import DeleteAccountDialog from '../components/DeleteAccountDialog';
 import { getActiveUserSplit } from '../../split/services/splitService';
 import ProfileEditor from '../components/ProfileEditor';
 import ProfileTag from '../components/ProfileTag';
@@ -55,6 +56,16 @@ export default function ProfileScreen() {
   const [saveError, setSaveError] = useState('');
   const [feedback, setFeedback] = useState('');
   const [recalculatePrompt, setRecalculatePrompt] = useState(false);
+  const [deletionEnabled, setDeletionEnabled] = useState(false);
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    getAccountDeletionAvailability().then(({ data }) => {
+      if (alive) setDeletionEnabled(data?.data?.enabled === true);
+    }).catch(() => { if (alive) setDeletionEnabled(false); });
+    return () => { alive = false; };
+  }, []);
 
   const load = useCallback(async () => {
     setLoadError('');
@@ -166,6 +177,7 @@ export default function ProfileScreen() {
               <h2 className="text-lg font-semibold">Account</h2>
               <p className="mt-1 text-sm" style={{ color: 'var(--color-text-secondary)' }}>Finished for now? You can sign back in anytime.</p>
               <button type="button" onClick={() => { if (window.confirm('Log out? You can resume saved active workouts after signing in.')) logout(); }} className="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-negative/30 px-4 text-sm font-semibold text-negative transition hover:bg-negative/10"><LogOut size={18} aria-hidden="true" /> Log out</button>
+              {deletionEnabled && <div className="mt-5 border-t border-line pt-4"><button type="button" onClick={() => setShowDeleteDialog(true)} className="min-h-12 text-sm font-semibold text-negative">Delete account</button><p className="text-xs text-muted">Permanently remove your account and related data.</p></div>}
             </section>
           </div>
         </div>
@@ -173,6 +185,7 @@ export default function ProfileScreen() {
         <PersonalPlanSummary />
       </main>
       {activeEditor && <ProfileEditor key={activeEditor} type={activeEditor} user={user} saving={saving} error={saveError} onSave={saveChanges} onClose={() => setActiveEditor(null)} />}
+      {showDeleteDialog && <DeleteAccountDialog onClose={() => setShowDeleteDialog(false)} onDeleted={logout} />}
     </div>
   );
 }

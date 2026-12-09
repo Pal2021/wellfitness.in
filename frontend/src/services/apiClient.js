@@ -189,6 +189,8 @@ export const getTemplateDays = (id) => api.get(`/split-templates/${id}/days`);
  * @returns {Promise<import('axios').AxiosResponse>} User profile data
  */
 export const getProfile = () => api.get('/profile');
+export const getAccountDeletionAvailability = () => api.get('/profile/deletion');
+export const deleteProfile = (confirmation) => api.delete('/profile', { data: { confirmation } });
 
 /**
  * Update the authenticated user's profile.

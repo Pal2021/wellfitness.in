@@ -312,3 +312,21 @@ cd backend
 The [GitHub Actions workflow](.github/workflows/deploy.yml) validates both apps and builds the backend image on pushes to `main` or `dev`. The frontend is connected to Vercel for production deployments from `main`. The repository workflow does **not** publish or deploy the backend image; backend hosting needs a separate deployment process.
 
 For production MySQL, apply the relevant scripts in [`backend/sql`](backend/sql/) before deploying schema-dependent features. In particular, diet logging and dated body measurements have migrations described in [`backend/DIET_AI_SETUP.md`](backend/DIET_AI_SETUP.md).
+
+## Optional account deletion
+
+Profile → Account → Delete account removes only the signed-in account and its plans,
+workouts/sets, personal records, custom exercises, meals, nutrition targets,
+measurements, streaks and AI usage. Shared exercises/templates and other accounts
+are preserved. The user must type `DELETE`; deletion is transactional and signs
+them out after success. Register again to start onboarding from scratch.
+
+Disabled by default in common configuration. The ignored local
+`application-dev.properties` enables it with
+`app.profile.deletion-enabled=${ACCOUNT_DELETION_ENABLED:true}` for testing. On Render, set
+`ACCOUNT_DELETION_ENABLED=true` and redeploy/restart the backend. Set it to `false`
+to hide the action and reject deletion requests. Keep the common placeholder in
+`application.properties`; commenting out a local override restores the common
+default (or the environment value, if set). No frontend flag is needed. Refresh
+the app after changing configuration. Existing backups and external identity
+provider accounts are not deleted.
