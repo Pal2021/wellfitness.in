@@ -1,4 +1,49 @@
 export const WEEK = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
+export const EXPERIENCE_GUIDANCE = {
+  BEGINNER: {
+    frequency: "Optional starting point: 2–3 training days per week.",
+    duration: "Try 30–45 minutes and leave time to recover.",
+    preference: "Simple, repeatable routines make learning easier.",
+  },
+  INTERMEDIATE: {
+    frequency: "Consider 3–5 days with recovery between harder sessions.",
+    duration: "Around 45–60 minutes can suit structured workouts.",
+    preference: "Use a structured routine and increase load or reps gradually.",
+  },
+  ADVANCED: {
+    frequency:
+      "Choose frequency around your goals, training load and recovery.",
+    duration: "Adjust session length to volume, intensity and recovery.",
+    preference: "Customize exercise selection and progression to your goals.",
+  },
+};
+export const emptyNutritionTargets = () => ({
+  calories: "",
+  proteinGrams: "",
+  carbsGrams: "",
+  fatGrams: "",
+});
+export function nutritionAutofill(preview, existingTargets, manuallyEdited) {
+  if (manuallyEdited) return null;
+  return preview.nutrition || existingTargets || emptyNutritionTargets();
+}
+export function nutritionUnavailableMessage(form, preview) {
+  if (preview.nutrition) return "";
+  if (form.mode === "MANUAL")
+    return "Set your own targets, or request calculated suggestions.";
+  if (
+    form.specialContext === "UNSPECIFIED" &&
+    form.metabolicSex === "UNSPECIFIED"
+  )
+    return "Add an equation input and complete health screening for an estimate.";
+  if (form.specialContext === "UNSPECIFIED")
+    return "Complete health screening for an estimate, or set reviewed manual targets.";
+  if (!preview.assessment.eligible)
+    return "Automatic targets are withheld for your answers. Use professionally reviewed manual targets.";
+  if (form.metabolicSex === "UNSPECIFIED")
+    return "Add the optional equation input for energy estimates, or enter your own targets.";
+  return "No automatic targets are available within this planner’s supported range. Set reviewed manual targets.";
+}
 export const GOALS = [
   ["LOSE_WEIGHT", "Lose weight"],
   ["GAIN_WEIGHT", "Gain weight"],

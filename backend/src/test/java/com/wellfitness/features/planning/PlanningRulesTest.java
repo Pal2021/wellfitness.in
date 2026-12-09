@@ -59,4 +59,17 @@ class PlanningRulesTest {
         assertThatThrownBy(() -> validation.nutrition(new NutritionTargetRequest(2000,new BigDecimal("100"),new BigDecimal("100"),new BigDecimal("50"))))
                 .isInstanceOf(BadRequestException.class);
     }
+    @Test void completeOnboardingAutofillsNutritionWithoutAiAndExplainsWhyLowTargetsAreWithheld() {
+        var input=input(); input.setAge(25); input.setHeightCm(173); input.setWeightKg(new BigDecimal("56")); input.setGoal("STAY_FIT");
+        var target=nutrition.recommend(input,assessment.assess(input));
+        assertThat(target).isNotNull(); assertThat(target.calories()).isEqualTo(1830);
+        input.setMeasurementSystem("US");
+        assertThat(nutrition.recommend(input,assessment.assess(input))).isEqualTo(target);
+        input.setMeasurementSystem("METRIC");
+        new PlanValidationService(rules).nutrition(new NutritionTargetRequest(target.calories(),target.proteinGrams(),target.carbsGrams(),target.fatGrams()));
+        input.setGoal("LOSE_WEIGHT");
+        assertThat(nutrition.recommend(input,assessment.assess(input))).isNull();
+        input.setGoal("STAY_FIT"); input.setMetabolicSex("UNSPECIFIED");
+        assertThat(nutrition.recommend(input,assessment.assess(input))).isNull();
+    }
 }

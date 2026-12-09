@@ -8,7 +8,7 @@ import {
   useState,
 } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Check, Sparkles } from "lucide-react";
+import { ArrowLeft, Check, Info, Sparkles } from "lucide-react";
 import {
   activatePlan,
   enhancePlan,
@@ -20,6 +20,8 @@ import {
 import { useAuth } from "../../../common/context/AuthContext";
 import useFeatures from "../../../common/hooks/useFeatures";
 import Skeleton from "../../../common/components/Skeleton";
+import AccessibleSelect from "../../../common/components/AccessibleSelect";
+import "../onboarding.css";
 import DraftNumber from "../../../common/components/DraftNumber";
 import {
   CM_PER_INCH,
@@ -30,6 +32,9 @@ import {
 import { takeGuestAction } from "../../../common/guestIntent";
 import {
   LOCATION_EQUIPMENT,
+  EXPERIENCE_GUIDANCE,
+  nutritionAutofill,
+  nutritionUnavailableMessage,
   GOALS,
   WEEK,
   initialPreferences,
@@ -49,7 +54,7 @@ const STEPS = [
   "Review your plan",
 ];
 const fieldClass =
-  "mt-2 min-h-12 w-full rounded-xl border border-control bg-panel px-3 py-2 text-base text-ink focus:border-brand";
+  "mt-2 min-h-12 w-full rounded-xl border border-line bg-panel px-3 py-2 text-base text-ink focus:border-brand";
 const message = (error) =>
   error?.response?.data?.message ||
   error?.message ||
@@ -103,19 +108,14 @@ function Field({ title, hint, children, compactTitle, className }) {
 function Select({ title, value, onChange, options, hint, disabled = false }) {
   return (
     <Field title={title} hint={hint}>
-      <select
+      <AccessibleSelect
         disabled={disabled}
         required={!title.includes("optional")}
-        className={fieldClass}
+        className="mt-2"
         value={value}
-        onChange={(event) => onChange(event.target.value)}
-      >
-        {options.map(([id, text]) => (
-          <option key={id} value={id}>
-            {text}
-          </option>
-        ))}
-      </select>
+        onChange={onChange}
+        options={options}
+      />
     </Field>
   );
 }
@@ -154,7 +154,9 @@ export default function IntelligentOnboarding() {
   const pending = useRef(false);
   const activation = useRef(null);
   const previewInput = useRef("");
+  const targetsEdited = useRef(false);
   const titleRef = useRef(null);
+  const shellRef = useRef(null);
   const aiAvailable =
     !features.loading && features.enabled && features.planEnhancement;
   const system = form.measurementSystem;
@@ -202,9 +204,32 @@ export default function IntelligentOnboarding() {
   useEffect(() => {
     titleRef.current?.focus();
   }, [step]);
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    let frame;
+    const resize = () => {
+      shellRef.current?.style.setProperty(
+        "--onboarding-height",
+        `${viewport.height}px`,
+      );
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        if (document.activeElement?.matches("input, textarea"))
+          document.activeElement.scrollIntoView({ block: "nearest" });
+      });
+    };
+    resize();
+    viewport.addEventListener("resize", resize);
+    return () => {
+      viewport.removeEventListener("resize", resize);
+      cancelAnimationFrame(frame);
+    };
+  }, []);
 
   const set = (key, value) => {
     setError("");
+    setFieldErrors({});
     setForm((previous) => ({ ...previous, [key]: value }));
   };
   const toggle = (key, value) =>
@@ -214,7 +239,7 @@ export default function IntelligentOnboarding() {
         ? form[key].filter((item) => item !== value)
         : [...form[key], value],
     );
-  const generate = async (nextForm = form) => {
+  const generate = async (nextForm = form, destinationStep = 6) => {
     if (pending.current) return;
     if (nextForm.mode === "AI_ENHANCED" && !aiAvailable) {
       setStep(5);
@@ -233,7 +258,7 @@ export default function IntelligentOnboarding() {
     }
     const fingerprint = JSON.stringify(planPayload(nextForm));
     if (preview && previewInput.current === fingerprint) {
-      setStep(6);
+      setStep(destinationStep);
       setError("");
       return;
     }
@@ -246,10 +271,6 @@ export default function IntelligentOnboarding() {
         planPayload(nextForm),
       );
       const result = response.data?.data;
-      const retainManualTargets =
-        nextForm.mode === "MANUAL" &&
-        preview &&
-        JSON.parse(previewInput.current || "{}").mode === "MANUAL";
       const retainCustomization =
         preview &&
         JSON.parse(previewInput.current || "{}").mode === nextForm.mode;
@@ -274,23 +295,21 @@ export default function IntelligentOnboarding() {
       previewInput.current = fingerprint;
       setPreview(result);
       setSchedule(result.training.schedule);
-      const proposed = result.nutrition || current?.currentTargets;
-      if (!retainManualTargets)
-        setTargets(
-          proposed || {
-            calories: "",
-            proteinGrams: "",
-            carbsGrams: "",
-            fatGrams: "",
-          },
-        );
-      if (!retainManualTargets) setEnableTargets(Boolean(proposed));
+      const proposed = nutritionAutofill(
+        result,
+        current?.currentTargets,
+        targetsEdited.current,
+      );
+      if (proposed) {
+        setTargets(proposed);
+        setEnableTargets(Boolean(result.nutrition || current?.currentTargets));
+      }
       setExplanation(guidance);
       setCustomizing(
         (previous) =>
           nextForm.mode === "MANUAL" || (retainCustomization && previous),
       );
-      setStep(6);
+      setStep(destinationStep);
     } catch (requestError) {
       setError(message(requestError));
     } finally {
@@ -317,7 +336,11 @@ export default function IntelligentOnboarding() {
           ]),
         ),
       );
-      invalidFields[0].focus();
+      const invalid = invalidFields[0];
+      if (invalid.closest("details")) invalid.closest("details").open = true;
+      (
+        document.getElementById(invalid.dataset.selectControl) || invalid
+      ).focus();
       return;
     }
     setFieldErrors({});
@@ -476,13 +499,33 @@ export default function IntelligentOnboarding() {
       />
     </Field>
   );
+  const experienceHint = (kind) => (
+    <p className="flex items-start gap-2 rounded-[10px] bg-panel px-3 py-2 text-xs leading-5 text-muted">
+      <Info
+        size={14}
+        aria-hidden="true"
+        className="mt-0.5 shrink-0 text-brand"
+      />
+      {EXPERIENCE_GUIDANCE[form.experience]?.[kind]}
+    </p>
+  );
+  const reviewNotes = [...new Set(preview?.warnings || [])].filter(
+    (text) =>
+      text !== preview?.assessment.explanation &&
+      !/no automatic nutrition|no automatic exercise|No compatible exercise|Mixed sessions/i.test(
+        text,
+      ),
+  );
   const renderedTargets = keepTargets
     ? current?.currentTargets || targets
     : targets;
 
   return (
-    <main className="min-h-dvh bg-canvas text-ink">
-      <div className="mx-auto max-w-4xl px-4 pt-5">
+    <main className="bg-canvas text-ink">
+      <div
+        ref={shellRef}
+        className="onboarding-shell mx-auto flex max-w-3xl flex-col px-4 py-4"
+      >
         <Link to="/dashboard" className="text-base font-semibold">
           WellFitness<span className="text-brand">.</span>
         </Link>
@@ -513,28 +556,25 @@ export default function IntelligentOnboarding() {
             />
           ))}
         </div>
-        <h1
-          ref={titleRef}
-          tabIndex={-1}
-          className="mt-6 text-2xl font-semibold outline-none"
-        >
-          {STEPS[step]}
-        </h1>
-        {step === 6 && (
-          <p className="mt-2 text-sm text-muted">
-            Review and approve before saving.
-          </p>
-        )}
-        {step === 6 && preview && (
-          <button
-            type="button"
-            disabled={busy || suggesting}
-            onClick={() => setCustomizing(!customizing)}
-            className="app-button app-button--secondary mt-4"
+        <div className="mt-6 flex min-h-12 items-center justify-between gap-3">
+          <h1
+            ref={titleRef}
+            tabIndex={-1}
+            className="min-w-0 text-2xl font-semibold outline-none"
           >
-            {customizing ? "Finish customizing" : "Customize plan"}
-          </button>
-        )}
+            {STEPS[step]}
+          </h1>
+          {step === 6 && (
+            <button
+              type="button"
+              aria-label="Edit preferences"
+              onClick={() => setStep(3)}
+              className="min-h-12 shrink-0 px-2 text-sm text-brand"
+            >
+              Edit
+            </button>
+          )}
+        </div>
         {loading ? (
           <Skeleton label="Loading your preferences" />
         ) : loadError ? (
@@ -556,11 +596,11 @@ export default function IntelligentOnboarding() {
               noValidate
               onSubmit={next}
               onChange={() => setFieldErrors({})}
-              className="mt-5"
+              className="mt-6"
             >
               <fieldset
                 disabled={busy || suggesting}
-                className="min-w-0 space-y-4"
+                className="min-w-0 space-y-6 pb-6"
               >
                 {step === 0 && (
                   <>
@@ -587,7 +627,7 @@ export default function IntelligentOnboarding() {
                         </button>
                       ))}
                     </fieldset>
-                    <div className="grid gap-4 sm:grid-cols-3">
+                    <div className="grid gap-3 sm:grid-cols-3">
                       {numberField("age", "Age (years)", 1, 100)}
                       {system === "US" ? (
                         <div className="grid grid-cols-2 gap-3">
@@ -651,7 +691,7 @@ export default function IntelligentOnboarding() {
                       onChange={(value) => set("goal", value)}
                       options={GOALS}
                     />
-                    <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="grid gap-3 sm:grid-cols-2">
                       {weightField("targetWeightKg", true)}
                       {numberField(
                         "timeframeWeeks",
@@ -687,6 +727,7 @@ export default function IntelligentOnboarding() {
                         ["BODYWEIGHT", "Bodyweight only"],
                       ]}
                     />
+                    {experienceHint("preference")}
                   </>
                 )}
                 {step === 3 && (
@@ -700,12 +741,14 @@ export default function IntelligentOnboarding() {
                         `${value} days`,
                       ])}
                     />
+                    {experienceHint("frequency")}
                     {numberField(
                       "sessionMinutes",
                       "Session duration (minutes)",
                       20,
                       120,
                     )}
+                    {experienceHint("duration")}
                     <fieldset>
                       <legend className="text-sm font-medium">
                         Preferred weekdays <RequiredMark />{" "}
@@ -777,6 +820,241 @@ export default function IntelligentOnboarding() {
                       <p role="alert" className="text-xs text-negative">
                         Select at least one equipment option.
                       </p>
+                    )}
+                    {preview && (
+                      <details className="space-y-3 border-t border-line pt-3">
+                        <summary className="min-h-12 cursor-pointer py-3 text-sm font-medium text-brand">
+                          Customize training
+                        </summary>
+                        {form.mode === "MANUAL" && preview.suggestions && (
+                          <button
+                            type="button"
+                            disabled={keepTraining}
+                            className="app-button app-button--secondary"
+                            onClick={() => {
+                              setSchedule(
+                                preview.suggestions.training.schedule,
+                              );
+                              setForm((previous) => ({
+                                ...previous,
+                                templateId:
+                                  preview.suggestions.training.templateId || "",
+                              }));
+                            }}
+                          >
+                            Use suggested training
+                          </button>
+                        )}
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <Select
+                            disabled={keepTraining}
+                            title="Training template"
+                            value={
+                              form.templateId ||
+                              preview.training.templateId ||
+                              ""
+                            }
+                            onChange={(value) => {
+                              const nextForm = { ...form, templateId: value };
+                              setForm(nextForm);
+                              generate(nextForm, 3);
+                            }}
+                            options={preview.training.alternatives.map(
+                              (item) => [item.id, item.name],
+                            )}
+                          />
+                        </div>
+                        {current?.currentSplit && (
+                          <label className="flex min-h-11 items-center gap-3 text-sm">
+                            <input
+                              type="checkbox"
+                              checked={keepTraining}
+                              onChange={(event) =>
+                                setKeepTraining(event.target.checked)
+                              }
+                            />
+                            Keep my current training plan
+                          </label>
+                        )}
+
+                        {keepTraining && current?.currentSplit && (
+                          <p className="text-sm text-muted">
+                            Keeping {current.currentSplit.name}. Its saved days
+                            and exercises will stay in place. Uncheck this
+                            option to review and apply the new schedule below.
+                          </p>
+                        )}
+                        <div className={keepTraining ? "hidden" : "space-y-2"}>
+                          {schedule.map((day, dayIndex) => (
+                            <div
+                              key={day.dayOfWeek}
+                              className="rounded-xl border border-line p-3"
+                            >
+                              <div className="flex flex-wrap items-center gap-3">
+                                <span className="w-9 text-xs text-muted">
+                                  {day.dayOfWeek}
+                                </span>
+                                {!keepTraining ? (
+                                  <Field
+                                    title={`${day.dayOfWeek} workout label`}
+                                    compactTitle="Workout"
+                                    className="min-w-0 flex-1"
+                                  >
+                                    <input
+                                      required
+                                      aria-label={`${day.dayOfWeek} workout label`}
+                                      value={day.label}
+                                      maxLength={50}
+                                      className="min-h-11 min-w-0 flex-1 rounded-xl border border-control bg-panel px-3 text-sm"
+                                      onChange={(event) =>
+                                        editDay(dayIndex, {
+                                          label: event.target.value,
+                                        })
+                                      }
+                                    />
+                                  </Field>
+                                ) : (
+                                  <span className="text-sm font-medium">
+                                    {day.restDay ? "Rest" : day.label}
+                                  </span>
+                                )}
+                              </div>
+                              {!day.restDay && (
+                                <div className="mt-2 space-y-2">
+                                  {day.exercises.length === 0 && (
+                                    <p className="text-xs text-muted">
+                                      No exercises selected. Add your own
+                                      compatible exercises or configure this day
+                                      later.
+                                    </p>
+                                  )}
+                                  {day.exercises.map((exercise, index) => (
+                                    <div
+                                      key={exercise.exerciseId}
+                                      className="flex flex-wrap items-center gap-2 text-xs"
+                                    >
+                                      <span className="min-w-0 flex-1">
+                                        {exercise.name}
+                                      </span>
+                                      {!keepTraining ? (
+                                        <>
+                                          <Field
+                                            title={`${day.dayOfWeek} ${exercise.name} sets`}
+                                            compactTitle="Sets"
+                                          >
+                                            <input
+                                              required
+                                              aria-label={`${day.dayOfWeek} ${exercise.name} sets`}
+                                              type="number"
+                                              min={1}
+                                              max={10}
+                                              value={exercise.sets}
+                                              onChange={(event) =>
+                                                updateExercise(
+                                                  dayIndex,
+                                                  index,
+                                                  {
+                                                    sets: Number(
+                                                      event.target.value,
+                                                    ),
+                                                  },
+                                                )
+                                              }
+                                              className="min-h-11 w-14 rounded-xl border border-control bg-panel px-2"
+                                            />
+                                          </Field>
+                                          <span>×</span>
+                                          <Field
+                                            title={`${day.dayOfWeek} ${exercise.name} reps`}
+                                            compactTitle="Reps"
+                                          >
+                                            <input
+                                              required
+                                              aria-label={`${day.dayOfWeek} ${exercise.name} reps`}
+                                              type="number"
+                                              min={1}
+                                              max={100}
+                                              value={exercise.reps}
+                                              onChange={(event) =>
+                                                updateExercise(
+                                                  dayIndex,
+                                                  index,
+                                                  {
+                                                    reps: Number(
+                                                      event.target.value,
+                                                    ),
+                                                  },
+                                                )
+                                              }
+                                              className="min-h-11 w-14 rounded-xl border border-control bg-panel px-2"
+                                            />
+                                          </Field>
+                                          <button
+                                            type="button"
+                                            aria-label={`Remove ${exercise.name} from ${day.dayOfWeek}`}
+                                            className="min-h-11 px-2 text-negative"
+                                            onClick={() =>
+                                              editDay(dayIndex, {
+                                                exercises: day.exercises.filter(
+                                                  (_, position) =>
+                                                    position !== index,
+                                                ),
+                                              })
+                                            }
+                                          >
+                                            Remove
+                                          </button>
+                                        </>
+                                      ) : (
+                                        <span className="text-muted">
+                                          {exercise.sets} × {exercise.reps}
+                                        </span>
+                                      )}
+                                    </div>
+                                  ))}
+                                  {!keepTraining && (
+                                    <AccessibleSelect
+                                      aria-label={`Add exercise to ${day.dayOfWeek}`}
+                                      value=""
+                                      options={[
+                                        ["", "Add compatible exercise"],
+                                        ...preview.training.availableExercises
+                                          .filter(
+                                            (item) =>
+                                              !day.exercises.some(
+                                                (exercise) =>
+                                                  exercise.exerciseId ===
+                                                  item.id,
+                                              ),
+                                          )
+                                          .map((item) => [item.id, item.name]),
+                                      ]}
+                                      onChange={(value) => {
+                                        const exercise =
+                                          preview.training.availableExercises.find(
+                                            (item) => item.id === value,
+                                          );
+                                        if (exercise)
+                                          editDay(dayIndex, {
+                                            exercises: [
+                                              ...day.exercises,
+                                              {
+                                                exerciseId: exercise.id,
+                                                name: exercise.name,
+                                                sets: 3,
+                                                reps: 10,
+                                              },
+                                            ],
+                                          });
+                                      }}
+                                    />
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      </details>
                     )}
                   </>
                 )}
@@ -867,7 +1145,7 @@ export default function IntelligentOnboarding() {
                     ].map(([mode, title, description]) => (
                       <label
                         key={mode}
-                        className={`flex min-h-12 items-start gap-3 rounded-[10px] border p-3 ${form.mode === mode ? (mode === "AI_ENHANCED" ? "border-[#A78BFA]" : "border-brand") : "border-line"}`}
+                        className={`flex min-h-12 items-start gap-3 rounded-[10px] border p-3 ${form.mode === mode ? (mode === "AI_ENHANCED" ? "border-[#A78BFA]" : "border-brand bg-[var(--color-selected)]") : "border-line bg-panel"}`}
                       >
                         <input
                           type="radio"
@@ -928,474 +1206,301 @@ export default function IntelligentOnboarding() {
                 )}
                 {step === 6 && preview && (
                   <>
-                    <button
-                      type="button"
-                      onClick={() => setStep(5)}
-                      className="min-h-11 text-sm text-brand"
+                    <section
+                      aria-labelledby="assessment-title"
+                      className="rounded-[10px] bg-panel p-4"
                     >
-                      Change planning method
-                    </button>
-                    {form.mode === "MANUAL" && (
-                      <section className="space-y-3 rounded-[10px] border border-line p-4">
-                        <p className="text-sm text-muted">
-                          You control this plan. Edit the split, weekdays,
-                          exercises and targets below. Suggestions are never
-                          applied automatically.
-                        </p>
+                      <div className="flex items-center justify-between gap-3">
+                        <h2
+                          id="assessment-title"
+                          className="text-sm font-medium text-muted"
+                        >
+                          Fitness assessment
+                        </h2>
                         <button
                           type="button"
-                          disabled={suggesting}
-                          onClick={suggest}
-                          className="app-button app-button--secondary"
+                          onClick={() => setStep(0)}
+                          className="min-h-12 text-sm text-brand"
                         >
-                          {suggesting
-                            ? "Calculating suggestions…"
-                            : "Show calculated suggestions"}
+                          Edit measurements
                         </button>
-                        {preview.suggestions && (
-                          <div role="status" className="space-y-3 text-sm">
-                            <p>
-                              Suggested training:{" "}
-                              {preview.suggestions.training.name}.{" "}
-                              {preview.suggestions.nutrition
-                                ? `Estimated nutrition: ${preview.suggestions.nutrition.calories} kcal, ${preview.suggestions.nutrition.proteinGrams} g protein, ${preview.suggestions.nutrition.carbsGrams} g carbs, ${preview.suggestions.nutrition.fatGrams} g fat.`
-                                : "No calculated nutrition targets are available for these answers."}
-                            </p>
-                            <div className="flex flex-wrap gap-2">
+                      </div>
+                      <dl className="grid grid-cols-3 gap-3">
+                        {[
+                          ["BMI", preview.assessment.bmi],
+                          ["BMR", preview.assessment.bmr],
+                          ["TDEE", preview.assessment.tdee],
+                        ].map(([title, value]) => (
+                          <div key={title}>
+                            <dt className="text-xs text-muted">{title}</dt>
+                            <dd className="mt-1 text-xl font-semibold tabular-nums">
+                              {value ?? "—"}
+                            </dd>
+                            {title !== "BMI" && value != null && (
+                              <span className="text-xs text-muted">
+                                kcal/day
+                              </span>
+                            )}
+                          </div>
+                        ))}
+                      </dl>
+                      <p className="mt-3 text-xs leading-5 text-muted">
+                        {preview.assessment.eligible
+                          ? "Screening and energy estimates; actual needs vary."
+                          : preview.assessment.explanation}
+                      </p>
+                    </section>
+                    <section
+                      aria-labelledby="goal-title"
+                      className="rounded-[10px] bg-[var(--color-selected)] p-4"
+                    >
+                      <div className="flex items-center justify-between gap-3">
+                        <h2
+                          id="goal-title"
+                          className="text-sm font-medium text-muted"
+                        >
+                          Fitness goal
+                        </h2>
+                        <button
+                          type="button"
+                          onClick={() => setStep(1)}
+                          className="min-h-12 text-sm text-brand"
+                        >
+                          Edit goal
+                        </button>
+                      </div>
+                      <p className="text-xl font-semibold">
+                        {GOALS.find(([id]) => id === form.goal)?.[1]}
+                      </p>
+                      {preview.minimumWeeks != null && (
+                        <p className="mt-2 text-xs text-muted">
+                          Estimated timeline: {preview.minimumWeeks}–
+                          {preview.maximumWeeks} weeks.
+                        </p>
+                      )}
+                    </section>
+                    <section
+                      aria-labelledby="nutrition-title"
+                      className="space-y-3 rounded-[10px] bg-panel p-4"
+                    >
+                      <div className="flex items-center justify-between gap-3">
+                        <div>
+                          <h2 id="nutrition-title" className="font-semibold">
+                            Daily nutrition targets
+                          </h2>
+                          <p className="mt-1 text-xs text-muted">
+                            {keepTargets
+                              ? "Existing targets kept"
+                              : !enableTargets
+                                ? "Targets not set"
+                                : targetsEdited.current
+                                  ? "Your custom targets"
+                                  : preview.nutrition
+                                    ? "Calculated estimates · no AI required"
+                                    : current?.currentTargets
+                                      ? "Existing targets · no new estimate"
+                                      : "Targets not set"}
+                          </p>
+                        </div>
+                        {!keepTargets && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (
+                                !preview.assessment.eligible &&
+                                form.mode !== "MANUAL"
+                              )
+                                chooseMode("MANUAL");
+                              setEnableTargets(true);
+                              setCustomizing(!customizing);
+                            }}
+                            className="min-h-12 shrink-0 text-sm text-brand"
+                          >
+                            {!preview.assessment.eligible &&
+                            form.mode !== "MANUAL"
+                              ? "Use Manual Setup"
+                              : customizing
+                                ? "Done"
+                                : "Edit targets"}
+                          </button>
+                        )}
+                      </div>
+                      {!keepTargets &&
+                        !preview.nutrition &&
+                        !targetsEdited.current && (
+                          <p className="text-xs leading-5 text-muted">
+                            {nutritionUnavailableMessage(form, preview)}
+                          </p>
+                        )}
+                      {!keepTargets &&
+                        !preview.nutrition &&
+                        form.mode !== "MANUAL" && (
+                          <div className="flex flex-wrap gap-3">
+                            {form.metabolicSex === "UNSPECIFIED" && (
                               <button
                                 type="button"
-                                disabled={keepTraining}
-                                onClick={() => {
-                                  setSchedule(
-                                    preview.suggestions.training.schedule,
-                                  );
-                                  setForm((previous) => ({
-                                    ...previous,
-                                    templateId:
-                                      preview.suggestions.training.templateId ||
-                                      "",
-                                  }));
-                                }}
-                                className="app-button app-button--secondary"
+                                onClick={() => setStep(0)}
+                                className="min-h-12 text-sm text-brand"
                               >
-                                Use suggested training
+                                Add equation input
                               </button>
+                            )}
+                            {form.specialContext === "UNSPECIFIED" && (
+                              <button
+                                type="button"
+                                onClick={() => setStep(4)}
+                                className="min-h-12 text-sm text-brand"
+                              >
+                                Complete health screening
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      {current?.currentTargets && (
+                        <label className="flex min-h-12 items-center gap-2 text-sm">
+                          <input
+                            type="checkbox"
+                            checked={keepTargets}
+                            onChange={(event) => {
+                              setKeepTargets(event.target.checked);
+                              if (!event.target.checked) setCustomizing(true);
+                            }}
+                          />
+                          Keep current nutrition targets
+                        </label>
+                      )}
+                      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                        {[
+                          ["calories", "Calories (kcal)"],
+                          ["proteinGrams", "Protein (g)"],
+                          ["carbsGrams", "Carbs (g)"],
+                          ["fatGrams", "Fat (g)"],
+                        ].map(([key, title]) => (
+                          <Field key={key} title={title}>
+                            <input
+                              type="number"
+                              min={key === "calories" ? 1000 : 0.1}
+                              max={key === "calories" ? 10000 : 1000}
+                              step={key === "calories" ? 1 : 0.1}
+                              placeholder="—"
+                              value={renderedTargets[key] ?? ""}
+                              disabled={keepTargets}
+                              readOnly={!customizing}
+                              required={
+                                enableTargets && !keepTargets && customizing
+                              }
+                              onChange={(event) => {
+                                targetsEdited.current = true;
+                                setTargets((previous) => ({
+                                  ...previous,
+                                  [key]: event.target.value,
+                                }));
+                              }}
+                              className={`mt-2 h-12 w-full min-w-0 rounded-[10px] border px-3 text-lg font-semibold tabular-nums outline-none focus:border-brand ${customizing && !keepTargets ? "border-line bg-elevated" : "border-transparent bg-[var(--color-selected)]"}`}
+                            />
+                          </Field>
+                        ))}
+                      </div>
+                      {customizing && !keepTargets && (
+                        <>
+                          <label className="flex min-h-12 items-center gap-2 text-sm">
+                            <input
+                              type="checkbox"
+                              checked={enableTargets}
+                              onChange={(event) => {
+                                targetsEdited.current = true;
+                                setEnableTargets(event.target.checked);
+                              }}
+                            />
+                            Set nutrition targets with this plan
+                          </label>
+                          {enableTargets && (
+                            <p className="text-xs text-muted">
+                              Macros total {Math.round(macroCalories(targets))}{" "}
+                              kcal. Match calories within 10 kcal.
+                            </p>
+                          )}
+                          {preview.nutrition && (
+                            <button
+                              type="button"
+                              className="min-h-12 text-sm text-brand"
+                              onClick={() => {
+                                targetsEdited.current = false;
+                                setTargets(preview.nutrition);
+                                setEnableTargets(true);
+                              }}
+                            >
+                              Use calculated targets
+                            </button>
+                          )}
+                        </>
+                      )}
+                      {form.mode === "MANUAL" && (
+                        <div className="space-y-2">
+                          <button
+                            type="button"
+                            disabled={suggesting}
+                            onClick={suggest}
+                            className="min-h-12 text-sm text-brand"
+                          >
+                            {suggesting
+                              ? "Calculating suggestions…"
+                              : "Show calculated suggestions"}
+                          </button>
+                          {preview.suggestions && (
+                            <div role="status" className="text-xs text-muted">
+                              <p>
+                                {preview.suggestions.nutrition
+                                  ? `Suggested: ${preview.suggestions.nutrition.calories} kcal · ${preview.suggestions.nutrition.proteinGrams} g protein · ${preview.suggestions.nutrition.carbsGrams} g carbs · ${preview.suggestions.nutrition.fatGrams} g fat`
+                                  : nutritionUnavailableMessage(
+                                      { ...form, mode: "SMART" },
+                                      preview.suggestions,
+                                    )}
+                              </p>
                               <button
                                 type="button"
                                 disabled={
                                   keepTargets || !preview.suggestions.nutrition
                                 }
+                                className="min-h-12 text-sm text-brand disabled:opacity-50"
                                 onClick={() => {
+                                  targetsEdited.current = true;
                                   setTargets(preview.suggestions.nutrition);
                                   setEnableTargets(true);
                                 }}
-                                className="app-button app-button--secondary"
                               >
                                 Use suggested targets
                               </button>
                             </div>
-                            <p className="text-xs text-muted">
-                              Kept training or targets must be unchecked before
-                              replacing them. Manual Setup stays selected.
-                            </p>
-                          </div>
-                        )}
-                      </section>
-                    )}
-                    <section className="rounded-xl border border-line bg-panel p-4">
-                      <h2 className="font-semibold">Fitness assessment</h2>
-                      <p className="mt-2 text-sm text-muted">
-                        {preview.assessment.explanation}
-                      </p>
-                      <dl className="mt-4 grid grid-cols-3 gap-3 text-sm">
-                        {[
-                          ["BMI", preview.assessment.bmi],
-                          [
-                            "BMR estimate",
-                            preview.assessment.bmr &&
-                              `${preview.assessment.bmr} kcal`,
-                          ],
-                          [
-                            "TDEE estimate",
-                            preview.assessment.tdee &&
-                              `${preview.assessment.tdee} kcal`,
-                          ],
-                        ].map(([title, value]) => (
-                          <div key={title}>
-                            <dt className="text-xs text-muted">{title}</dt>
-                            <dd className="mt-1 font-medium">
-                              {value || "Not estimated"}
-                            </dd>
-                          </div>
-                        ))}
-                      </dl>
-                    </section>
-                    <section className="space-y-4 border-b border-line pb-6">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h2 className="font-semibold">
-                          Your goal and strategy
-                        </h2>
-                        <button
-                          type="button"
-                          onClick={() => setStep(1)}
-                          className="min-h-11 text-sm text-brand"
-                        >
-                          Edit goal
-                        </button>
-                      </div>
-                      <p className="text-sm">
-                        {GOALS.find(([id]) => id === form.goal)?.[1]}
-                      </p>
-                      {preview.minimumWeeks != null && (
-                        <p className="text-sm text-muted">
-                          Rough timeline: {preview.minimumWeeks}–
-                          {preview.maximumWeeks} weeks. Review progress
-                          regularly.
-                        </p>
-                      )}
-                      <details className="text-xs text-muted">
-                        <summary className="min-h-11 cursor-pointer py-3">
-                          How this was calculated
-                        </summary>
-                        {preview.explanations.map((text) => (
-                          <p
-                            key={text}
-                            className="text-xs leading-relaxed text-muted"
-                          >
-                            {text}
-                          </p>
-                        ))}
-                      </details>
-                    </section>
-                    <section className="space-y-4 border-b border-line pb-6">
-                      <h2 className="font-semibold">Training plan</h2>
-                      <div className="grid gap-4 sm:grid-cols-2">
-                        <Select
-                          disabled={!customizing || keepTraining}
-                          title="Training template"
-                          value={
-                            form.templateId || preview.training.templateId || ""
-                          }
-                          onChange={(value) => {
-                            const nextForm = { ...form, templateId: value };
-                            setForm(nextForm);
-                            generate(nextForm);
-                          }}
-                          options={preview.training.alternatives.map((item) => [
-                            item.id,
-                            item.name,
-                          ])}
-                        />
-                        {numberField(
-                          "sessionMinutes",
-                          "Workout duration (minutes)",
-                          20,
-                          120,
-                        )}
-                      </div>
-                      {current?.currentSplit && (
-                        <label className="flex min-h-11 items-center gap-3 text-sm">
-                          <input
-                            type="checkbox"
-                            checked={keepTraining}
-                            onChange={(event) =>
-                              setKeepTraining(event.target.checked)
-                            }
-                          />
-                          Keep my current training plan
-                        </label>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => setStep(3)}
-                        className="min-h-11 text-sm text-brand"
-                      >
-                        Edit weekdays and equipment
-                      </button>
-                      {keepTraining && current?.currentSplit && (
-                        <p className="text-sm text-muted">
-                          Keeping {current.currentSplit.name}. Its saved days
-                          and exercises will stay in place. Uncheck this option
-                          to review and apply the new schedule below.
-                        </p>
-                      )}
-                      <div className={keepTraining ? "hidden" : "space-y-2"}>
-                        {schedule.map((day, dayIndex) => (
-                          <div
-                            key={day.dayOfWeek}
-                            className="rounded-xl border border-line p-3"
-                          >
-                            <div className="flex flex-wrap items-center gap-3">
-                              <span className="w-9 text-xs text-muted">
-                                {day.dayOfWeek}
-                              </span>
-                              {customizing && !keepTraining ? (
-                                <Field
-                                  title={`${day.dayOfWeek} workout label`}
-                                  compactTitle="Workout"
-                                  className="min-w-0 flex-1"
-                                >
-                                  <input
-                                    required
-                                    aria-label={`${day.dayOfWeek} workout label`}
-                                    value={day.label}
-                                    maxLength={50}
-                                    className="min-h-11 min-w-0 flex-1 rounded-xl border border-control bg-panel px-3 text-sm"
-                                    onChange={(event) =>
-                                      editDay(dayIndex, {
-                                        label: event.target.value,
-                                      })
-                                    }
-                                  />
-                                </Field>
-                              ) : (
-                                <span className="text-sm font-medium">
-                                  {day.restDay ? "Rest" : day.label}
-                                </span>
-                              )}
-                            </div>
-                            {!day.restDay && (
-                              <div className="mt-2 space-y-2">
-                                {day.exercises.length === 0 && (
-                                  <p className="text-xs text-muted">
-                                    No exercises selected. Add your own
-                                    compatible exercises or configure this day
-                                    later.
-                                  </p>
-                                )}
-                                {day.exercises.map((exercise, index) => (
-                                  <div
-                                    key={exercise.exerciseId}
-                                    className="flex flex-wrap items-center gap-2 text-xs"
-                                  >
-                                    <span className="min-w-0 flex-1">
-                                      {exercise.name}
-                                    </span>
-                                    {customizing && !keepTraining ? (
-                                      <>
-                                        <Field
-                                          title={`${day.dayOfWeek} ${exercise.name} sets`}
-                                          compactTitle="Sets"
-                                        >
-                                          <input
-                                            required
-                                            aria-label={`${day.dayOfWeek} ${exercise.name} sets`}
-                                            type="number"
-                                            min={1}
-                                            max={10}
-                                            value={exercise.sets}
-                                            onChange={(event) =>
-                                              updateExercise(dayIndex, index, {
-                                                sets: Number(
-                                                  event.target.value,
-                                                ),
-                                              })
-                                            }
-                                            className="min-h-11 w-14 rounded-xl border border-control bg-panel px-2"
-                                          />
-                                        </Field>
-                                        <span>×</span>
-                                        <Field
-                                          title={`${day.dayOfWeek} ${exercise.name} reps`}
-                                          compactTitle="Reps"
-                                        >
-                                          <input
-                                            required
-                                            aria-label={`${day.dayOfWeek} ${exercise.name} reps`}
-                                            type="number"
-                                            min={1}
-                                            max={100}
-                                            value={exercise.reps}
-                                            onChange={(event) =>
-                                              updateExercise(dayIndex, index, {
-                                                reps: Number(
-                                                  event.target.value,
-                                                ),
-                                              })
-                                            }
-                                            className="min-h-11 w-14 rounded-xl border border-control bg-panel px-2"
-                                          />
-                                        </Field>
-                                        <button
-                                          type="button"
-                                          aria-label={`Remove ${exercise.name} from ${day.dayOfWeek}`}
-                                          className="min-h-11 px-2 text-negative"
-                                          onClick={() =>
-                                            editDay(dayIndex, {
-                                              exercises: day.exercises.filter(
-                                                (_, position) =>
-                                                  position !== index,
-                                              ),
-                                            })
-                                          }
-                                        >
-                                          Remove
-                                        </button>
-                                      </>
-                                    ) : (
-                                      <span className="text-muted">
-                                        {exercise.sets} × {exercise.reps}
-                                      </span>
-                                    )}
-                                  </div>
-                                ))}
-                                {customizing && !keepTraining && (
-                                  <select
-                                    aria-label={`Add exercise to ${day.dayOfWeek}`}
-                                    className={fieldClass}
-                                    value=""
-                                    onChange={(event) => {
-                                      const exercise =
-                                        preview.training.availableExercises.find(
-                                          (item) =>
-                                            item.id === event.target.value,
-                                        );
-                                      if (exercise)
-                                        editDay(dayIndex, {
-                                          exercises: [
-                                            ...day.exercises,
-                                            {
-                                              exerciseId: exercise.id,
-                                              name: exercise.name,
-                                              sets: 3,
-                                              reps: 10,
-                                            },
-                                          ],
-                                        });
-                                    }}
-                                  >
-                                    <option value="">
-                                      Add compatible exercise
-                                    </option>
-                                    {preview.training.availableExercises
-                                      .filter(
-                                        (item) =>
-                                          !day.exercises.some(
-                                            (exercise) =>
-                                              exercise.exerciseId === item.id,
-                                          ),
-                                      )
-                                      .map((item) => (
-                                        <option key={item.id} value={item.id}>
-                                          {item.name}
-                                        </option>
-                                      ))}
-                                  </select>
-                                )}
-                              </div>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    </section>
-                    <section className="space-y-4">
-                      <h2 className="font-semibold">
-                        Daily nutrition targets · estimates
-                      </h2>
-                      {current?.currentTargets && (
-                        <label className="flex min-h-11 items-center gap-3 text-sm">
-                          <input
-                            type="checkbox"
-                            checked={keepTargets}
-                            onChange={(event) =>
-                              setKeepTargets(event.target.checked)
-                            }
-                          />
-                          Keep current nutrition targets
-                        </label>
-                      )}
-                      {!keepTargets && (
-                        <label className="flex min-h-11 items-center gap-3 text-sm">
-                          <input
-                            type="checkbox"
-                            checked={enableTargets}
-                            onChange={(event) => {
-                              setEnableTargets(event.target.checked);
-                              setCustomizing(true);
-                            }}
-                          />
-                          Set nutrition targets with this plan
-                        </label>
-                      )}
-                      {(keepTargets || enableTargets) && (
-                        <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-                          {[
-                            ["calories", "Calories (kcal)"],
-                            ["proteinGrams", "Protein (g)"],
-                            ["carbsGrams", "Carbs (g)"],
-                            ["fatGrams", "Fat (g)"],
-                          ].map(([key, title]) => (
-                            <Field key={key} title={title}>
-                              <input
-                                type="number"
-                                min={key === "calories" ? 1000 : 0.1}
-                                max={key === "calories" ? 10000 : 1000}
-                                step={key === "calories" ? 1 : 0.1}
-                                value={renderedTargets[key] ?? ""}
-                                disabled={keepTargets || !customizing}
-                                required={!keepTargets}
-                                onChange={(event) =>
-                                  setTargets((previous) => ({
-                                    ...previous,
-                                    [key]: event.target.value,
-                                  }))
-                                }
-                                className={fieldClass}
-                              />
-                            </Field>
-                          ))}
+                          )}
                         </div>
                       )}
-                      {!keepTargets && enableTargets && (
-                        <p className="text-xs text-muted">
-                          Macros total {Math.round(macroCalories(targets))}{" "}
-                          kcal. Match the calorie target within 10 kcal.
-                        </p>
-                      )}
-                      {!preview.assessment.eligible && (
-                        <p className="text-sm text-attention">
-                          Use Manual Plan for targets reviewed by a qualified
-                          professional.{" "}
-                          <button
-                            type="button"
-                            className="min-h-11 text-brand"
-                            onClick={() => {
-                              set("mode", "MANUAL");
-                              setCustomizing(true);
-                            }}
-                          >
-                            Use Manual Plan
-                          </button>
-                        </p>
-                      )}
                     </section>
-                    {preview.warnings.length > 0 && (
+                    {reviewNotes.length > 0 && (
                       <section
                         aria-label="Plan notes"
-                        className="rounded-xl border border-line p-4 text-sm text-muted"
+                        className="space-y-2 text-xs leading-5 text-muted"
                       >
-                        {[...new Set(preview.warnings)].map((warning) => (
-                          <p key={warning} className="mb-2 last:mb-0">
-                            {warning}
-                          </p>
+                        {reviewNotes.map((warning) => (
+                          <p key={warning}>{warning}</p>
                         ))}
                       </section>
                     )}
                     {form.mode === "AI_ENHANCED" && (
-                      <section className="rounded-[10px] border border-[#A78BFA]/40 p-4">
-                        <h2 className="flex items-center gap-2 font-semibold text-[#A78BFA]">
-                          <Sparkles size={16} />
-                          AI guidance
-                        </h2>
-                        {explanation && (
-                          <p
-                            role="status"
-                            className="mt-3 whitespace-pre-wrap text-sm text-muted"
-                          >
-                            {explanation}
-                          </p>
-                        )}
-                      </section>
+                      <details className="rounded-[10px] bg-coach-panel p-4">
+                        <summary className="min-h-12 cursor-pointer text-sm text-coach">
+                          <h2 className="inline-flex items-center gap-2">
+                            <Sparkles size={16} />
+                            AI guidance
+                          </h2>
+                        </summary>
+                        <p
+                          role="status"
+                          className="whitespace-pre-wrap text-sm leading-6 text-muted"
+                        >
+                          {explanation}
+                        </p>
+                      </details>
                     )}
                   </>
                 )}
@@ -1408,7 +1513,7 @@ export default function IntelligentOnboarding() {
                   {error}
                 </p>
               )}
-              <footer className="sticky bottom-0 z-20 mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-line bg-canvas py-4 pb-[max(16px,env(safe-area-inset-bottom))]">
+              <footer className="onboarding-actions z-20 mt-auto flex items-center justify-between gap-3 border-t border-line bg-canvas pt-4">
                 <button
                   type="button"
                   disabled={busy || suggesting || step === 0}
@@ -1428,7 +1533,7 @@ export default function IntelligentOnboarding() {
                     suggesting ||
                     (step === 5 && form.mode === "AI_ENHANCED" && !aiAvailable)
                   }
-                  className="app-button app-button--primary"
+                  className="app-button app-button--primary min-h-12 flex-1 sm:flex-none"
                 >
                   {busy ? (
                     form.mode === "AI_ENHANCED" && step === 5 ? (

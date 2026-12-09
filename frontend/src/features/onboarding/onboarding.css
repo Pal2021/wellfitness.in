@@ -1,0 +1,27 @@
+.onboarding-shell {
+  height: var(--onboarding-height, 100dvh);
+  overflow: hidden;
+}
+.onboarding-shell form {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.onboarding-shell form > fieldset {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.onboarding-shell input,
+.onboarding-shell textarea,
+.onboarding-shell button {
+  scroll-margin-block: 96px;
+}
+.onboarding-actions {
+  flex-shrink: 0;
+  position: sticky;
+  bottom: 0;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}

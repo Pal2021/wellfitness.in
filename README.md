@@ -70,6 +70,14 @@ deterministic engine. AI-powered Plan uses the same validated recommendations pl
 personalized guidance from the existing Coach integration (`AI_ENHANCED` in the API).
 AI never supplies primary calculations, exercise IDs or approved numbers.
 
+Onboarding uses a shared keyboard-accessible dropdown with app-styled options.
+Training customization is in Schedule and Equipment; the compact review shows
+assessment, goal and nutrition. Eligible Smart/AI plans populate nutrition from
+the deterministic preview without an AI dependency. Explicit nutrition edits
+survive recalculation; replacing them with calculated targets is a separate action.
+Skipped equation/safety inputs and estimates outside supported ranges show a
+recovery message rather than made-up targets. Manual Setup keeps suggestions optional.
+
 AI guidance must complete successfully before AI-powered review opens. A disabled
 feature, failed request, empty response, quota failure, or 60-second client timeout
 offers explicit Smart/Manual recovery while retaining onboarding answers. There is

@@ -5,6 +5,9 @@ import {
   macroCalories,
   planPayload,
   stepError,
+  nutritionAutofill,
+  nutritionUnavailableMessage,
+  EXPERIENCE_GUIDANCE,
 } from "./planningForm.js";
 import { getWorkspaceLinks, isSectionActive } from "../../common/navigation.js";
 
@@ -49,4 +52,52 @@ test("globally disabled AI replaces only the fourth tab with Progress", () => {
   );
   assert.equal(getWorkspaceLinks(true)[3].path, "/ai-coach");
   assert.equal(isSectionActive("/progress", "/progress"), true);
+});
+test("automatic nutrition is server-derived and never replaces manual overrides", () => {
+  const calculated = {
+    calories: 2100,
+    proteinGrams: 150,
+    carbsGrams: 240,
+    fatGrams: 60,
+  };
+  assert.deepEqual(
+    nutritionAutofill({ nutrition: calculated }, null, false),
+    calculated,
+  );
+  assert.equal(nutritionAutofill({ nutrition: calculated }, null, true), null);
+  assert.deepEqual(
+    nutritionAutofill({ nutrition: null }, calculated, false),
+    calculated,
+  );
+  assert.equal(
+    nutritionAutofill({ nutrition: null }, null, false).calories,
+    "",
+  );
+});
+test("missing estimates explain skipped inputs and manual setup without fabricating values", () => {
+  const preview = { nutrition: null, assessment: { eligible: true } };
+  const form = {
+    mode: "SMART",
+    specialContext: "NONE_REPORTED",
+    metabolicSex: "UNSPECIFIED",
+  };
+  assert.match(nutritionUnavailableMessage(form, preview), /equation input/);
+  assert.match(
+    nutritionUnavailableMessage(
+      { ...form, specialContext: "UNSPECIFIED" },
+      preview,
+    ),
+    /health screening/,
+  );
+  assert.match(
+    nutritionUnavailableMessage({ ...form, metabolicSex: "MALE" }, preview),
+    /supported range/,
+  );
+  assert.match(
+    nutritionUnavailableMessage({ ...form, mode: "MANUAL" }, preview),
+    /own targets/,
+  );
+  assert.ok(EXPERIENCE_GUIDANCE.BEGINNER.frequency.includes("2–3"));
+  assert.ok(EXPERIENCE_GUIDANCE.INTERMEDIATE.preference.includes("gradually"));
+  assert.ok(EXPERIENCE_GUIDANCE.ADVANCED.frequency.includes("recovery"));
 });
