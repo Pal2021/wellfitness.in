@@ -1,19 +1,22 @@
 import { Link, useLocation } from "react-router-dom";
-import { House, Dumbbell, Utensils, Sparkles } from "lucide-react";
-import { workspaceLinks, isSectionActive } from "../navigation";
+import { House, Dumbbell, Utensils, Sparkles, ChartNoAxesCombined } from "lucide-react";
+import { getWorkspaceLinks, isSectionActive } from "../navigation";
+import useFeatures from '../hooks/useFeatures';
 const icons = {
   home: House,
   workout: Dumbbell,
   nutrition: Utensils,
   ai: Sparkles,
+  progress: ChartNoAxesCombined,
 };
 export default function BottomNav() {
   const { pathname } = useLocation();
+  const features = useFeatures();
   return (
     <nav className="bottom-nav" aria-label="Main navigation">
-      {workspaceLinks.map(({ label, path, icon }) => {
+      {getWorkspaceLinks(features.enabled).map(({ label, path, icon }) => {
         const Icon = icons[icon];
-        const active = isSectionActive(pathname, path);
+        const active = path === '/workout' && !features.enabled && pathname === '/progress' ? false : isSectionActive(pathname, path);
         return (
           <Link
             key={path}

@@ -1,10 +1,12 @@
+import useMeasurements from '../../../common/hooks/useMeasurements';
 const numberFormatter = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
 
 export default function WeeklyProgressChart({ weeks, metric }) {
+  const measurements = useMeasurements();
   const isVolume = metric === 'volumeKg';
   const maximum = Math.max(1, ...weeks.map((week) => week[metric]));
   const chartDescription = weeks
-    .map((week) => `${week.start.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}: ${numberFormatter.format(week[metric])} ${isVolume ? 'kilograms' : 'workouts'}`)
+    .map((week) => `${week.start.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}: ${isVolume ? measurements.format(week[metric], 0) : `${numberFormatter.format(week[metric])} workouts`}`)
     .join(', ');
 
   return (
@@ -13,7 +15,7 @@ export default function WeeklyProgressChart({ weeks, metric }) {
         {weeks.map((week) => (
           <div key={week.start.toISOString()} className="flex h-full flex-col items-center justify-end gap-2">
             <span className="text-xs font-semibold tabular-nums text-muted">
-              {numberFormatter.format(week[metric])}{isVolume ? ' kg' : ''}
+              {isVolume ? measurements.format(week[metric], 0) : numberFormatter.format(week[metric])}
             </span>
             <div className="flex h-36 w-full items-end overflow-hidden rounded-t-lg bg-elevated">
               <div

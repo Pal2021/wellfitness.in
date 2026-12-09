@@ -81,6 +81,7 @@ export default function WorkoutScreen() {
           {data.split?.days?.length > 0 && (
             <section className="mt-6">
               <h2 className="text-lg font-semibold">Training schedule</h2>
+              <p className="mt-1 text-sm text-muted">{data.split.name}</p>
               <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
                 {data.split.days.map((day) => (
                   <Link

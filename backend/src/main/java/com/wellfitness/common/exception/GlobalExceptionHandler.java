@@ -19,6 +19,10 @@ import java.util.stream.Collectors;
 @Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+    @ExceptionHandler(com.wellfitness.features.ai.AiDisabledException.class)
+    public ResponseEntity<ApiResponse<Void>> handleAiDisabled(com.wellfitness.features.ai.AiDisabledException ex) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(ApiResponse.error("AI_DISABLED", ex.getMessage()));
+    }
 
     @ExceptionHandler(AiQuotaException.class)
     public ResponseEntity<ApiResponse<java.util.Map<String, Object>>> handleAiQuota(AiQuotaException ex) {

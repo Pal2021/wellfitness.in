@@ -9,6 +9,7 @@ import ProfileEditor from '../components/ProfileEditor';
 import ProfileTag from '../components/ProfileTag';
 import QuickAction from '../components/QuickAction';
 import SettingsItem from '../components/SettingsItem';
+import PersonalPlanSummary from '../components/PersonalPlanSummary';
 
 
 const goals = [
@@ -35,7 +36,8 @@ function formatWeight(user) {
 function formatHeight(user) {
   const cm = Number(user?.heightCm);
   if (!cm) return 'Add your height';
-  return user?.unitsHeight === 'IN' ? `${(cm / 2.54).toFixed(1)} in` : `${cm} cm`;
+  const inches = Math.round(cm / 2.54 * 10) / 10;
+  return user?.unitsHeight === 'IN' ? `${Math.floor(inches / 12)} ft ${Number((inches % 12).toFixed(1))} in` : `${cm} cm`;
 }
 
 function requestMessage(error) {
@@ -52,6 +54,7 @@ export default function ProfileScreen() {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [feedback, setFeedback] = useState('');
+  const [recalculatePrompt, setRecalculatePrompt] = useState(false);
 
   const load = useCallback(async () => {
     setLoadError('');
@@ -82,6 +85,7 @@ export default function ProfileScreen() {
       }
       setActiveEditor(null);
       setFeedback('Changes saved.');
+      if (['goal', 'heightCm', 'bodyweightKg'].some((key) => key in changes)) setRecalculatePrompt(true);
     } catch (error) {
       setSaveError(requestMessage(error));
     } finally {
@@ -165,6 +169,8 @@ export default function ProfileScreen() {
             </section>
           </div>
         </div>
+        {recalculatePrompt && <section role="status" className="mt-6 rounded-xl border border-brand/30 p-4"><h2 className="font-semibold">Review targets after this change?</h2><p className="mt-2 text-sm text-muted">Your current nutrition targets have not changed.</p><div className="mt-3 flex flex-wrap gap-2"><button className="app-button app-button--primary" onClick={() => navigate('/onboarding?recalculate=true')}>Recalculate recommended targets</button><button className="app-button app-button--secondary" onClick={() => { setRecalculatePrompt(false); setFeedback('Current targets kept.'); }}>Keep current targets</button></div></section>}
+        <PersonalPlanSummary />
       </main>
       {activeEditor && <ProfileEditor key={activeEditor} type={activeEditor} user={user} saving={saving} error={saveError} onSave={saveChanges} onClose={() => setActiveEditor(null)} />}
     </div>

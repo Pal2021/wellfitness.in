@@ -17,3 +17,6 @@ export function isSectionActive(pathname, path) {
     );
   return pathname === path || pathname.startsWith(`${path}/`);
 }
+export function getWorkspaceLinks(aiEnabled = true) {
+  return aiEnabled ? workspaceLinks : [...workspaceLinks.slice(0, 3), { label: 'Progress', path: '/progress', icon: 'progress' }];
+}

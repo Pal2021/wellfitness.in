@@ -11,7 +11,8 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
 } from "lucide-react";
-import { workspaceLinks, trainingLinks, isSectionActive } from "../navigation";
+import { getWorkspaceLinks, trainingLinks, isSectionActive } from "../navigation";
+import useFeatures from '../hooks/useFeatures';
 const icons = {
   home: House,
   workout: Dumbbell,
@@ -24,6 +25,7 @@ const icons = {
 };
 export default function SideNav({ isCollapsed, onToggle }) {
   const { pathname } = useLocation();
+  const features = useFeatures();
   const rows = (links) =>
     links.map(({ label, path, icon }) => {
       const Icon = icons[icon];
@@ -59,9 +61,9 @@ export default function SideNav({ isCollapsed, onToggle }) {
       </Link>
       <nav aria-label="Workspace">
         <p className="side-nav__group">Workspace</p>
-        {rows(workspaceLinks)}
+        {rows(getWorkspaceLinks(features.enabled))}
         <p className="side-nav__group">Training tools</p>
-        {rows(trainingLinks)}
+        {rows(trainingLinks.filter(link => features.enabled || link.path !== '/progress'))}
       </nav>
       <button
         className="side-nav__toggle"

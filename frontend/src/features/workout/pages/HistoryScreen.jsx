@@ -3,8 +3,10 @@ import { Link } from "react-router-dom";
 import { ChevronDown, Check } from "lucide-react";
 import { getWorkoutHistory, getWorkoutSets } from "../../../services/apiClient";
 import Skeleton from "../../../common/components/Skeleton";
+import useMeasurements from "../../../common/hooks/useMeasurements";
 
 function Session({ session }) {
+  const measurements = useMeasurements();
   const [open, setOpen] = useState(false);
   const [sets, setSets] = useState(null);
   const [error, setError] = useState("");
@@ -72,7 +74,7 @@ function Session({ session }) {
         <span className="numeric">
           {session.totalVolumeKg == null
             ? "Volume unavailable"
-            : `${session.totalVolumeKg} kg volume`}
+            : `${measurements.format(session.totalVolumeKg)} volume`}
         </span>
       </div>
       {open && (
@@ -107,7 +109,7 @@ function Session({ session }) {
                 {set.exerciseName || "Exercise"} · Set {set.setNumber}
               </span>
               <span className="numeric shrink-0">
-                {set.weightKg} kg × {set.reps}
+                {measurements.format(set.weightKg)} × {set.reps}
               </span>
             </div>
           ))}

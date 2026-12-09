@@ -6,6 +6,7 @@ import WeeklyProgressChart from '../components/WeeklyProgressChart';
 import ExerciseProgress from '../components/ExerciseProgress';
 import { getProgressData } from '../services/progressService';
 import { buildWeeklyProgress } from '../utils/progressMetrics';
+import useMeasurements from '../../../common/hooks/useMeasurements';
 
 const cardClass = 'rounded-xl border border-line bg-elevated';
 const numberFormatter = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
@@ -30,6 +31,7 @@ function StatCard({ icon, label, value, unit }) {
 }
 
 export default function ProgressScreen() {
+  const measurements = useMeasurements();
   const navigate = useNavigate();
   const [reloadKey, setReloadKey] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -91,7 +93,7 @@ export default function ProgressScreen() {
           <>
             <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
               <StatCard icon={<Dumbbell size={20} />} label="All-time workouts" value={data.dashboard.totalWorkouts || 0} />
-              <StatCard icon={<Activity size={20} />} label="Last 4 weeks volume" value={recentVolume} unit="kg" />
+              <StatCard icon={<Activity size={20} />} label="Last 4 weeks volume" value={measurements.weight(recentVolume)} unit={measurements.unit} />
               <StatCard icon={<Flame size={20} />} label="Current streak" value={data.dashboard.streak?.current || 0} unit="days" />
               <StatCard icon={<Trophy size={20} />} label="Personal records" value={data.records.length} />
             </div>
@@ -130,7 +132,7 @@ export default function ProgressScreen() {
                           <p className="font-semibold">{session.splitDayLabel || 'Freestyle Workout'}</p>
                           <p className="mt-1 text-xs text-muted">{formatDate(session.startTime)} · {session.sets?.length || 0} sets</p>
                         </div>
-                        <span className="whitespace-nowrap text-sm font-semibold tabular-nums text-brand">{numberFormatter.format(Number(session.totalVolumeKg) || 0)} kg</span>
+                        <span className="whitespace-nowrap text-sm font-semibold tabular-nums text-brand">{measurements.format(Number(session.totalVolumeKg) || 0, 0)}</span>
                       </div>
                     ))}
                   </div>
@@ -149,7 +151,7 @@ export default function ProgressScreen() {
                           <p className="font-semibold">{record.exerciseName || 'Exercise'}</p>
                           <p className="mt-1 text-xs text-muted">{formatDate(record.achievedAt)} · Estimated 1RM</p>
                         </div>
-                        <span className="whitespace-nowrap text-sm font-semibold tabular-nums text-brand">{numberFormatter.format(Number(record.estimated1rm) || 0)} kg</span>
+                        <span className="whitespace-nowrap text-sm font-semibold tabular-nums text-brand">{measurements.format(Number(record.estimated1rm) || 0, 0)}</span>
                       </div>
                     ))}
                   </div>

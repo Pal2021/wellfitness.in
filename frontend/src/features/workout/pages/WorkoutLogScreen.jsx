@@ -23,6 +23,7 @@ import {
 } from "../../../services/apiClient";
 import WorkoutProgressBar from "../components/WorkoutProgressBar";
 import { getWorkoutProgress } from "../utils/workoutProgress";
+import useMeasurements from "../../../common/hooks/useMeasurements";
 
 const REST_SECONDS = 105;
 const selectionKey = (sessionId) => `workout_exercises_${sessionId}`;
@@ -43,7 +44,8 @@ function ExerciseLogCard({
   saving,
   suggestion,
 }) {
-  const draftKey = `workout_draft_${sessionId}_${exercise.id}`;
+  const measurements = useMeasurements();
+  const draftKey = `workout_draft_${sessionId}_${exercise.id}${measurements.unit === 'lb' ? '_lb' : ''}`;
   const [initial] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem(draftKey) || "{}");
@@ -80,7 +82,7 @@ function ExerciseLogCard({
   }, [exercise.id]);
 
   const applyPrevious = (source) => {
-    setWeight(String(source.suggestedWeight ?? source.weightKg ?? ""));
+    setWeight(String(Number(measurements.weight(source.suggestedWeight ?? source.weightKg ?? 0).toFixed(2))));
     setReps(String(source.suggestedReps ?? source.reps ?? ""));
   };
 
@@ -105,7 +107,7 @@ function ExerciseLogCard({
     const saved = await onLog(
       exercise.id,
       nextSetNumber,
-      parsedWeight,
+      Number(Number(measurements.kg(parsedWeight)).toFixed(2)),
       parsedReps,
       parsedRpe,
     );
@@ -147,7 +149,7 @@ function ExerciseLogCard({
           <div className="grid grid-cols-[2rem_1fr_1fr_1fr_2.5rem] gap-2 pb-2 text-[11px] font-bold uppercase tracking-wider text-muted">
             <span>Set</span>
             <span>Previous</span>
-            <span>kg</span>
+            <span>{measurements.unit}</span>
             <span>Reps</span>
             <span>Done</span>
           </div>
@@ -159,10 +161,10 @@ function ExerciseLogCard({
               <span className="font-semibold text-brand">{set.setNumber}</span>
               <span className="text-xs text-muted">
                 {previousSets.find((item) => item.setNumber === set.setNumber)
-                  ? `${previousSets.find((item) => item.setNumber === set.setNumber).weightKg} × ${previousSets.find((item) => item.setNumber === set.setNumber).reps}`
+                  ? `${Number(measurements.weight(previousSets.find((item) => item.setNumber === set.setNumber).weightKg).toFixed(2))} × ${previousSets.find((item) => item.setNumber === set.setNumber).reps}`
                   : "—"}
               </span>
-              <span>{set.weightKg}</span>
+              <span>{Number(measurements.weight(set.weightKg).toFixed(2))}</span>
               <span>{set.reps}</span>
               <span
                 className="flex items-center gap-1 text-positive"
@@ -190,7 +192,7 @@ function ExerciseLogCard({
                 onClick={() => applyPrevious(previous)}
                 className="rounded-lg bg-elevated px-2 py-1 text-xs text-muted hover:bg-elevated"
               >
-                Previous: {previous.weightKg} kg × {previous.reps}
+                Previous: {measurements.format(previous.weightKg)} × {previous.reps}
               </button>
             )}
             {suggestion && (
@@ -199,7 +201,7 @@ function ExerciseLogCard({
                 onClick={() => applyPrevious(suggestion)}
                 className="rounded-lg bg-brand/15 px-2 py-1 text-xs text-brand hover:bg-brand/25"
               >
-                Suggested: {suggestion.suggestedWeight} kg ×{" "}
+                Suggested: {measurements.format(suggestion.suggestedWeight)} ×{" "}
                 {suggestion.suggestedReps}
               </button>
             )}
@@ -207,7 +209,7 @@ function ExerciseLogCard({
         </div>
         <div className="grid grid-cols-[1fr_1fr_44px] items-end gap-2">
           <label className="text-xs font-semibold text-muted">
-            Weight (kg)
+            Weight ({measurements.unit})
             <input
               className={`${inputClass} mt-2`}
               type="number"
@@ -261,6 +263,7 @@ function ExerciseLogCard({
 }
 
 export default function WorkoutLogScreen() {
+  const measurements = useMeasurements();
   const navigate = useNavigate();
   const { search } = useLocation();
   const requestedDayId = new URLSearchParams(search).get("splitDayId");
@@ -492,7 +495,7 @@ export default function WorkoutLogScreen() {
       }));
       setPrMessage(
         result.isPr
-          ? `New personal record: ${result.exerciseName} · ${weightKg} kg × ${reps}`
+          ? `New personal record: ${result.exerciseName} · ${measurements.format(weightKg)} × ${reps}`
           : "",
       );
       setNow(Date.now());
@@ -658,7 +661,7 @@ export default function WorkoutLogScreen() {
                   <div className={`${cardClass} p-4`}>
                     <Dumbbell className="mb-2 text-brand" size={20} />
                     <strong className="block text-xl">
-                      {Math.round(totalVolume)} kg
+                      {measurements.format(totalVolume, 0)}
                     </strong>
                     <span className="text-xs text-muted">Volume</span>
                   </div>

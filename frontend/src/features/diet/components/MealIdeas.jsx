@@ -3,8 +3,10 @@ import { ArrowRight, Sparkles } from 'lucide-react';
 import { getMealSuggestions } from '../../../services/apiClient';
 import { aiErrorMessage } from '../../../common/utils/aiError';
 import AiUsageNotice from '../../../common/components/AiUsageNotice';
+import useFeatures from '../../../common/hooks/useFeatures';
 
 export default function MealIdeas({ date, onLogIdea }) {
+  const features = useFeatures();
   const [mealType, setMealType] = useState('LUNCH');
   const [preferences, setPreferences] = useState('');
   const [ideas, setIdeas] = useState([]);
@@ -12,6 +14,7 @@ export default function MealIdeas({ date, onLogIdea }) {
   const [error, setError] = useState('');
 
   const suggest = async () => {
+    if (!features.mealSuggestions) return;
     if (loading) return;
     setLoading(true);
     setError('');
@@ -26,6 +29,7 @@ export default function MealIdeas({ date, onLogIdea }) {
     }
   };
 
+  if (!features.loading && !features.mealSuggestions) return <section className="rounded-xl border border-line p-4"><h2 className="font-semibold">Plan your meals</h2><p className="mt-2 text-sm text-muted">AI meal ideas are turned off. Your nutrition targets and manual food diary remain available.</p><button type="button" className="app-button app-button--secondary mt-3" onClick={() => onLogIdea('', mealType)}>Log a meal manually</button></section>;
   return <section aria-labelledby="meal-ideas-title" className="rounded-xl border p-5 sm:p-6" style={{ background: 'var(--color-bg-card)', borderColor: 'var(--color-border)' }}>
     <div className="mb-5 flex items-start gap-3"><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-violet-500/10 text-coach"><Sparkles size={22} aria-hidden="true" /></span><div><p className="text-[11px] font-semibold uppercase tracking-widest text-coach">AI meal suggestions</p><h2 id="meal-ideas-title" className="mt-1 text-xl font-semibold">Meal ideas for you</h2><p className="mt-1 text-sm" style={{ color: 'var(--color-text-secondary)' }}>Get ideas using this day’s log and your targets.</p></div></div>
     <div className="space-y-4">

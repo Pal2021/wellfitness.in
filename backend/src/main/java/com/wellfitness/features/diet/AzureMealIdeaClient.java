@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wellfitness.features.ai.quota.AiQuotaService;
+import com.wellfitness.features.ai.AiFeatures;
 import com.wellfitness.features.diet.dto.MealIdea;
 import com.wellfitness.features.diet.dto.NutritionEstimateRequest;
 import com.wellfitness.features.diet.dto.NutritionValues;
@@ -53,24 +54,26 @@ public class AzureMealIdeaClient implements MealIdeaClient, NutritionEstimateCli
     private final ObjectMapper mapper;
     private final RestClient restClient;
     private final AiQuotaService quota;
+    private final AiFeatures features;
 
     @Autowired
     public AzureMealIdeaClient(
             @Value("${AZURE_OPENAI_ENDPOINT:}") String endpoint,
-            @Value("${AZURE_OPENAI_DEPLOYMENT:}") String deployment,
+            @Value("${AZURE_OPENAI_DEPLOYMENT:${AZURE_OPENAI_DEPLOYMENT_NAME:}}") String deployment,
             @Value("${AZURE_OPENAI_API_KEY:}") String apiKey,
-            ObjectMapper mapper, AiQuotaService quota) {
-        this(endpoint, deployment, apiKey, mapper, defaultRestClient(), quota);
+            ObjectMapper mapper, AiQuotaService quota, AiFeatures features) {
+        this(endpoint, deployment, apiKey, mapper, defaultRestClient(), quota, features);
     }
 
     AzureMealIdeaClient(String endpoint, String deployment, String apiKey,
-                        ObjectMapper mapper, RestClient restClient, AiQuotaService quota) {
+                        ObjectMapper mapper, RestClient restClient, AiQuotaService quota, AiFeatures features) {
         this.endpoint = endpoint.trim();
         this.deployment = deployment.trim();
         this.apiKey = apiKey.trim();
         this.mapper = mapper;
         this.restClient = restClient;
         this.quota = quota;
+        this.features = features;
     }
 
     private static RestClient defaultRestClient() {
@@ -84,6 +87,7 @@ public class AzureMealIdeaClient implements MealIdeaClient, NutritionEstimateCli
     public List<MealIdea> suggest(UUID userId, LocalDate date, MealType mealType, String goal,
                                   List<String> loggedFoods, NutritionValues totals,
                                   NutritionValues targets, String preferences) {
+        features.require(features.isMealSuggestionsEnabled());
         if (endpoint.isBlank() || deployment.isBlank() || apiKey.isBlank()) {
             throw new MealSuggestionUnavailableException();
         }
@@ -107,6 +111,7 @@ public class AzureMealIdeaClient implements MealIdeaClient, NutritionEstimateCli
 
     @Override
     public NutritionValues estimate(UUID userId, NutritionEstimateRequest input) {
+        features.require(features.isNutritionEstimationEnabled());
         try {
             Map<String, Object> context = Map.of(
                     "foodName", input.foodName().trim(),

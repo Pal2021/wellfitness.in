@@ -1,9 +1,10 @@
 import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation } from "react-router-dom";
 import { AuthProvider, useAuth } from "./common/context/AuthContext";
 import { GoogleOAuthProvider } from "@react-oauth/google";
-import { Component, useEffect, useState } from "react";
+import { Component, lazy, Suspense, useEffect, useState } from "react";
 import { ThemeProvider } from "./common/context/ThemeContext";
 import BottomNav from "./common/components/BottomNav";
+import FeatureProvider from "./common/context/FeatureProvider";
 import SideNav from "./common/components/SideNav";
 
 // ── Feature page imports ───────────────────────────────
@@ -13,7 +14,7 @@ import { saveGuestAction } from "./common/guestIntent";
 import LoginPage from "./features/auth/pages/LoginPage";
 import RegisterPage from "./features/auth/pages/RegisterPage";
 import VerifyOTPPage from "./features/auth/pages/VerifyOTPPage";
-import OnboardingScreen from "./features/onboarding/pages/OnboardingScreen";
+const OnboardingScreen = lazy(() => import("./features/onboarding/pages/OnboardingScreen"));
 import DashboardScreen from "./features/dashboard/pages/DashboardScreen";
 import WorkoutScreen from "./features/workout/pages/WorkoutScreen";
 import WorkoutLogScreen from "./features/workout/pages/WorkoutLogScreen";
@@ -115,7 +116,7 @@ function AppRoutes() {
         path="/onboarding"
         element={
           <ProtectedRoute>
-            <OnboardingScreen />
+            <Suspense fallback={<div role="status" className="p-4 text-muted">Loading your plan setup…</div>}><OnboardingScreen /></Suspense>
           </ProtectedRoute>
         }
       />
@@ -249,7 +250,7 @@ export default function App() {
         <BrowserRouter>
           <AppErrorBoundary>
             <AuthProvider>
-              <AppRoutes />
+              <FeatureProvider><AppRoutes /></FeatureProvider>
             </AuthProvider>
           </AppErrorBoundary>
         </BrowserRouter>

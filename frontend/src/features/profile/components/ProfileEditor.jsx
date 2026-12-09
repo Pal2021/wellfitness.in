@@ -1,6 +1,7 @@
 import useDialogFocus from '../../../common/hooks/useDialogFocus';
 import { useRef, useState } from 'react';
 import { X } from 'lucide-react';
+import { heightParts, CM_PER_INCH } from '../../../common/utils/measurements';
 
 const fields = {
   identity: { title: 'Edit profile', description: 'Update the name and photo shown on your profile.' },
@@ -24,6 +25,8 @@ function initialValues(user) {
     daysPerWeek: user?.daysPerWeek || '',
     weight: user?.bodyweightKg ? (weightInLb ? (Number(user.bodyweightKg) * 2.20462).toFixed(1) : user.bodyweightKg) : '',
     height: user?.heightCm ? (heightInInches ? (Number(user.heightCm) / 2.54).toFixed(1) : user.heightCm) : '',
+    heightFeet: user?.heightCm ? heightParts(user.heightCm).feet : '',
+    heightInches: user?.heightCm ? heightParts(user.heightCm).inches : '',
     notificationTime: /^\d{2}:\d{2}$/.test(user?.notificationTime || '') ? user.notificationTime : '',
     unitsWeight: user?.unitsWeight || 'KG',
     unitsHeight: user?.unitsHeight || 'CM',
@@ -52,7 +55,9 @@ export default function ProfileEditor({ type, user, saving, error, onSave, onClo
       if (kg === null || !Number.isFinite(kg) || kg < 20 || kg > 500) return setLocalError('Enter a weight between 20 and 500 kg.');
       payload = { bodyweightKg: Number(kg.toFixed(2)) };
     } else if (type === 'height') {
-      const cm = draft.height === '' ? null : Number(draft.height) * (user?.unitsHeight === 'IN' ? 2.54 : 1);
+      const cm = user?.unitsHeight === 'IN'
+        ? draft.heightFeet === '' || draft.heightInches === '' ? null : (Number(draft.heightFeet) * 12 + Number(draft.heightInches)) * CM_PER_INCH
+        : draft.height === '' ? null : Number(draft.height);
       if (cm === null || !Number.isFinite(cm) || cm < 80 || cm > 250) return setLocalError('Enter a height between 80 and 250 cm.');
       payload = { heightCm: Math.round(cm) };
     } else if (type === 'reminder') {
@@ -83,7 +88,10 @@ export default function ProfileEditor({ type, user, saving, error, onSave, onClo
             {label('Training days per week', <select required value={draft.daysPerWeek} onChange={(event) => set('daysPerWeek', event.target.value)} className={inputClass} style={inputStyle}><option value="">Choose days</option>{[1, 2, 3, 4, 5, 6, 7].map((day) => <option key={day} value={day}>{day} {day === 1 ? 'day' : 'days'}</option>)}</select>)}
           </>}
           {type === 'weight' && label(`Body weight (${user?.unitsWeight === 'LB' ? 'lb' : 'kg'})`, <input autoFocus required type="number" min="1" max="1103" step="0.01" inputMode="decimal" value={draft.weight} onChange={(event) => set('weight', event.target.value)} className={inputClass} style={inputStyle} />)}
-          {type === 'height' && label(`Height (${user?.unitsHeight === 'IN' ? 'in' : 'cm'})`, <input autoFocus required type="number" min="1" max="250" step={user?.unitsHeight === 'IN' ? '0.1' : '1'} inputMode="decimal" value={draft.height} onChange={(event) => set('height', event.target.value)} className={inputClass} style={inputStyle} />)}
+          {type === 'height' && (user?.unitsHeight === 'IN' ? <div className="grid grid-cols-2 gap-3">
+            {label('Height (ft)', <input autoFocus required type="number" min="2" max="8" step="1" value={draft.heightFeet} onChange={(event) => set('heightFeet', event.target.value)} className={inputClass} style={inputStyle} />)}
+            {label('Height (in)', <input required type="number" min="0" max="11.9" step="0.1" value={draft.heightInches} onChange={(event) => set('heightInches', event.target.value)} className={inputClass} style={inputStyle} />)}
+          </div> : label('Height (cm)', <input autoFocus required type="number" min="80" max="250" step="1" value={draft.height} onChange={(event) => set('height', event.target.value)} className={inputClass} style={inputStyle} />))}
           {type === 'reminder' && <>
             {label('Preferred workout time', <input autoFocus type="time" value={draft.notificationTime} onChange={(event) => set('notificationTime', event.target.value)} className={inputClass} style={inputStyle} />)}
             <button type="button" onClick={() => set('notificationTime', '')} className="text-sm font-bold text-brand">Clear time</button>

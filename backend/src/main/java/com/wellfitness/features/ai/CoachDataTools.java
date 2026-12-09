@@ -35,6 +35,7 @@ public class CoachDataTools {
     private final WorkoutSessionRepository sessions;
     private final WorkoutSetRepository sets;
     private final BodyMeasurementRepository measurements;
+    private final com.wellfitness.features.planning.PersonalizedPlanRepository plans;
 
     @Transactional(readOnly = true)
     public Map<String, Object> overview(User user) {
@@ -43,9 +44,12 @@ public class CoachDataTools {
         context.put("asOfDate", today);
         context.put("goal", user.getGoal());
         context.put("experience", user.getExperience());
+        plans.findByUserIdAndActiveTrue(user.getId()).ifPresent(plan -> context.put("approvedPlanningPreferences", plan.getPreferencesJson()));
         context.put("plannedTrainingDaysPerWeek", user.getDaysPerWeek());
         context.put("currentWeightKg", user.getBodyweightKg());
         context.put("heightCm", user.getHeightCm());
+        context.put("preferredDisplayWeightUnits", user.getUnitsWeight());
+        context.put("preferredDisplayHeightUnits", user.getUnitsHeight());
         if (user.getBodyweightKg() != null && user.getHeightCm() != null && user.getHeightCm() > 0) {
             BigDecimal metres = BigDecimal.valueOf(user.getHeightCm()).movePointLeft(2);
             context.put("currentBmi", user.getBodyweightKg()

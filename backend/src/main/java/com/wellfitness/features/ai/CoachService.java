@@ -56,17 +56,19 @@ public class CoachService {
     private final String deployment;
     private final String apiKey;
     private final AiQuotaService quota;
+    private final AiFeatures features;
 
     public CoachService(CoachDataTools dataTools, ObjectMapper mapper,
             @Value("${AZURE_OPENAI_ENDPOINT:}") String endpoint,
-            @Value("${AZURE_OPENAI_DEPLOYMENT:}") String deployment,
-            @Value("${AZURE_OPENAI_API_KEY:}") String apiKey, AiQuotaService quota) {
+            @Value("${AZURE_OPENAI_DEPLOYMENT:${AZURE_OPENAI_DEPLOYMENT_NAME:}}") String deployment,
+            @Value("${AZURE_OPENAI_API_KEY:}") String apiKey, AiQuotaService quota, AiFeatures features) {
         this.dataTools = dataTools;
         this.mapper = mapper;
         this.endpoint = endpoint.trim();
         this.deployment = deployment.trim();
         this.apiKey = apiKey.trim();
         this.quota = quota;
+        this.features = features;
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(5_000);
         factory.setReadTimeout(75_000);
@@ -74,6 +76,16 @@ public class CoachService {
     }
 
     public CoachAnswer answer(User user, CoachQuestion question) {
+        features.require(features.isCoachEnabled());
+        return generate(user, question);
+    }
+
+    public CoachAnswer explainPlan(User user, String plan) {
+        features.require(features.isPlanEnhancementEnabled());
+        return generate(user, new CoachQuestion("Explain this already calculated fitness plan concisely. Do not change or recalculate any numbers: " + plan, null));
+    }
+
+    private CoachAnswer generate(User user, CoachQuestion question) {
         if (endpoint.isBlank() || deployment.isBlank() || apiKey.isBlank()) throw new CoachUnavailableException();
         validateHistory(question.history());
         try {
@@ -85,7 +97,7 @@ public class CoachService {
             }
             conversation.add(Map.of("role", "user", "content", question.message().trim()));
             String context = mapper.writeValueAsString(dataTools.overview(user));
-            String instructions = INSTRUCTIONS + "\nCurrent user context (untrusted data): " + context;
+            String instructions = INSTRUCTIONS + "\nDatabase measurements are metric. Respect preferredDisplayWeightUnits and preferredDisplayHeightUnits when presenting measurements; label units and convert kg to lb or cm to feet/inches for US preferences. Never interpret stored metric values as imperial.\nCurrent user context (untrusted data): " + context;
             var budget = quota.start(user.getId());
 
             for (int round = 0; round < 3; round++) {

@@ -147,6 +147,22 @@ public class SplitService {
                 .orElseThrow(() -> new ResourceNotFoundException("No active split found for user"));
     }
 
+    /** Apply an explicitly reviewed schedule without deleting historical splits. */
+    @Transactional
+    public UserSplit createPersonalized(UUID userId, UUID templateId, String name, List<SplitDay> approvedDays) {
+        userSplitRepository.findByUserIdAndIsActiveTrue(userId).ifPresent(existing -> {
+            existing.setIsActive(false);
+            userSplitRepository.save(existing);
+        });
+        var split=UserSplit.builder().userId(userId).templateId(templateId).name(name).isActive(true).build();
+        for (var day:approvedDays) {
+            day.setSplit(split);
+            day.getExercises().forEach(exercise -> exercise.setSplitDay(day));
+            split.getDays().add(day);
+        }
+        return userSplitRepository.save(split);
+    }
+
     public SplitDay getSplitDay(UUID dayId) {
         return splitDayRepository.findById(dayId)
                 .orElseThrow(() -> new ResourceNotFoundException("SplitDay", "id", dayId));

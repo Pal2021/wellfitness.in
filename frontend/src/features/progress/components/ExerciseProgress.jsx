@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Dumbbell } from 'lucide-react';
 import { getExerciseProgress, getExerciseSessionHistory } from '../../../services/apiClient';
+import useMeasurements from '../../../common/hooks/useMeasurements';
 
 const cardClass = 'rounded-xl border border-line bg-elevated';
-const numberFormatter = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
 
 function formatDate(value) {
   const date = new Date(value);
@@ -14,6 +14,7 @@ function formatDate(value) {
 }
 
 function StrengthTrend({ sessions }) {
+  const measurements = useMeasurements();
   const recent = sessions.slice(0, 8).reverse();
   const maximum = Math.max(1, ...recent.map((session) => Number(session.bestWeightKg) || 0));
 
@@ -24,8 +25,8 @@ function StrengthTrend({ sessions }) {
         {recent.map((session) => {
           const weight = Number(session.bestWeightKg) || 0;
           return (
-            <div key={session.sessionId} className="flex h-full flex-col items-center justify-end gap-2" title={`${formatDate(session.startTime)}: ${numberFormatter.format(weight)} kg`}>
-              <span className="text-xs tabular-nums text-muted">{numberFormatter.format(weight)}</span>
+            <div key={session.sessionId} className="flex h-full flex-col items-center justify-end gap-2" title={`${formatDate(session.startTime)}: ${measurements.format(weight)}`}>
+              <span className="text-xs tabular-nums text-muted">{measurements.format(weight)}</span>
               <div className="flex h-24 w-full max-w-20 items-end rounded-t-lg bg-elevated">
                 <div className="w-full rounded-t-lg bg-brand " style={{ height: `${weight > 0 ? Math.max(5, (weight / maximum) * 100) : 0}%` }} />
               </div>
@@ -39,6 +40,7 @@ function StrengthTrend({ sessions }) {
 }
 
 export default function ExerciseProgress() {
+  const measurements = useMeasurements();
   const [searchParams] = useSearchParams();
   const requestedExerciseId = searchParams.get('exerciseId');
   const [exercises, setExercises] = useState([]);
@@ -148,12 +150,12 @@ export default function ExerciseProgress() {
                         <h4 className="font-semibold text-ink">{formatDate(session.startTime)}</h4>
                         <p className="mt-1 text-xs text-muted">{session.splitDayLabel || 'Freestyle Workout'} · {session.sets.length} {session.sets.length === 1 ? 'set' : 'sets'}</p>
                       </div>
-                      <span className="text-sm font-semibold tabular-nums text-brand">{numberFormatter.format(Number(session.volumeKg) || 0)} kg volume</span>
+                      <span className="text-sm font-semibold tabular-nums text-brand">{measurements.format(Number(session.volumeKg) || 0)} volume</span>
                     </div>
                     <div className="flex flex-wrap gap-2">
                       {session.sets.map((set) => (
                         <span key={set.setNumber} className="rounded-lg bg-white/[0.06] px-3 py-2 text-xs tabular-nums text-muted">
-                          Set {set.setNumber}: {numberFormatter.format(Number(set.weightKg) || 0)} kg × {set.reps} reps{set.isPr ? ' · PR' : ''}
+                          Set {set.setNumber}: {measurements.format(Number(set.weightKg) || 0)} × {set.reps} reps{set.isPr ? ' · PR' : ''}
                         </span>
                       ))}
                     </div>

@@ -4,6 +4,7 @@ import { ArrowUp, Dumbbell, HeartPulse, Sparkles, Utensils } from 'lucide-react'
 import { askCoach } from '../../../services/apiClient';
 import { aiErrorMessage } from '../../../common/utils/aiError';
 import AiUsageNotice from '../../../common/components/AiUsageNotice';
+import useFeatures from '../../../common/hooks/useFeatures';
 
 const suggestions = [
   { icon: <Dumbbell size={19} className="mt-0.5 shrink-0 text-coach" />, text: 'How has my strength changed recently?' },
@@ -12,6 +13,7 @@ const suggestions = [
 ];
 
 export default function AiCoachScreen() {
+  const features = useFeatures();
   const location = useLocation();
   const navigate = useNavigate();
   const [messages, setMessages] = useState([]);
@@ -27,6 +29,7 @@ export default function AiCoachScreen() {
 
   const send = async (text = draft) => {
     const question = text.trim();
+    if (!features.coach) return;
     if (!question || loading || question.length > 1000) return;
     const history = messages.slice(-8).map(({ role, content }) => ({ role, content: content.slice(0, 1500) }));
     setMessages((current) => [...current, { role: 'user', content: question }]);
@@ -48,19 +51,22 @@ export default function AiCoachScreen() {
   };
 
   useEffect(() => {
-    if (resumedQuestion.current || location.state?.guestAction !== 'coach' || !location.state.question?.trim()) return;
+    if (features.loading || !features.coach || resumedQuestion.current || location.state?.guestAction !== 'coach' || !location.state.question?.trim()) return;
     resumedQuestion.current = true;
     const question = location.state.question;
     navigate(location.pathname, { replace: true, state: null });
     send(question);
   // The saved question is handled once when the screen opens.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [location.state, location.pathname, navigate]);
+  }, [location.state, location.pathname, navigate, features.loading, features.coach]);
 
   const onSubmit = (event) => {
     event.preventDefault();
     send();
   };
+
+  if (features.loading) return <main className="p-4"><p role="status" className="text-muted">Loading feature availability…</p></main>;
+  if (!features.coach) return <main className="mx-auto max-w-3xl p-4 py-8"><h1 className="text-2xl font-semibold">AI Coach is turned off</h1><p className="mt-3 text-sm text-muted">Your Smart Plan, workouts, nutrition diary, and progress remain available.</p><button type="button" onClick={() => navigate('/progress')} className="app-button app-button--primary mt-6">View progress</button></main>;
 
   return (
     <main className="min-h-[calc(100dvh-6rem)] px-4 pb-28 pt-6 sm:px-6 md:pb-8 md:pt-10" style={{ background: 'var(--color-bg-primary)', color: 'var(--color-text-primary)' }}>

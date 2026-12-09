@@ -59,6 +59,161 @@ npm run dev
 
 Open `http://localhost:5173`. The local frontend defaults to `http://localhost:8080/api`; set `VITE_API_URL` if your API is elsewhere. To run the three services with Docker instead, see [`docker-compose.yml`](docker-compose.yml) and the [frontend setup guide](frontend/README.md). Docker Compose receives Azure variables from its launching environment or a root `.env`; `backend/.env` is for the local Spring Boot run.
 
+## Intelligent onboarding and personalized planning
+
+`/onboarding` has seven steps: personal information, goals, training preferences,
+schedule/equipment, lifestyle preferences, planning method, and editable plan review.
+The method screen always shows AI-powered Plan, Smart Plan (recommended), and Manual
+Setup. Backend `/api/features` controls AI availability; disabled AI remains visible
+as unavailable, and Manual Setup is always accessible. Smart Plan uses the existing
+deterministic engine. AI-powered Plan uses the same validated recommendations plus
+personalized guidance from the existing Coach integration (`AI_ENHANCED` in the API).
+AI never supplies primary calculations, exercise IDs or approved numbers.
+
+AI guidance must complete successfully before AI-powered review opens. A disabled
+feature, failed request, empty response, quota failure, or 60-second client timeout
+offers explicit Smart/Manual recovery while retaining onboarding answers. There is
+no silent mode change. The enhancement API retains its existing `enhanced: false`
+fallback contract; onboarding treats that result as unavailable AI and asks the user
+to choose a method or retry. Manual Setup opens editable; optional calculated
+suggestions use the existing preview endpoint and are applied only on request.
+Suggestions never change the selected mode or overwrite targets marked to keep.
+
+The planning package separates fitness assessment, nutrition, training, validation
+and transactional activation. Existing profile fields, split persistence,
+measurements, nutrition targets and streak initialization are reused. The old
+`/api/onboarding/complete` API remains available with its existing contract.
+
+| Authenticated API | Behavior |
+| --- | --- |
+| `POST /api/planning/preview` | Validate preferences and return recommendations without saving |
+| `POST /api/planning/recalculate` | Same read-only calculation for changed measurements/preferences |
+| `POST /api/planning/activate` | Apply the explicitly approved plan in one transaction |
+| `GET /api/planning/current` | Current account's saved preferences, approved snapshot, live targets and active split |
+| `POST /api/planning/enhance` | Optional AI explanation; deterministic explanation if unavailable |
+
+Preview input includes `age`, `heightCm`, `weightKg`, optional `metabolicSex`
+(`MALE`, `FEMALE`, `UNSPECIFIED`), existing goal/experience values, optional target
+weight/timeframe, training weekdays, session minutes, equipment, activity level,
+optional food/physical preferences, safety screening and mode. Activation adds a
+client-generated UUID `activationId`, `approved: true`, reviewed seven-day
+`schedule`, optional `nutrition`, and explicit `keepCurrentTargets` /
+`keepCurrentTraining` choices. Exercise IDs, ownership, equipment, experience,
+duplicate weekdays/exercises, macros and calorie consistency are revalidated.
+
+Activation locks the user row, fingerprints the approved request and stores an
+activation record. Repeating the same ID/payload returns the current result;
+reusing an ID with a different payload or user is rejected. Concurrent duplicate
+requests create one plan. All writes participate in the same transaction. Old
+splits are deactivated rather than deleted; workouts and meal records remain
+unchanged. Existing nutrition targets are kept by default in the review UI.
+Profile goal/measurement edits offer recalculation or keeping current targets;
+recalculation does not save anything until approval.
+
+Before production deployment, apply the additive migration
+[`2026_12_09_personalized_plans.sql`](backend/sql/2026_12_09_personalized_plans.sql).
+It creates one new table for user-scoped preferences and activation snapshots.
+It does not change the existing user, workout, measurement or nutrition tables.
+Local `ddl-auto=update` also creates the new table. Preference snapshots can contain
+sensitive optional answers; skip those fields if you do not want to store them.
+
+### Calculation rules and boundaries
+
+Rules are versioned (`smart-plan-1.0`) and configurable under `app.planning.*`
+through `PlanningRules`. For eligible adults, resting energy uses the
+[Mifflin–St Jeor equation](https://pubmed.ncbi.nlm.nih.gov/2305711/):
+`10 × kg + 6.25 × cm − 5 × age + 5` (male equation), or `−161` (female equation).
+Skipping this optional equation input leaves energy targets unset, with manual
+targets available. BMI is a screening value; the user's goal is retained.
+
+Activity multipliers (1.2 / 1.375 / 1.55 / 1.725), a 15% loss adjustment, an 8%
+gain adjustment, protein at up to 1.6g/kg (capped at 30% of calories), and 30% fat
+are configurable product heuristics rather than individualized medical advice.
+Carbohydrate fills the remaining energy. Rounding keeps calories consistent with
+`4 × protein + 4 × carbohydrate + 9 × fat`; activation tolerance defaults to 10 kcal.
+Automatic targets outside 1600–5000 kcal are withheld, not clamped into a
+fabricated recommendation. This planner rejects manual targets below 1000 kcal.
+
+Generic recommendations are withheld for minors, ages above the configured
+supported range, skipped/relevant safety screening, reported physical limitations,
+or measurements outside the planner's supported BMI range. Adult BMI screening
+is not applied to minors. Pregnancy/breastfeeding and specialized-care cases need
+individualized assessment; see the [NIDDK planner's intended population](https://www.niddk.nih.gov/bwp).
+Manual tracking and reviewed manual plans remain available.
+
+Weight-change timelines are conservative planning ranges, not predictions: loss
+uses at most 0.75kg/week and 0.5% of current weight/week; gain uses a 0.1–0.25kg/week
+heuristic. A faster requested deadline produces a warning without increasing the
+calorie deficit. These are deliberately approximate; [CDC guidance](https://www.cdc.gov/healthy-weight-growth/losing-weight/index.html)
+also emphasizes gradual weight change. Muscle/strength outcomes are not converted
+into promised scale-weight timelines.
+
+Training starts from existing templates, maps sessions to selected weekdays,
+filters incompatible equipment/experience, substitutes compatible catalog
+movements and limits exercise count for the selected session duration. Missing
+movements produce review notes instead of invented exercises. Bodyweight entries
+that need a bar, dip station or ab wheel require that equipment explicitly.
+Physical limitations trigger reviewed/manual planning instead of automated injury
+interpretation. The strength catalog does not provide cardio prescriptions;
+mixed sessions reserve time for user-chosen movement.
+
+### Optional AI availability
+
+AI planning is enabled when provider configuration is usable. The existing global
+and plan flags default to `true`; the other AI tools remain opt-in. Configure the
+backend environment or copy `backend/.env.example` to the ignored `backend/.env`:
+
+```env
+AZURE_OPENAI_ENDPOINT=https://YOUR-RESOURCE.openai.azure.com
+AZURE_OPENAI_DEPLOYMENT=YOUR-DEPLOYMENT
+AZURE_OPENAI_API_KEY=YOUR-API-KEY
+AI_ENABLED=true
+AI_COACH_ENABLED=false
+AI_NUTRITION_ESTIMATION_ENABLED=false
+AI_MEAL_SUGGESTIONS_ENABLED=false
+AI_PLAN_ENHANCEMENT_ENABLED=true
+```
+
+`AZURE_OPENAI_DEPLOYMENT_NAME` is supported if `AZURE_OPENAI_DEPLOYMENT` is not set.
+The endpoint must be HTTPS, and the deployment/key must be nonempty values rather
+than the example placeholders. Configuration readiness is checked locally; provider
+network/key validity is confirmed by the request and existing error recovery.
+Restart the backend after changing settings, then reload the frontend. Check the
+public `GET /api/features`: `planEnhancement: true` enables the onboarding AI option.
+To disable planning only, set `AI_PLAN_ENHANCEMENT_ENABLED=false`; to disable all AI,
+set `AI_ENABLED=false`. No frontend change is needed. Set `AI_COACH_ENABLED=true`
+separately for the Coach tab; nutrition estimation and meal suggestions have their
+own switches shown above. Docker Compose reads these settings from the launching
+environment/root `.env`; local Spring Boot reads `backend/.env`. Credentials never
+belong in a `VITE_` variable. Production no longer requires AI credentials when AI
+is disabled.
+
+Onboarding stores metric measurements internally and accepts Metric or US inputs.
+Unit switching only changes display, avoiding repeated conversion drift. API writes
+round weight to two decimals and height to the existing whole-centimeter contract.
+Approval saves the preference using existing profile `unitsWeight`/`unitsHeight`
+fields; Profile, workout entry/history, Home and Progress use it. Training location
+is an additive planning preference stored in the existing JSON snapshot; equipment
+is filtered in the UI and checked by the backend. No new database migration is needed
+for units or location. Older planning requests retain existing profile units.
+
+`GET /api/features` is public and exposes only availability booleans. Disabled AI
+features are also blocked on the backend before provider/quota access. When AI is
+globally disabled, Progress replaces the fourth navigation tab. Temporary outages
+retain the AI destination and display an unavailable state. Manual meal entry,
+Smart/Manual planning, workouts and progress do not require Azure credentials.
+Optional plan explanations fall back on rules when AI fails or quota is exhausted.
+Docker Compose passes all five flags through to the backend.
+
+Planning verification: run `cd backend` and `./gradlew test` (Windows:
+`.\gradlew.bat test`); frontend helpers are covered by
+`node --test src/features/onboarding/planningForm.test.js`. With Vite running,
+`python scripts/verify_planning.py --base http://127.0.0.1:5173` checks the UI with
+isolated API fixtures. Backend integration tests use H2; browser screenshots are
+labeled fixtures. Live MySQL deployment and Azure explanations need a staging
+verification pass. Formula applicability, medical screening, catalog coverage
+and estimated session lengths remain practical limits of this general planner.
+
 ## Daily AI usage limits
 
 AI Coach, nutrition estimation, and meal suggestions share **10 actions and 25,000

@@ -257,6 +257,11 @@ export const updateMealEntry = (id, data) => api.put(`/diet/entries/${id}`, data
 export const deleteMealEntry = (id) => api.delete(`/diet/entries/${id}`);
 export const saveNutritionTargets = (data) => api.put('/diet/targets', data);
 export const getAiUsage = () => api.get('/ai/usage');
+export const previewPlan = (data) => api.post('/planning/preview', data);
+export const activatePlan = (data) => api.post('/planning/activate', data);
+export const getCurrentPlan = () => api.get('/planning/current');
+export const recalculatePlan = (data) => api.post('/planning/recalculate', data);
+export const enhancePlan = (data) => api.post('/planning/enhance', data, { timeout: 60000 });
 
 // Refresh mounted allowance displays on both successful and failed AI requests.
 const refreshAiUsageAfter = (request) => request.finally(() => {

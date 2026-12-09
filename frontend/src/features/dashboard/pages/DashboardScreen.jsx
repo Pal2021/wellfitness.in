@@ -1,15 +1,19 @@
 import { useEffect, useState } from "react";
+import useMeasurements from "../../../common/hooks/useMeasurements";
 import { Link } from "react-router-dom";
 import { ArrowRight, RefreshCw, Sparkles } from "lucide-react";
 import { getDietDay, getPRs } from "../../../services/apiClient";
 import { useAuth } from "../../../common/context/AuthContext";
 import useTrainingOverview from "../../../common/hooks/useTrainingOverview";
 import Skeleton from "../../../common/components/Skeleton";
+import useFeatures from '../../../common/hooks/useFeatures';
 
 function dateKey(date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 export default function DashboardScreen() {
+  const measurements = useMeasurements();
+  const features = useFeatures();
   const { user } = useAuth();
   const { data, loading, error, refresh } = useTrainingOverview();
   const [nutrition, setNutrition] = useState(null);
@@ -188,7 +192,7 @@ export default function DashboardScreen() {
                 return (
                   <div key={day} className="text-center">
                     <span className="numeric text-[10px] text-muted">
-                      {value} kg
+                      {measurements.format(value, 0)}
                     </span>
                     <div className="mt-2 flex h-16 items-end rounded-t-lg bg-elevated">
                       <div
@@ -252,14 +256,13 @@ export default function DashboardScreen() {
             <section className="rounded-xl border border-line p-4">
               <Sparkles size={22} className="text-coach" />
               <h2 className="mt-3 text-lg font-semibold">
-                Your personal AI Coach
+                {features.coach ? 'Your personal AI Coach' : 'Your training progress'}
               </h2>
               <p className="mt-2 text-sm text-muted">
-                Ask about your workouts, meals, and progress using your saved
-                activity.
+                {features.coach ? 'Ask about your workouts, meals, and progress using your saved activity.' : 'Review your saved workouts, training volume, and strength progress.'}
               </p>
-              <Link to="/ai-coach" className="app-button app-button--ai mt-4">
-                Ask your coach <ArrowRight size={16} />
+              <Link to={features.coach ? '/ai-coach' : '/progress'} className="app-button app-button--secondary mt-4">
+                {features.coach ? 'Ask your coach' : 'Review progress'} <ArrowRight size={16} />
               </Link>
             </section>
           </div>

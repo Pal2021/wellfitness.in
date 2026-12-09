@@ -29,6 +29,7 @@ class CoachDataToolsTest {
     @Autowired WorkoutSessionRepository sessions;
     @Autowired WorkoutSetRepository sets;
     @Autowired BodyMeasurementRepository measurements;
+    @Autowired com.wellfitness.features.planning.PersonalizedPlanRepository plans;
 
     @Test
     void toolsReturnOnlyAuthenticatedUsersMealsAndExerciseSets() {
@@ -43,7 +44,7 @@ class CoachDataToolsTest {
         saveSet(stranger, "Lat Pulldown", new BigDecimal("100"));
         sessions.flush();
 
-        CoachDataTools tools = new CoachDataTools(meals, targets, sessions, sets, measurements);
+        CoachDataTools tools = new CoachDataTools(meals, targets, sessions, sets, measurements, plans);
         var dietArgs = new ObjectMapper().createObjectNode()
                 .put("startDate", today.toString()).put("endDate", today.toString());
         Map<String, Object> diet = tools.run(owner, "get_diet_history", dietArgs);

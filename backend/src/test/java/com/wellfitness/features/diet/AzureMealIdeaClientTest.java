@@ -16,7 +16,7 @@ class AzureMealIdeaClientTest {
 
     @Test
     void readsStructuredTextFromAzureResponsesOutput() throws Exception {
-        var client = new AzureMealIdeaClient("", "", "", mapper, AiQuotaTestSupport.create());
+        var client = new AzureMealIdeaClient("", "", "", mapper, AiQuotaTestSupport.create(), AiQuotaTestSupport.features());
         var response = mapper.readTree("""
                 {"status":"completed","output":[{"type":"message","content":[
                   {"type":"output_text","text":"{\\"ideas\\":[{\\"title\\":\\"Dal bowl\\",\\"description\\":\\"Rice, dal and vegetables.\\"}]}"}
@@ -29,7 +29,7 @@ class AzureMealIdeaClientTest {
 
     @Test
     void missingConfigurationDoesNotSendMealHistoryAnywhere() {
-        var client = new AzureMealIdeaClient("", "gpt-5", "", mapper, AiQuotaTestSupport.create());
+        var client = new AzureMealIdeaClient("", "gpt-5", "", mapper, AiQuotaTestSupport.create(), AiQuotaTestSupport.features());
 
         assertThatThrownBy(() -> client.suggest(java.util.UUID.randomUUID(), LocalDate.now(), MealType.LUNCH, "STAY_FIT",
                 List.of("Oats"), new NutritionValues(200, null, null, null), null, "vegetarian"))
