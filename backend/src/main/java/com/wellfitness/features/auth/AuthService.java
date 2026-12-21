@@ -10,7 +10,6 @@ import com.wellfitness.features.auth.UserRepository;
 import com.wellfitness.common.security.JwtUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -24,8 +23,6 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class AuthService {
 
-    @Value("${RESEND_API_KEY}")
-    private String apiKey;
     private final EmailOtpService emailOtpService;
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
@@ -38,7 +35,6 @@ public class AuthService {
 
     @Transactional
     public AuthResponse register(RegisterRequest request) {
-        System.out.println("API KEY: " + apiKey);
         if (userRepository.existsByEmail(request.getEmail().toLowerCase().trim())) {
             throw new BadRequestException("Email already registered");
         }

@@ -76,7 +76,6 @@ public class EmailService {
     }
 
     public void sendOtpEmail(String toEmail, String otp) {
-        System.out.println("API Key: " + apiKey);
         Resend resend = new Resend(apiKey);
 
         String htmlBody = "<!DOCTYPE html>" +
