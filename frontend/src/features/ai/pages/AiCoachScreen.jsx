@@ -1,15 +1,33 @@
-import { useEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
-import { ArrowUp, Dumbbell, HeartPulse, Sparkles, Utensils } from 'lucide-react';
-import { askCoach } from '../../../services/apiClient';
-import { aiErrorMessage } from '../../../common/utils/aiError';
-import AiUsageNotice from '../../../common/components/AiUsageNotice';
-import useFeatures from '../../../common/hooks/useFeatures';
+import { useEffect, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import {
+  ArrowUp,
+  Dumbbell,
+  HeartPulse,
+  LoaderCircle,
+  RotateCw,
+  Sparkles,
+  Utensils,
+} from "lucide-react";
+import { askCoach } from "../../../services/apiClient";
+import { aiErrorMessage } from "../../../common/utils/aiError";
+import AiUsageNotice from "../../../common/components/AiUsageNotice";
+import useFeatures from "../../../common/hooks/useFeatures";
+import "./AiCoachScreen.css";
 
 const suggestions = [
-  { icon: <Dumbbell size={19} className="mt-0.5 shrink-0 text-coach" />, text: 'How has my strength changed recently?' },
-  { icon: <Utensils size={19} className="mt-0.5 shrink-0 text-coach" />, text: 'How has my diet looked this week?' },
-  { icon: <HeartPulse size={19} className="mt-0.5 shrink-0 text-coach" />, text: 'What should I focus on for my goal?' },
+  {
+    icon: <Dumbbell size={19} className="mt-0.5 shrink-0 text-coach" />,
+    text: "How has my strength changed recently?",
+  },
+  {
+    icon: <Utensils size={19} className="mt-0.5 shrink-0 text-coach" />,
+    text: "How has my diet looked this week?",
+  },
+  {
+    icon: <HeartPulse size={19} className="mt-0.5 shrink-0 text-coach" />,
+    text: "What should I focus on for my goal?",
+  },
 ];
 
 export default function AiCoachScreen() {
@@ -17,103 +35,240 @@ export default function AiCoachScreen() {
   const location = useLocation();
   const navigate = useNavigate();
   const [messages, setMessages] = useState([]);
-  const [draft, setDraft] = useState(() => location.state?.guestAction === 'coach' ? location.state.question || '' : '');
+  const [draft, setDraft] = useState(() =>
+    location.state?.guestAction === "coach"
+      ? location.state.question || ""
+      : "",
+  );
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
   const endRef = useRef(null);
+  const inputRef = useRef(null);
   const resumedQuestion = useRef(false);
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    if (!messages.length && !loading) return;
+    const behavior = window.matchMedia("(prefers-reduced-motion: reduce)")
+      .matches
+      ? "auto"
+      : "smooth";
+    endRef.current?.scrollIntoView({ behavior, block: "end" });
   }, [messages, loading]);
+
+  useEffect(() => {
+    const input = inputRef.current;
+    if (!input) return;
+    input.style.height = "auto";
+    input.style.height = `${Math.min(input.scrollHeight, 144)}px`;
+  }, [draft]);
 
   const send = async (text = draft) => {
     const question = text.trim();
     if (!features.coach) return;
     if (!question || loading || question.length > 1000) return;
-    const history = messages.slice(-8).map(({ role, content }) => ({ role, content: content.slice(0, 1500) }));
-    setMessages((current) => [...current, { role: 'user', content: question }]);
-    setDraft('');
-    setError('');
+    const history = messages
+      .slice(-8)
+      .map(({ role, content }) => ({ role, content: content.slice(0, 1500) }));
+    setMessages((current) => [...current, { role: "user", content: question }]);
+    setDraft("");
+    setError("");
     setLoading(true);
     try {
       const response = await askCoach(question, history);
       const answer = response.data?.data?.answer;
-      if (!answer) throw new Error('The coach returned an empty answer.');
-      setMessages((current) => [...current, { role: 'assistant', content: answer }]);
+      if (!answer) throw new Error("The coach returned an empty answer.");
+      setMessages((current) => [
+        ...current,
+        { role: "assistant", content: answer },
+      ]);
     } catch (requestError) {
       setMessages((current) => current.slice(0, -1));
       setDraft(question);
-      setError(aiErrorMessage(requestError, 'Could not reach your coach. Please try again.'));
+      setError(
+        aiErrorMessage(
+          requestError,
+          "Could not reach your coach. Please try again.",
+        ),
+      );
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    if (features.loading || !features.coach || resumedQuestion.current || location.state?.guestAction !== 'coach' || !location.state.question?.trim()) return;
+    if (
+      features.loading ||
+      !features.coach ||
+      resumedQuestion.current ||
+      location.state?.guestAction !== "coach" ||
+      !location.state.question?.trim()
+    )
+      return;
     resumedQuestion.current = true;
     const question = location.state.question;
     navigate(location.pathname, { replace: true, state: null });
     send(question);
-  // The saved question is handled once when the screen opens.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [location.state, location.pathname, navigate, features.loading, features.coach]);
+    // The saved question is handled once when the screen opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    location.state,
+    location.pathname,
+    navigate,
+    features.loading,
+    features.coach,
+  ]);
 
   const onSubmit = (event) => {
     event.preventDefault();
     send();
   };
 
-  if (features.loading) return <main className="p-4"><p role="status" className="text-muted">Loading feature availability…</p></main>;
-  if (!features.coach) return <main className="mx-auto max-w-3xl p-4 py-8"><h1 className="text-2xl font-semibold">AI Coach is turned off</h1><p className="mt-3 text-sm text-muted">Your Smart Plan, workouts, nutrition diary, and progress remain available.</p><button type="button" onClick={() => navigate('/progress')} className="app-button app-button--primary mt-6">View progress</button></main>;
+  if (features.loading)
+    return (
+      <main className="ai-coach-screen ai-coach-screen--loading">
+        <p role="status">
+          <LoaderCircle size={18} aria-hidden="true" /> Loading coach
+          availability…
+        </p>
+      </main>
+    );
+  if (!features.coach)
+    return (
+      <main className="ai-coach-screen ai-coach-screen--unavailable">
+        <section>
+          <span className="ai-coach-mark">
+            <Sparkles size={22} aria-hidden="true" />
+          </span>
+          <h2>AI Coach is unavailable</h2>
+          <p>
+            Your Smart Plan, workouts, nutrition diary, and progress remain
+            available.
+          </p>
+          <button
+            type="button"
+            onClick={() => navigate("/progress")}
+            className="app-button app-button--primary"
+          >
+            View progress
+          </button>
+        </section>
+      </main>
+    );
 
   return (
-    <main className="min-h-[calc(100dvh-6rem)] px-4 pb-28 pt-6 sm:px-6 md:pb-8 md:pt-10" style={{ background: 'var(--color-bg-primary)', color: 'var(--color-text-primary)' }}>
-      <div className="mx-auto flex max-w-4xl flex-col">
-        <header className="mb-6 flex items-start gap-4 sm:mb-8">
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-coach-panel text-ink  "><Sparkles size={23} strokeWidth={2.4} /></span>
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-coach">Wellfitness AI</p>
-            <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">AI Coach</h1>
-            <p className="mt-1 text-sm leading-relaxed" style={{ color: 'var(--color-text-secondary)' }}>Ask about your training, meals, or goals. Answers can use your saved activity.</p>
-          </div>
-        </header>
-
+    <main className="ai-coach-screen">
+      <div className="ai-coach-thread">
         {messages.length === 0 && (
-          <section className="rounded-xl border p-5 sm:p-7" style={{ background: 'var(--color-bg-card)', borderColor: 'var(--color-border)' }} aria-label="Suggested questions">
-            <div className="flex items-center gap-2 text-sm font-bold"><Sparkles size={16} className="text-coach" /> How can I help you today?</div>
-            <p className="mt-2 text-sm leading-relaxed" style={{ color: 'var(--color-text-secondary)' }}>Ask about your workouts, nutrition or fitness progress.</p>
-            <div className="mt-5 grid gap-2 sm:grid-cols-3">
+          <section className="ai-coach-empty" aria-label="Suggested questions">
+            <div className="ai-coach-empty-title">
+              <span className="ai-coach-mark">
+                <Sparkles size={22} aria-hidden="true" />
+              </span>
+              <h2>What would you like to focus on?</h2>
+            </div>
+            <div className="ai-coach-suggestions">
               {suggestions.map(({ icon, text }) => (
-                <button key={text} type="button" disabled={loading} onClick={() => send(text)} className="flex min-h-24 items-start gap-3 rounded-xl border p-4 text-left text-sm font-semibold transition hover:border-brand/60 hover:bg-brand/5 disabled:opacity-60" style={{ borderColor: 'var(--color-border)' }}>
-                  {icon}{text}
+                <button
+                  key={text}
+                  type="button"
+                  disabled={loading}
+                  onClick={() => send(text)}
+                  className="ai-coach-suggestion"
+                >
+                  {icon}
+                  <span>{text}</span>
                 </button>
               ))}
             </div>
           </section>
         )}
 
-        <section className="space-y-5" aria-label="Conversation" aria-live="polite">
+        <section
+          className="ai-coach-messages"
+          aria-label="Conversation"
+          aria-live="polite"
+          aria-relevant="additions text"
+        >
           {messages.map((message, index) => (
-            <div key={index} className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-              <div className={`max-w-[92%] rounded-xl px-4 py-3 text-sm leading-7 sm:max-w-[80%] sm:px-5 ${message.role === 'user' ? 'rounded-br-md bg-[var(--color-selected)] text-ink' : 'rounded-bl-md border'}`} style={message.role === 'assistant' ? { background: 'var(--color-bg-card)', borderColor: 'var(--color-border)' } : undefined}>
-                {message.role === 'assistant' && <span className="mb-1 block text-[10px] font-semibold uppercase tracking-widest text-coach">AI Coach</span>}
-                <p className="whitespace-pre-wrap break-words">{message.content}</p>
+            <article
+              key={index}
+              className={`ai-coach-message ai-coach-message--${message.role}`}
+            >
+              {message.role === "assistant" && (
+                <span className="ai-coach-message-mark">
+                  <Sparkles size={15} aria-hidden="true" />
+                </span>
+              )}
+              <div className="ai-coach-bubble">
+                <p>{message.content}</p>
+              </div>
+            </article>
+          ))}
+          {loading && (
+            <div className="ai-coach-message ai-coach-message--assistant">
+              <span className="ai-coach-message-mark">
+                <Sparkles size={15} aria-hidden="true" />
+              </span>
+              <div
+                className="ai-coach-bubble ai-coach-bubble--loading"
+                role="status"
+              >
+                <span className="ai-coach-dots" aria-hidden="true">
+                  <i />
+                  <i />
+                  <i />
+                </span>
+                <span>Reviewing your activity…</span>
               </div>
             </div>
-          ))}
-          {loading && <div className="flex justify-start"><div role="status" className="rounded-xl border px-4 py-3 text-sm" style={{ background: 'var(--color-bg-card)', borderColor: 'var(--color-border)', color: 'var(--color-text-secondary)' }}>Checking your activity…</div></div>}
+          )}
           <div ref={endRef} />
         </section>
 
-        <div className="coach-composer mt-6 md:mt-8">
-          {error && <p role="alert" className="mb-3 rounded-xl border border-negative/25 bg-negative/10 px-4 py-3 text-sm text-negative">{error}</p>}
-          <AiUsageNotice className="mb-2 px-1" />
-          <form onSubmit={onSubmit} className="flex items-end gap-2 rounded-xl border p-2 shadow-sm focus-within:border-brand" style={{ background: 'var(--color-bg-card)', borderColor: 'var(--color-border)' }}>
-            <label htmlFor="coach-question" className="sr-only">Ask your AI Coach</label>
-            <textarea id="coach-question" value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); send(); } }} maxLength={1000} rows={2} placeholder="Ask about your training or diet…" className="min-h-12 max-h-36 flex-1 resize-y bg-transparent px-3 py-2 text-base outline-none placeholder:opacity-50" disabled={loading} />
-            <button type="submit" disabled={!draft.trim() || loading} aria-label="Send question" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-coach-panel text-ink transition hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50"><ArrowUp size={20} strokeWidth={2.6} /></button>
+        <div className="coach-composer ai-coach-composer">
+          {error && (
+            <div className="ai-coach-error" role="alert">
+              <p>{error}</p>
+              <button
+                type="button"
+                onClick={() => send(draft)}
+                disabled={!draft.trim() || loading}
+              >
+                <RotateCw size={15} aria-hidden="true" />
+                Try again
+              </button>
+            </div>
+          )}
+          <AiUsageNotice className="ai-coach-usage" />
+          <form onSubmit={onSubmit} className="ai-coach-input-shell">
+            <label htmlFor="coach-question" className="sr-only">
+              Ask your AI Coach
+            </label>
+            <textarea
+              ref={inputRef}
+              id="coach-question"
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && !event.shiftKey) {
+                  event.preventDefault();
+                  send();
+                }
+              }}
+              maxLength={1000}
+              rows={1}
+              placeholder="Message your coach"
+              className="ai-coach-input"
+              disabled={loading}
+            />
+            <button
+              type="submit"
+              disabled={!draft.trim() || loading}
+              aria-label="Send message"
+              className="ai-coach-send"
+            >
+              <ArrowUp size={19} strokeWidth={2.5} />
+            </button>
           </form>
         </div>
       </div>
