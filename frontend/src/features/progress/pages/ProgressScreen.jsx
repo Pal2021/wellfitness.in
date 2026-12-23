@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Activity, ArrowRight, Dumbbell, Flame, RefreshCw, Trophy } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Activity, ArrowRight, Award, ChevronRight, Dumbbell, Flame, RefreshCw, Trophy } from 'lucide-react';
 import Skeleton from '../../../common/components/Skeleton';
 import WeeklyProgressChart from '../components/WeeklyProgressChart';
 import ExerciseProgress from '../components/ExerciseProgress';
@@ -8,7 +8,7 @@ import { getProgressData } from '../services/progressService';
 import { buildWeeklyProgress } from '../utils/progressMetrics';
 import useMeasurements from '../../../common/hooks/useMeasurements';
 
-const cardClass = 'rounded-xl border border-line bg-elevated';
+import '../styles/progress.css';
 const numberFormatter = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
 
 function formatDate(value) {
@@ -16,18 +16,6 @@ function formatDate(value) {
   return Number.isNaN(date.getTime())
     ? 'Date unavailable'
     : date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
-}
-
-function StatCard({ icon, label, value, unit }) {
-  return (
-    <div className={`${cardClass} p-4 md:p-5`}>
-      <span className="mb-4 block text-brand" aria-hidden="true">{icon}</span>
-      <p className="text-2xl font-semibold tabular-nums text-ink md:text-3xl">
-        {numberFormatter.format(value)}{unit && <span className="ml-1 text-sm font-medium text-muted">{unit}</span>}
-      </p>
-      <p className="mt-1 text-xs font-semibold uppercase tracking-wider text-muted">{label}</p>
-    </div>
-  );
 }
 
 export default function ProgressScreen() {
@@ -38,6 +26,7 @@ export default function ProgressScreen() {
   const [error, setError] = useState('');
   const [data, setData] = useState(null);
   const [chartMetric, setChartMetric] = useState('volumeKg');
+  const [range, setRange] = useState('four');
 
   useEffect(() => {
     let cancelled = false;
@@ -60,107 +49,33 @@ export default function ProgressScreen() {
     setReloadKey((value) => value + 1);
   };
 
-  const weeks = data ? buildWeeklyProgress(data.sessions) : [];
+  const allWeeks = data ? buildWeeklyProgress(data.sessions) : [];
+  const weeks = range === 'week' ? allWeeks.slice(-1) : allWeeks;
   const recentWorkouts = weeks.reduce((sum, week) => sum + week.workouts, 0);
   const recentVolume = weeks.reduce((sum, week) => sum + week.volumeKg, 0);
 
-  return (
-    <div className="min-h-screen bg-panel pb-32 text-ink md:pb-12">
-      <main className="mx-auto max-w-5xl px-5 py-8 md:px-8 md:py-12">
-        <header className="mb-8 flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <p className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-brand">Your training</p>
-            <h1 className="text-3xl font-semibold tracking-tight md:text-4xl">Progress</h1>
-            <p className="mt-2 text-sm text-muted">Review each exercise's past sessions and your weekly training trend.</p>
-          </div>
-          <button onClick={refresh} disabled={loading} className="flex items-center gap-2 rounded-xl border border-line px-4 py-2 text-sm font-semibold text-muted hover:bg-elevated disabled:opacity-50">
-            <RefreshCw size={16} aria-hidden="true" /> Refresh
-          </button>
-        </header>
-
-        <ExerciseProgress />
-
-        {loading && <Skeleton label="Loading progress" />}
-
-        {!loading && error && (
-          <div role="alert" className={`${cardClass} p-8 text-center`}>
-            <p className="mb-5 text-muted">{error}</p>
-            <button onClick={refresh} className="rounded-xl bg-brand px-5 py-3 font-bold text-onbrand hover:bg-brand">Try again</button>
-          </div>
-        )}
-
-        {!loading && !error && data && (
-          <>
-            <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <StatCard icon={<Dumbbell size={20} />} label="All-time workouts" value={data.dashboard.totalWorkouts || 0} />
-              <StatCard icon={<Activity size={20} />} label="Last 4 weeks volume" value={measurements.weight(recentVolume)} unit={measurements.unit} />
-              <StatCard icon={<Flame size={20} />} label="Current streak" value={data.dashboard.streak?.current || 0} unit="days" />
-              <StatCard icon={<Trophy size={20} />} label="Personal records" value={data.records.length} />
-            </div>
-
-            <section className={`${cardClass} mb-6 p-5 md:p-7`}>
-              <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-xl font-bold">Weekly trend</h2>
-                  <p className="mt-1 text-sm text-muted">{recentWorkouts} workouts in the last four weeks</p>
-                </div>
-                <div className="flex rounded-xl bg-elevated p-1" aria-label="Chart metric">
-                  <button onClick={() => setChartMetric('volumeKg')} aria-pressed={chartMetric === 'volumeKg'} className={`rounded-lg px-3 py-2 text-xs font-bold ${chartMetric === 'volumeKg' ? 'bg-brand text-onbrand' : 'text-muted'}`}>Volume</button>
-                  <button onClick={() => setChartMetric('workouts')} aria-pressed={chartMetric === 'workouts'} className={`rounded-lg px-3 py-2 text-xs font-bold ${chartMetric === 'workouts' ? 'bg-brand text-onbrand' : 'text-muted'}`}>Workouts</button>
-                </div>
-              </div>
-              <WeeklyProgressChart weeks={weeks} metric={chartMetric} />
-            </section>
-
-            {recentWorkouts === 0 && (
-              <div className={`${cardClass} mb-6 flex flex-wrap items-center justify-between gap-4 p-5`}>
-                <p className="text-sm text-muted">Complete a workout to start building your trend.</p>
-                <button onClick={() => navigate('/workout/log')} className="flex items-center gap-2 rounded-xl bg-brand px-4 py-2 font-bold text-onbrand hover:bg-brand">Start workout <ArrowRight size={16} /></button>
-              </div>
-            )}
-
-            <div className="grid gap-6 lg:grid-cols-2">
-              <section className={`${cardClass} p-5 md:p-7`}>
-                <h2 className="mb-5 text-xl font-bold">Recent workouts</h2>
-                {data.sessions.length === 0 ? (
-                  <p className="text-sm text-muted">No completed workouts in the last four weeks.</p>
-                ) : (
-                  <div className="space-y-1">
-                    {data.sessions.slice(0, 5).map((session) => (
-                      <div key={session.id} className="flex items-center justify-between gap-3 border-b border-line py-3 last:border-0">
-                        <div>
-                          <p className="font-semibold">{session.splitDayLabel || 'Freestyle Workout'}</p>
-                          <p className="mt-1 text-xs text-muted">{formatDate(session.startTime)} · {session.sets?.length || 0} sets</p>
-                        </div>
-                        <span className="whitespace-nowrap text-sm font-semibold tabular-nums text-brand">{measurements.format(Number(session.totalVolumeKg) || 0, 0)}</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </section>
-
-              <section className={`${cardClass} p-5 md:p-7`}>
-                <h2 className="mb-5 text-xl font-bold">Personal records</h2>
-                {data.records.length === 0 ? (
-                  <p className="text-sm text-muted">Log a set to begin tracking your personal records.</p>
-                ) : (
-                  <div className="space-y-1">
-                    {data.records.slice(0, 5).map((record) => (
-                      <div key={record.id} className="flex items-center justify-between gap-3 border-b border-line py-3 last:border-0">
-                        <div>
-                          <p className="font-semibold">{record.exerciseName || 'Exercise'}</p>
-                          <p className="mt-1 text-xs text-muted">{formatDate(record.achievedAt)} · Estimated 1RM</p>
-                        </div>
-                        <span className="whitespace-nowrap text-sm font-semibold tabular-nums text-brand">{measurements.format(Number(record.estimated1rm) || 0, 0)}</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </section>
-            </div>
-          </>
-        )}
-      </main>
+  return <main className="training-insights">
+    <div className="insights-toolbar"><p className="insights-caption">Your training, over time.</p><button type="button" onClick={refresh} disabled={loading} className="insights-icon-button" aria-label="Refresh progress"><RefreshCw size={19} /></button></div>
+    <div className="insights-layout"><div className="insights-column">
+    {loading && <Skeleton label="Loading progress" />}
+    {!loading && error && <div role="alert" className="insights-state insights-surface"><Activity size={28} aria-hidden="true" /><h2>Progress is unavailable</h2><p>{error}</p><button type="button" onClick={refresh} className="insights-secondary">Try again</button></div>}
+    {!loading && !error && data && <>
+        <section className="insights-activity insights-surface" aria-labelledby="weekly-title">
+          <header className="insights-heading"><h2 id="weekly-title"><Activity size={19} aria-hidden="true" />Training activity</h2></header>
+          <div className="insights-segmented" role="group" aria-label="Training date range">{[['week','This week'],['four','4 weeks']].map(([value,label]) => <button type="button" key={value} aria-pressed={range === value} onClick={() => setRange(value)}>{label}</button>)}</div>
+          <div className="insights-live-metrics"><div><p className="insights-caption">Training volume</p><p className="insights-large-number">{numberFormatter.format(measurements.weight(recentVolume))}<small>{measurements.unit}</small></p></div><div><p className="insights-caption">Workouts</p><p className="insights-frequency">{recentWorkouts}</p></div></div>
+          <div className="insights-chart-controls" role="group" aria-label="Chart metric"><button type="button" onClick={() => setChartMetric('volumeKg')} aria-pressed={chartMetric === 'volumeKg'}>Volume</button><button type="button" onClick={() => setChartMetric('workouts')} aria-pressed={chartMetric === 'workouts'}>Frequency</button></div>
+          <WeeklyProgressChart weeks={weeks} metric={chartMetric} />
+          <p className="insights-caption insights-chart-note">{range === 'week' ? 'Current calendar week' : 'Four calendar weeks'} / completed sessions</p>
+          {recentWorkouts === 0 && <div className="insights-inline-empty"><p>No completed workouts in this range.</p><button type="button" onClick={() => navigate('/workout/log')} className="insights-text-action">Start workout<ArrowRight size={16} /></button></div>}
+        </section>
+        <div className="insights-stat-pair"><article className="insights-surface insights-stat"><h2><Dumbbell size={18} aria-hidden="true" />Workouts</h2><strong>{numberFormatter.format(data.dashboard.totalWorkouts || 0)}</strong><p className="insights-caption">All time</p></article><article className="insights-surface insights-stat insights-streak"><h2><Flame size={18} aria-hidden="true" />Streak</h2><strong>{data.dashboard.streak?.current || 0}<small>days</small></strong><p className="insights-caption">Current{data.dashboard.streak?.longest != null ? ` / best ${data.dashboard.streak.longest} days` : ''}</p></article></div>
+        <section className="insights-surface insights-recent" aria-labelledby="recent-title"><header className="insights-heading"><h2 id="recent-title">Recent workouts</h2><Link className="insights-text-action" to="/workout/history">History<ChevronRight size={16} /></Link></header>{data.sessions.length === 0 ? <p className="insights-caption">No completed sessions in the last four weeks.</p> : data.sessions.slice(0,5).map((session) => <Link to="/workout/history" className="insights-recent-row" key={session.id}><span className="insights-workout-icon"><Dumbbell size={20} aria-hidden="true" /></span><span><strong>{session.splitDayLabel || 'Freestyle Workout'}</strong><small>{formatDate(session.startTime)} / {session.sets?.length || 0} sets</small></span><span className="insights-recent-volume">{measurements.format(Number(session.totalVolumeKg) || 0,0)}</span><ChevronRight size={16} aria-hidden="true" /></Link>)}</section>
+      </>}
+      </div><div className="insights-column"><ExerciseProgress />
+        {!loading && !error && data && <>
+        <section aria-labelledby="records-title"><header className="insights-section-heading"><h2 id="records-title">Personal records</h2><span>{data.records.length} records</span></header>{data.records.length === 0 ? <div className="insights-state insights-surface"><Trophy size={28} aria-hidden="true" /><h3>Your next best starts here.</h3><p>Log a set to begin tracking personal records.</p></div> : <div className="insights-record-grid">{data.records.map((record) => <article className="insights-record insights-surface" key={record.id}><span className="insights-award"><Award size={28} aria-hidden="true" /></span><h3>{record.exerciseName || 'Exercise'}</h3><strong>{measurements.format(Number(record.estimated1rm) || 0,0)}</strong><p className="insights-caption">Estimated 1RM</p><time className="insights-caption" dateTime={record.achievedAt}>{formatDate(record.achievedAt)}</time></article>)}</div>}</section>
+      </>}</div>
     </div>
-  );
+  </main>;
 }

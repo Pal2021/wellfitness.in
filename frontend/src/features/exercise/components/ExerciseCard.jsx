@@ -1,17 +1,18 @@
 import { ChevronRight } from "lucide-react";
 import ExercisePhoto from "./ExercisePhoto";
+import { readable } from '../utils/exerciseCategories';
 export default function ExerciseCard({ exercise, onSelect }) {
   return (
     <button
       type="button"
       onClick={() => onSelect(exercise)}
-      className="flex w-full items-center gap-3 rounded-xl border border-line bg-panel p-3 text-left hover:border-brand"
+      className="exercise-result"
       aria-label={`View ${exercise.name} details`}
     >
       <ExercisePhoto
         exercise={exercise}
         thumbnail
-        className="h-16 w-16 shrink-0 overflow-hidden rounded-lg"
+        className="exercise-result__image"
       />
       <span className="min-w-0 flex-1">
         <strong className="block text-sm font-semibold text-ink">
@@ -20,6 +21,7 @@ export default function ExerciseCard({ exercise, onSelect }) {
         <span className="mt-1 block text-xs text-muted">
           {[exercise.muscleGroup, exercise.equipment, exercise.difficulty]
             .filter(Boolean)
+            .map(readable)
             .join(" · ")}
         </span>
       </span>

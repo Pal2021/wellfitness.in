@@ -71,10 +71,10 @@
 /* Pulse glow effect */
 @keyframes pulseGlow {
   0%, 100% {
-    box-shadow: 0 0 5px rgba(108, 99, 255, 0.2);
+    box-shadow: 0 0 5px color-mix(in srgb, var(--color-accent-primary) 20%, transparent);
   }
   50% {
-    box-shadow: 0 0 20px rgba(108, 99, 255, 0.5);
+    box-shadow: 0 0 20px color-mix(in srgb, var(--color-accent-primary) 50%, transparent);
   }
 }
 

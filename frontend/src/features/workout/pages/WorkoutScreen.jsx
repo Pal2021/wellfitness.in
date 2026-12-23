@@ -1,130 +1,65 @@
-import { createElement } from "react";
-import { Link } from "react-router-dom";
-import {
-  ArrowRight,
-  BookOpen,
-  CalendarDays,
-  History,
-  ChartNoAxesCombined,
-} from "lucide-react";
-import useTrainingOverview from "../../../common/hooks/useTrainingOverview";
-import Skeleton from "../../../common/components/Skeleton";
+import { useEffect, useState, createElement } from 'react';
+import { Link } from 'react-router-dom';
+import { BookOpen, CalendarDays, Check, ChevronRight, History, ChartNoAxesCombined, Plus } from 'lucide-react';
+import useTrainingOverview from '../../../common/hooks/useTrainingOverview';
+import Skeleton from '../../../common/components/Skeleton';
+import { getExercises } from '../../../services/apiClient';
+import TrainingHero from '../components/TrainingHero';
+import ExerciseCategories from '../../exercise/components/ExerciseCategories';
+import { workoutPresentation } from '../../dashboard/utils/dashboardMetrics';
+import '../styles/training.css';
+
 const tools = [
-  {
-    label: "Training plan",
-    detail: "Your weekly schedule and exercises",
-    path: "/splits",
-    icon: CalendarDays,
-  },
-  {
-    label: "Exercise library",
-    detail: "Find movements or add your own",
-    path: "/exercises",
-    icon: BookOpen,
-  },
-  {
-    label: "Workout history",
-    detail: "Review completed sessions",
-    path: "/workout/history",
-    icon: History,
-  },
-  {
-    label: "Progress",
-    detail: "Follow your lifts over time",
-    path: "/progress",
-    icon: ChartNoAxesCombined,
-  },
+  { label: 'Training plan', detail: 'Your schedule and exercises', path: '/splits', icon: CalendarDays },
+  { label: 'Exercise library', detail: 'Browse movements', path: '/exercises', icon: BookOpen },
+  { label: 'Workout history', detail: 'Every saved session', path: '/workout/history', icon: History },
+  { label: 'Progress', detail: 'Follow your lifts', path: '/progress', icon: ChartNoAxesCombined },
 ];
+const weekdays = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+
+function WeeklySchedule({ data }) {
+  const today = new Date();
+  const monday = new Date(today); monday.setDate(today.getDate() - ((today.getDay() + 6) % 7));
+  return <section className="training-section training-calendar-section" aria-labelledby="workout-week-title">
+    <div className="training-section__heading"><h2 id="workout-week-title">This Week</h2><Link to="/splits" aria-label="View training plan"><ChevronRight size={20} /></Link></div>
+    <div className="training-calendar">{weekdays.map((weekday, i) => {
+      const date = new Date(monday); date.setDate(monday.getDate() + i);
+      const plan = data.split?.days?.find((day) => day.dayOfWeek === weekday);
+      const current = date.toDateString() === today.toDateString();
+      const completed = data.sessions.some((session) => session.status === 'COMPLETED' && new Date(session.endTime || session.startTime).toDateString() === date.toDateString());
+      return <Link to="/splits" key={weekday} className={`training-calendar__day${current ? ' is-today' : ''}${completed ? ' is-completed' : ''}`} aria-label={`${weekday}, ${date.getDate()}: ${completed ? 'Completed. ' : ''}${plan?.isRestDay ? 'Rest day' : plan?.label || 'No schedule'}`} aria-current={current ? 'date' : undefined}>
+        <small>{weekday.slice(0, 1) + weekday.slice(1).toLowerCase()}</small><span className="training-calendar__date">{completed ? <Check size={18} aria-hidden="true" /> : date.getDate()}</span><span className="training-calendar__name">{plan?.isRestDay ? 'Rest' : plan?.label || '—'}</span>
+      </Link>;
+    })}</div>
+    {data.split?.name && <p className="training-caption training-calendar__plan">{data.split.name}</p>}
+  </section>;
+}
+
 export default function WorkoutScreen() {
   const { data, error, loading, refresh } = useTrainingOverview();
-  return (
-    <main className="workout-overview mx-auto max-w-6xl p-4 md:p-8 text-ink">
-      <header className="mb-6">
-        <h1>Workout</h1>
-        <p className="mt-2 text-sm text-muted">
-          Plan your training. Make every set count.
-        </p>
-      </header>
-      {loading && <Skeleton label="Loading workout overview" />}
-      {error && (
-        <div role="alert" className="rounded-xl border border-rose-400/40 p-4">
-          {error}
-          <button className="app-button app-button--ghost" onClick={refresh}>
-            Try again
-          </button>
-        </div>
-      )}
-      {data && (
-        <>
-          <section className="rounded-xl border border-line bg-panel p-4 sm:p-6">
-            <p className="text-xs text-muted">
-              {data.active ? "Session in progress" : "Today’s training"}
-            </p>
-            <h2 className="mt-3 text-2xl font-semibold">{data.action.title}</h2>
-            <p className="mt-2 text-sm text-muted">
-              {data.plan?.isRestDay
-                ? "Recovery is part of your plan."
-                : data.plan
-                  ? `${data.plan.exerciseCount ?? data.plan.exercises?.length ?? 0} planned exercises`
-                  : "Choose a training plan or start a freestyle session."}
-            </p>
-            <div className="context-action">
-              <Link
-                className="app-button app-button--primary w-full sm:w-auto"
-                to={data.action.path}
-              >
-                {data.action.label}
-                <ArrowRight size={18} />
-              </Link>
-            </div>
-          </section>
-          {data.split?.days?.length > 0 && (
-            <section className="mt-6">
-              <h2 className="text-lg font-semibold">Training schedule</h2>
-              <p className="mt-1 text-sm text-muted">{data.split.name}</p>
-              <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
-                {data.split.days.map((day) => (
-                  <Link
-                    key={day.id}
-                    to="/splits"
-                    className="rounded-xl border border-line p-3"
-                  >
-                    <p className="text-xs text-muted">{day.dayOfWeek}</p>
-                    <p className="mt-1 text-sm font-medium">
-                      {day.isRestDay ? "Rest" : day.label}
-                    </p>
-                  </Link>
-                ))}
-              </div>
-            </section>
-          )}
-        </>
-      )}
-      <section className="mt-6">
-        <h2 className="text-lg font-semibold">Training tools</h2>
-        <div className="mt-3 grid md:grid-cols-2 md:gap-x-6">
-          {tools.map(({ label, detail, path, icon: Icon }) => (
-            <Link
-              key={path}
-              to={path}
-              className="flex min-h-20 items-center gap-4 border-b border-line py-4"
-            >
-              {createElement(Icon, {
-                size: 22,
-                className: "shrink-0 text-muted",
-              })}
-              <span className="flex-1">
-                <strong className="text-sm font-semibold">{label}</strong>
-                <span className="mt-1 block text-xs text-muted">{detail}</span>
-              </span>
-              <ArrowRight size={18} className="text-muted" />
-            </Link>
-          ))}
-        </div>
-        <Link to="/workout/log" className="app-button app-button--ghost mt-4">
-          Start a freestyle workout <ArrowRight size={16} />
-        </Link>
-      </section>
-    </main>
-  );
+  const [exercises, setExercises] = useState([]);
+  const [categoryError, setCategoryError] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    getExercises().then((response) => { if (!cancelled) setExercises(response.data?.data || []); })
+      .catch(() => { if (!cancelled) setCategoryError(true); });
+    return () => { cancelled = true; };
+  }, []);
+  const presentation = data && workoutPresentation(data);
+  const plan = data?.plan;
+  const detail = data?.active ? 'Your saved session is ready to continue' : presentation?.emptyPlan ? 'No exercises added yet' : plan?.isRestDay ? 'Make room for recovery' : plan ? [presentation.exerciseCount != null ? `${presentation.exerciseCount} exercises` : null, plan.muscleGroups].filter(Boolean).join(' · ') : 'Choose a plan or train freestyle';
+  return <main className="training-page">
+    <div className="training-section__heading"><h2>Your Training</h2><Link to="/splits" className="training-text-action">Edit plan</Link></div>
+    {loading && <Skeleton label="Loading your training" />}
+    {error && <div className="training-empty" role="alert"><p>{error}</p><button type="button" className="app-button app-button--secondary" onClick={refresh}>Try again</button></div>}
+    {data && <div className="training-overview-grid"><TrainingHero title={data.action.title} planName={plan?.splitName} detail={detail}
+      status={data.active ? 'Workout in progress' : data.action.path === '/workout/history' ? 'Completed today' : plan?.isRestDay ? 'Rest day' : 'Today’s workout'}
+      action={{ ...presentation, kind: presentation.emptyPlan ? 'edit' : presentation.path.includes('/workout/log') ? 'start' : 'view' }}
+      emptyAction={presentation.emptyPlan ? { path: data.action.path, label: 'Start an empty session' } : undefined} /><WeeklySchedule data={data} /></div>}
+    <section className="training-section" aria-labelledby="workout-explore-title"><div className="training-section__heading"><h2 id="workout-explore-title">Explore Exercises</h2><Link to="/exercises" aria-label="View all exercises"><ChevronRight size={20} /></Link></div>
+      {exercises.length ? <ExerciseCategories exercises={exercises} compact /> : <Link className="training-empty training-empty--link" to="/exercises">{categoryError ? 'Open the exercise library' : 'Find your next movement'}<ChevronRight size={20} /></Link>}
+    </section>
+    <section className="training-section" aria-labelledby="workout-tools-title"><div className="training-section__heading"><h2 id="workout-tools-title">Training Tools</h2></div><div className="training-grouped-list">{tools.map(({ label, detail: description, path, icon }) => <Link to={path} key={path} className="training-tool">{createElement(icon, { size: 21, 'aria-hidden': true })}<span><strong>{label}</strong><small>{description}</small></span><ChevronRight size={18} aria-hidden="true" /></Link>)}</div></section>
+    <Link to="/workout/log" className="training-freestyle"><Plus size={18} aria-hidden="true" /> Start a freestyle workout</Link>
+  </main>;
 }

@@ -80,7 +80,7 @@ textarea {
 
 /* Focus styles */
 :focus-visible {
-  outline: 2px solid var(--color-primary);
+  outline: 2px solid var(--color-focus-ring);
   outline-offset: 2px;
   border-radius: var(--radius-sm);
 }
@@ -107,7 +107,7 @@ textarea {
 /* Selection color */
 ::selection {
   background-color: var(--color-primary);
-  color: var(--color-text-primary);
+  color: var(--color-on-primary);
 }
 
 /* Root container */

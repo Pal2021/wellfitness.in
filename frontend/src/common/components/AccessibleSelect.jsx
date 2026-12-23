@@ -156,7 +156,7 @@ export default function AccessibleSelect({
         aria-haspopup="listbox"
         aria-controls={open ? listId : undefined}
         aria-activedescendant={open ? `${listId}-${active}` : undefined}
-        className={`flex h-12 w-full items-center justify-between gap-3 rounded-[10px] border border-line bg-panel px-3 text-left text-base text-ink outline-none focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand/30 disabled:opacity-50 ${className}`}
+        className={`app-select flex items-center justify-between gap-3 ${className}`}
         onClick={() => (open ? setOpen(false) : show())}
         onKeyDown={keyboard}
       >
@@ -196,7 +196,7 @@ export default function AccessibleSelect({
             role="listbox"
             aria-label={aria["aria-label"] || name || "Options"}
             style={position}
-            className="z-[200] overflow-y-auto overscroll-contain rounded-[10px] border border-line bg-panel p-1 text-ink"
+            className="app-select-list z-[200] overflow-y-auto overscroll-contain p-1"
           >
             {choices.map((item, index) => (
               <div

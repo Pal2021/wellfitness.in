@@ -1,92 +1,26 @@
-import { Pencil } from "lucide-react";
-const macros = [
-  ["proteinGrams", "Protein", "bg-sky-400"],
-  ["carbsGrams", "Carbs", "bg-violet-400"],
-  ["fatGrams", "Fat", "bg-rose-400"],
-];
-const percent = (value, target) =>
-  target > 0
-    ? Math.max(0, Math.min(100, (Number(value) / Number(target)) * 100))
-    : 0;
+import { Apple, ChevronRight, Flame } from 'lucide-react';
+import { progressPercent } from '../utils/nutritionPresentation';
+
+const macros = [['proteinGrams', 'Protein', 'protein'], ['carbsGrams', 'Carbs', 'carbs'], ['fatGrams', 'Fat', 'fat']];
 export default function DietOverview({ totals, targets, onEditTargets }) {
   const calories = Number(totals?.calories) || 0;
   const target = Number(targets?.calories) || 0;
-  return (
-    <section
-      aria-labelledby="diet-overview-title"
-      className="rounded-xl border border-line bg-panel p-4 sm:p-6"
-    >
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h2 id="diet-overview-title" className="text-lg font-semibold">
-            Daily overview
-          </h2>
-          <p className="metric mt-4 text-3xl font-semibold">
-            {calories.toLocaleString()}
-            <span className="text-sm text-muted"> kcal logged</span>
-          </p>
-        </div>
-        <button
-          onClick={onEditTargets}
-          className="app-button app-button--outline app-button--sm"
-        >
-          <Pencil size={14} />
-          {target ? "Edit targets" : "Set nutrition targets"}
-        </button>
-      </div>
-      {target > 0 ? (
-        <>
-          <div
-            className="mt-4 h-2 overflow-hidden rounded-full bg-elevated"
-            role="progressbar"
-            aria-label="Calories logged against target"
-            aria-valuemin={0}
-            aria-valuemax={target}
-            aria-valuenow={Math.min(calories, target)}
-            aria-valuetext={`${calories} of ${target} kcal`}
-          >
-            <div
-              className="h-full bg-brand"
-              style={{ width: `${percent(calories, target)}%` }}
-            />
-          </div>
-          <p className="mt-2 text-xs text-muted">
-            {calories > target
-              ? `${(calories - target).toLocaleString()} kcal above target`
-              : `${(target - calories).toLocaleString()} kcal remaining`}{" "}
-            · {target.toLocaleString()} kcal target
-          </p>
-        </>
-      ) : (
-        <p className="mt-3 text-sm text-muted">
-          Set daily targets to track your progress. You can log food anytime.
-        </p>
-      )}
-      <div className="mt-6 grid grid-cols-3 gap-3 border-t border-line pt-4">
-        {macros.map(([key, label, color]) => {
-          const value = Number(totals?.[key]) || 0;
-          const target = Number(targets?.[key]) || 0;
-          return (
-            <div key={key}>
-              <p className="text-xs text-muted">{label}</p>
-              <strong className="numeric mt-2 block text-base font-semibold">
-                {value.toFixed(1)} g
-              </strong>
-              {target > 0 && (
-                <>
-                  <div className="mt-3 h-1 overflow-hidden rounded-full bg-elevated">
-                    <div
-                      className={`h-full ${color}`}
-                      style={{ width: `${percent(value, target)}%` }}
-                    />
-                  </div>
-                  <p className="mt-2 text-xs text-muted">of {target} g</p>
-                </>
-              )}
-            </div>
-          );
-        })}
-      </div>
-    </section>
-  );
+  const difference = target - calories;
+  return <section className="nutrition-overview" aria-label="Daily nutrition">
+    <article className="nutrition-energy nutrition-surface">
+      <header className="nutrition-card-heading"><h2><Flame size={18} aria-hidden="true" />Dietary energy</h2><button type="button" className="nutrition-text-action" onClick={onEditTargets} aria-label={target ? 'Edit nutrition targets' : 'Set nutrition targets'}>Targets<ChevronRight size={16} aria-hidden="true" /></button></header>
+      <p className="nutrition-large-value">{calories.toLocaleString()}<span>kcal</span></p><p className="nutrition-caption">Consumed</p>
+      <div className="nutrition-progress" role="progressbar" aria-label="Calorie intake" aria-valuemin={0} aria-valuemax={target || 100} aria-valuenow={target ? Math.min(calories, target) : 0} aria-valuetext={target ? `${calories} of ${target} kcal` : `${calories} kcal consumed; no target set`}><span style={{ width: `${progressPercent(calories, target)}%` }} /></div>
+      <dl className="nutrition-energy-details"><div><dt>Daily target</dt><dd>{target ? target.toLocaleString() : 'Not set'}{target > 0 && <small> kcal</small>}</dd></div><div><dt>{difference < 0 && target ? 'Above target' : 'Remaining'}</dt><dd className={difference < 0 && target ? 'nutrition-over-target' : ''}>{target ? Math.abs(difference).toLocaleString() : '\u2014'}{target > 0 && <small> kcal</small>}</dd></div></dl>
+      {!target && <p className="nutrition-caption nutrition-setup-note">Set a target when you are ready. You can log food anytime.</p>}
+    </article>
+    <div className="nutrition-macros">{macros.map(([key, label, color]) => {
+      const value = Number(totals?.[key]) || 0;
+      const goal = Number(targets?.[key]) || 0;
+      return <article className={`nutrition-macro nutrition-surface nutrition-tone-${color}`} key={key}>
+        <h3><Apple size={16} aria-hidden="true" />{label}</h3><p className="nutrition-macro-value">{value.toLocaleString(undefined, { maximumFractionDigits: 1 })}<span>g</span></p>
+        <div className="nutrition-progress" role="progressbar" aria-label={`${label} intake`} aria-valuemin={0} aria-valuemax={goal || 100} aria-valuenow={goal ? Math.min(value, goal) : 0} aria-valuetext={goal ? `${value} of ${goal} grams` : `${value} grams logged; no target set`}><span style={{ width: `${progressPercent(value, goal)}%` }} /></div><p className="nutrition-caption">{goal ? `of ${goal.toLocaleString()} g` : 'No target'}</p>
+      </article>;
+    })}</div>
+  </section>;
 }

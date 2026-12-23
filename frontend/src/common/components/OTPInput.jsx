@@ -81,7 +81,7 @@ export default function OTPInput({ length = 6, onChange, error }) {
   };
 
   return (
-    <div style={styles.container}>
+    <div className="otp-input-group">
       {otp.map((value, index) => (
         <input
           key={index}
@@ -96,49 +96,9 @@ export default function OTPInput({ length = 6, onChange, error }) {
           onChange={(e) => handleChange(e, index)}
           onKeyDown={(e) => handleKeyDown(e, index)}
           onPaste={handlePaste}
-          onFocus={(e) => {
-            e.target.style.borderColor = 'var(--color-primary)';
-            e.target.style.boxShadow = '0 0 0 2px rgba(96, 165, 250, 0.15)';
-          }}
-          onBlur={(e) => {
-            e.target.style.borderColor = error ? 'var(--color-error)' : 'var(--color-border)';
-            e.target.style.boxShadow = 'none';
-          }}
-          style={{
-            ...styles.box,
-            borderColor: error ? 'var(--color-error)' : 'var(--color-border)',
-          }}
+          className="otp-input"
         />
       ))}
     </div>
   );
 }
-
-const styles = {
-  container: {
-    display: 'flex',
-    gap: '6px',
-    justifyContent: 'center',
-    margin: '8px 0',
-  },
-  box: {
-    width: 'min(44px, 12vw)'
-    ,minWidth: 0,
-    height: '56px',
-    textAlign: 'center',
-    fontSize: '24px',
-    fontFamily: 'var(--font-sans)',
-    fontWeight: 'var(--font-bold)',
-    color: 'var(--color-text-primary)',
-    backgroundColor: 'var(--color-bg-input)',
-    border: '1px solid var(--color-border)',
-    borderRadius: '6px',
-    outline: 'none',
-    transition: 'all 200ms ease',
-    // Mobile responsive slightly tighter
-    '@media (max-width: 360px)': {
-      width: '40px',
-      height: '50px',
-    }
-  }
-};

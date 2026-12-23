@@ -39,7 +39,7 @@
     var(--color-bg-card) 75%
   );
   background-size: 200% 100%;
-  animation: shimmer 1.5s infinite;
+  animation: shimmer var(--motion-skeleton) var(--motion-ease) infinite;
 }
 
 .animate-spin {
@@ -57,16 +57,12 @@
 /* ---- Glass morphism ---- */
 .glass {
   background: var(--color-bg-card);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--color-border);
 }
 
 .glass-light {
   background: var(--color-bg-card);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--color-border);
 }
 
 /* ---- Gradient text ---- */
@@ -99,19 +95,39 @@
 
 /* ---- Card styles ---- */
 .card {
-  background: var(--color-bg-card);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-xl);
-  padding: var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-separator);
+  border-radius: var(--radius-card);
+  padding: var(--card-padding);
 }
 
 .card-elevated {
-  background: var(--color-bg-elevated);
-  border: 1px solid var(--color-border-light);
-  border-radius: var(--radius-xl);
-  padding: var(--space-4);
-  box-shadow: var(--shadow-lg);
+  background: var(--color-surface-elevated);
+  border: 1px solid transparent;
+  border-radius: var(--radius-card);
+  padding: var(--card-padding);
 }
+
+.card-featured { border-radius: var(--radius-card-featured); }
+.card-interactive {
+  cursor: pointer;
+  transition: transform var(--motion-card-press) var(--motion-ease),
+    background-color var(--motion-standard) var(--motion-ease);
+}
+.card-interactive:active { transform: scale(var(--press-scale-card)); }
+.card-interactive:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 3px; }
+
+/* Opt-in typography for redesigned screens. Legacy heading sizes are unchanged. */
+.type-large-title { font-size: var(--type-large-title-size); font-weight: 700; line-height: var(--type-large-title-line); }
+.type-section-title { font-size: var(--type-section-title-size); font-weight: 700; line-height: var(--type-section-title-line); }
+.type-card-title { font-size: var(--type-card-title-size); font-weight: 600; line-height: var(--type-card-title-line); }
+.type-headline { font-size: var(--type-headline-size); font-weight: 600; line-height: var(--type-headline-line); }
+.type-body { font-size: var(--type-body-size); font-weight: 400; line-height: var(--type-body-line); }
+.type-subheadline { font-size: var(--type-subheadline-size); font-weight: 400; line-height: var(--type-subheadline-line); }
+.type-footnote { font-size: var(--type-footnote-size); font-weight: 400; line-height: var(--type-footnote-line); }
+.type-caption { font-size: var(--type-caption-size); font-weight: 500; line-height: var(--type-caption-line); }
+.type-large-metric { font-size: var(--type-large-metric-size); font-weight: 600; line-height: var(--type-large-metric-line); }
+.tabular-numerals { font-variant-numeric: tabular-nums; }
 
 /* ---- Truncation ---- */
 .truncate {

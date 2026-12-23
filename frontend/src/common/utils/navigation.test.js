@@ -7,7 +7,7 @@ test("four mobile tabs preserve their existing destinations and order", () => {
   assert.deepEqual(
     workspaceLinks.map(({ label, path }) => [label, path]),
     [
-      ["Home", "/dashboard"],
+      ["Summary", "/dashboard"],
       ["Workout", "/workout"],
       ["Nutrition", "/diet"],
       ["AI Coach", "/ai-coach"],

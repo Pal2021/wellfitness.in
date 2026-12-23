@@ -58,32 +58,7 @@ export default function AppInput({
           placeholder={placeholder}
           disabled={disabled}
           autoComplete={autoComplete}
-          className="app-input"
-          style={{
-            width: '100%',
-            padding: '0.75rem 1rem',
-            paddingRight: rightElement ? '3rem' : '1rem',
-            fontSize: 'var(--text-base)',
-            fontFamily: 'var(--font-sans)',
-            color: 'var(--color-text-primary)',
-            backgroundColor: 'var(--color-bg-tertiary)',
-            border: `1.5px solid ${error ? 'var(--color-error)' : 'var(--color-border-interactive)'}`,
-            borderRadius: 'var(--radius-lg)',
-            outline: 'none',
-            transition: 'all 200ms ease',
-            opacity: disabled ? 0.5 : 1,
-            cursor: disabled ? 'not-allowed' : 'text',
-          }}
-          onFocus={(e) => {
-            if (!error) {
-              e.target.style.borderColor = 'var(--color-primary)';
-              e.target.style.boxShadow = '0 0 0 3px rgba(96, 165, 250, 0.15)';
-            }
-          }}
-          onBlur={(e) => {
-            e.target.style.borderColor = error ? 'var(--color-error)' : 'var(--color-border-interactive)';
-            e.target.style.boxShadow = 'none';
-          }}
+          className={`app-input${rightElement ? ' app-input--with-end' : ''}`}
           {...rest}
         />
 
@@ -102,11 +77,8 @@ export default function AppInput({
       {error && (
         <p
           id={`${inputId}-error`} role="alert"
-          className="text-xs animate-fade-in-up"
-          style={{
-            color: 'var(--color-error)',
-            marginTop: '2px',
-          }}
+          className="type-footnote animate-fade-in-up"
+          style={{ color: 'var(--color-error)', marginTop: '2px' }}
         >
           {error}
         </p>
