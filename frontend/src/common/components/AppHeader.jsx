@@ -1,6 +1,6 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Link } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   UserRound,
   Target,
@@ -9,11 +9,24 @@ import {
   Sun,
   LogOut,
   X,
+  ArrowLeft,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
 import useDialogFocus from "../hooks/useDialogFocus";
-import BrandLogo from './BrandLogo';
+
+const pageTitles = {
+  "/dashboard": "Summary",
+  "/workout": "Workout",
+  "/diet": "Nutrition",
+  "/ai-coach": "AI Coach",
+  "/exercises": "Exercise library",
+  "/splits": "Training plan",
+  "/workout/history": "Workout history",
+  "/progress": "Progress",
+  "/profile": "Profile",
+};
+const primaryPages = new Set(["/dashboard", "/workout", "/diet", "/ai-coach"]);
 
 function Avatar({ user }) {
   const [failed, setFailed] = useState(false);
@@ -38,7 +51,7 @@ function Avatar({ user }) {
     </span>
   );
 }
-function AccountMenu({ onClose }) {
+function AccountMenu({ onClose, closing }) {
   const { user, isAuthenticated, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const ref = useRef(null);
@@ -61,11 +74,12 @@ function AccountMenu({ onClose }) {
       <section
         ref={ref}
         tabIndex={-1}
-        className="account-menu"
+        className={`account-menu${closing ? " is-closing" : ""}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby="account-title"
       >
+        <span className="account-menu__handle" aria-hidden="true" />
         <div className="account-menu__identity">
           <Avatar key={user?.profilePhotoUrl} user={user} />
           <div>
@@ -118,18 +132,49 @@ function AccountMenu({ onClose }) {
 export default function AppHeader() {
   const { user, isAuthenticated } = useAuth();
   const [open, setOpen] = useState(false);
+  const [closing, setClosing] = useState(false);
+  const [compact, setCompact] = useState(() => window.scrollY > 64);
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const closeTimer = useRef(null);
+  const isPrimary = primaryPages.has(pathname);
+  const title = pathname.startsWith("/exercises/") ? "Exercise" : pageTitles[pathname] || "WellFitness";
+  const close = () => {
+    if (closing) return;
+    setClosing(true);
+    closeTimer.current = window.setTimeout(() => {
+      setOpen(false);
+      setClosing(false);
+    }, window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 250);
+  };
+  useEffect(() => {
+    const update = () => setCompact(window.scrollY > 64);
+    window.addEventListener("scroll", update, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", update);
+      window.clearTimeout(closeTimer.current);
+    };
+  }, []);
+  const goBack = () => {
+    if (window.history.state?.idx > 0) navigate(-1);
+    else navigate(pathname.startsWith("/exercises") || pathname.startsWith("/workout") || pathname === "/progress" || pathname === "/splits" ? "/workout" : "/dashboard");
+  };
   return (
-    <header className="app-header">
-      <Link to="/dashboard" className="app-header__brand">
-        <BrandLogo />
-      </Link>
-      <div className="flex items-center gap-3">
+    <header className={`app-header${isPrimary ? " app-header--primary" : " app-header--nested"}${compact ? " is-compact" : ""}`}>
+      <div className="app-header__title-group">
+        {!isPrimary && <button type="button" className="app-header__back icon-button" onClick={goBack} aria-label={`Back from ${title}`}><ArrowLeft size={22} aria-hidden="true" /></button>}
+        <div className="app-header__titles">
+          <h1 className="app-header__large-title">{title}</h1>
+          <span className="app-header__compact-title" aria-hidden="true">{title}</span>
+        </div>
+      </div>
+      <div className="app-header__trailing">
         {!isAuthenticated && (
           <span className="text-xs text-muted">Demo preview</span>
         )}
         <button
           className="account-trigger"
-          onClick={() => setOpen(true)}
+          onClick={() => { setClosing(false); setOpen(true); }}
           aria-label="Open profile and account menu"
           aria-haspopup="dialog"
           aria-expanded={open}
@@ -139,7 +184,7 @@ export default function AppHeader() {
       </div>
       {open &&
         createPortal(
-          <AccountMenu onClose={() => setOpen(false)} />,
+          <AccountMenu onClose={close} closing={closing} />,
           document.body,
         )}
     </header>

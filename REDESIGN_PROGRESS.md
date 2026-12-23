@@ -1,0 +1,139 @@
+# WellFitness 2.0 redesign progress
+
+## Phase 0 — repository audit
+
+Complete. React/Vite/Tailwind frontend and Spring Boot API were mapped. The existing routes, design tokens, shared components, feature flows and baseline tests were inventoried. No Phase 0 code changes were made.
+
+## Phase 1 — design system
+
+Implemented on `redesign/apple-fitness-ui`, without a commit. The approved dark/light palette, opt-in type scale, spacing and geometry, CSS-first Tailwind aliases, motion tokens, pre-paint theme selection and shared button/card/input/select/badge/skeleton/section-label foundations are in place. Existing theme toggle and storage values remain supported. Navigation, routes, backend and feature layouts were not redesigned.
+
+Changed files: `frontend/index.html`; `frontend/src/assets/styles/{theme,base,utilities,animations,application}.css`; `frontend/src/common/context/ThemeContext.jsx`; `frontend/src/common/components/{AppCard,AppInput,AccessibleSelect,OTPInput,SectionLabel}.jsx`; `DESIGN_SYSTEM.md`; this file. `AppButton.jsx`, `Badge.jsx` and `Skeleton.jsx` retain their contracts and receive shared CSS styling.
+
+Validation: frontend lint passed; Vite production build passed; the seven existing Node test files passed 21/21 tests. The built CSS contains the new semantic and primitive classes. The pre-paint initializer selected dark for unset/dark storage and light for saved light storage in a DOM-mock check. Calculated text/status contrast was at least 4.89:1 and control-border contrast at least 3.13:1 for checked pairs. The Git tree was clean before branch creation. Generated `dist` output is ignored and uncommitted.
+
+Known limits: the browser access host was unavailable, so screenshots, viewport overflow, rendered focus/disabled states, theme persistence in a browser and console checks are pending. The legacy smoke test imports Vitest and Testing Library packages absent from the manifest and was not run. System-following appearance was not added because the current appearance controls and context API expose only explicit dark/light choices. Several feature-specific inline styles and dialogs remain for their later screen phases.
+
+## Phase 2 — navigation and application shell
+
+Implemented on `redesign/apple-fitness-ui`, uncommitted. The four primary destinations now share one configuration, with Summary replacing the Home label. Feature routes share a persistent shell. Mobile and tablet use a floating four-tab capsule; desktop uses a persistent collapsible sidebar at 1024px. The shell adds route-aware large/compact/nested headers, a 44px avatar, mobile profile sheet and desktop account dialog, route transitions, in-memory scroll restoration, and a focused workout layout without primary navigation. Guest previews and the existing account actions remain in place.
+
+Phase 2 files: `frontend/src/App.jsx`; `frontend/src/common/navigation.js`; `frontend/src/common/components/{AppHeader,BottomNav,SideNav}.jsx`; `frontend/src/common/utils/navigation.test.js`; `frontend/src/features/workout/pages/WorkoutLogScreen.jsx` (back navigation only); `frontend/src/assets/styles/{theme,application}.css`; `DESIGN_SYSTEM.md`; this file. Phase 1 changes remain in the same working tree.
+
+Validation: frontend lint passed; Vite production build passed; 21/21 existing Node tests passed; `git diff --check` passed. No dependencies were installed. Browser integration was unavailable and local headless Chrome/Edge did not produce screenshots, so viewport, keyboard, screen reader and authenticated flow checks remain unverified. Existing feature pages retain their own headings, which may visually repeat the new shell title until their redesign phases. Feature-local state, such as an unsent AI Coach draft, still unmounts when changing routes. When AI is disabled, its fixed primary tab opens the existing disabled-state screen with a Progress link. The legacy smoke test still lacks its dependencies.
+
+## Phase 3 — Summary dashboard
+
+Implemented on the same uncommitted branch. `/dashboard` now uses the shell title, local date, WellFitness goal rings, training action, nutrition overview, current-week training chart, records and volume metrics, recent sessions, and an optional AI Coach shortcut. The existing dashboard, workout, diet and personal-record endpoints provide every metric. Energy is consumed calories; training is completion of today’s scheduled workout when a plan provides one. There is no invented duration, calorie-burn, step or heart-rate goal. An existing solid-surface workout treatment was used because no suitable workout-specific image was needed.
+
+Optional nutrition, weekly, progress, recent and coach cards can be hidden or reordered with keyboard controls and reset to default. Preferences are stored locally per user or guest. Daily Goals and Today’s Workout remain visible. The existing guest preview is unchanged. Nutrition and record request errors are distinct from real zero values.
+
+Phase 3 files: `frontend/src/features/dashboard/pages/{DashboardScreen.jsx,DashboardScreen.css}`; `frontend/src/features/dashboard/components/{ActivityRings.jsx,CustomizeSummary.jsx}`; `frontend/src/features/dashboard/utils/{dashboardMetrics.js,dashboardMetrics.test.js}`; `DESIGN_SYSTEM.md`; this file. No backend, API contract or other feature screen changed.
+
+Validation: frontend lint, production build, 25/25 Node tests and `git diff --check` passed. The four new tests cover missing goals, visual clamping and over-target values, planned training completion, and customization layout behavior. Browser access remains unavailable, so screenshots and dark/light viewport, keyboard and authenticated visual checks are pending. Recent activity uses the current-week history already fetched by `useTrainingOverview`; older sessions remain in `/workout/history`.
+
+## Phase 3.1 — visual correction (in progress, not visually approved)
+
+Inspected Apple’s actual iOS 26 Summary screenshot from the supplied Fitness guide and the signed-in local dashboard. Captured the original dashboard at desktop and 390px in dark mode. The initial correction adds a ring-led hero, compact paired metrics, an existing local gym photograph for featured training, separate record/volume cards, neutral chevrons and a minimal Edit Summary action. Shared navigation borders/selection were softened; header insets were aligned; duplicate Workout/Nutrition headings were removed. Calendar presentation now sorts Monday–Sunday without mutating saved plans.
+
+The signed-in Push A plan has an empty exercise list. The UI now offers Add exercises and retains Start an empty session. No production data was changed; the historical cause of the empty saved plan is not established. Backend template copying can skip unmatched catalog exercises, but this is only a possible cause and was not modified.
+
+Phase 3.1 changes: dashboard `SummaryContent.jsx`, `DashboardScreen.jsx`, `DashboardScreen.css`, ring zero-progress rendering, dashboard metric utilities/tests, `frontend/dev/summary-preview.{html,jsx}`, shared `weekdayOrder.js`, Workout/Split schedule presentation, duplicate Nutrition title, shell CSS, navigation theme tokens, and these documentation files.
+
+Code validation: production build, 27/27 Node tests, and diff check passed. Lint passed after exporting the development preview component. Browser interaction was stopped by the user with physical Escape before the first after screenshot; the required refinement iteration and 360/390/430/768/1440px dark/light matrix are incomplete. Before screenshots and reference image are in the temporary `wellfitness-phase31` folder. Do not treat Phase 3.1 visual fidelity as approved. This status was reported before the subsequently requested Phase 4 work; its separate Summary review remains pending.
+
+## Phase 4 — Workout and exercise library (implemented; awaiting visual approval)
+
+Continued on `redesign/apple-fitness-ui` after the user resumed computer access. The outstanding Phase 3.1 visual-approval status was reported before Phase 4 work; Summary approval remains separate. Earlier uncommitted work was preserved.
+
+Implemented `/workout`, `/splits`, `/exercises`, exercise search results and `/exercises/:id`, plus the existing template chooser, exercise picker and custom exercise sheet. The workout overview has a photographic training hero, chronological week, four real category previews and grouped tools. Training plans retain day selection, rest days, active-session priority, empty-session access, exercise controls, rest timer and template preview/application. The library retains its collection/search/muscle filters and custom creation flow. Details retain workout/progress links, share and the existing session-local favorite toggle.
+
+Phase 4 changed files under `frontend/src/features/`:
+
+- `workout/pages/WorkoutScreen.jsx`, new `workout/components/TrainingHero.jsx` and `workout/styles/training.css`.
+- `exercise/pages/{ExercisesScreen,ExerciseDetailScreen}.jsx`; `exercise/components/{ExerciseCard,AddCustomExerciseModal}.jsx`; new `exercise/components/ExerciseCategories.jsx` and `exercise/utils/{exerciseCategories.js,exerciseCategories.test.js}`.
+- `split/pages/SplitScreen.jsx`; `split/components/{SplitExerciseCard,ChangeSplitModal,SelectExerciseModal}.jsx`.
+- Root `DESIGN_SYSTEM.md` and this progress file.
+
+No Phase 4 backend, API, database, authentication, route, generation, active-logging, history, progress or nutrition code changes. Existing services and training state logic remain in use. No dependencies installed, account workout/plan data changed, commit, push or deployment performed. The saved Push A exercise list is genuinely empty; its historical cause remains undetermined.
+
+### Validation and visual refinement
+
+- `npm run lint`: passed. `npm run build`: passed (Vite 8.0.8, 1,869 modules). Existing Node suites plus catalog-category test: **28/28 passed**. `git diff --check`: passed; Git only reports existing LF/CRLF conversion notices.
+- Node command (from `frontend`): `node --test src/common/utils/aiError.test.js src/common/utils/aiUsage.test.js src/common/utils/navigation.test.js src/common/utils/measurements.test.js src/features/workout/utils/workoutProgress.test.js src/features/onboarding/planningForm.test.js src/features/progress/utils/progressMetrics.test.js src/features/dashboard/utils/dashboardMetrics.test.js src/features/exercise/utils/exerciseCategories.test.js`.
+- Used the actual Apple screenshots linked in `DESIGN_SYSTEM.md`. Native Chrome computer access became available; rendered Workout, split, library, search and detail screenshots were inspected in **both themes at 360, 390, 430, 768 and 1440px** (50 viewport captures, 800px height). No obvious horizontal overflow was observed. This was manual visual inspection, not automated DOM overflow measurement.
+- Refinements after rendered inspection: shortened overview categories to four previews, paired tablet hero/supporting content, made tablet details adaptive, improved result metadata and calendar target spacing, and portaled feature sheets after finding floating-navigation overlap. Verified the sheet layering fix visually.
+- Checked real search results (`press`, eight matches), detail navigation, split day/rest-day switching, picker/template loading, custom form required-name validation and visible keyboard focus. Theme changes and dark-mode persistence after route reload were observed. The inspected Workout console showed no visible errors (debug messages hidden; two browser improvement issues). Temporary Vite errors during edits were corrected; final build passed.
+- Screenshots: `C:/Users/PrashantPal/AppData/Local/Temp/wellfitness-phase4/`. Matrix names are `{workout,splits,library,search,detail}-{width}-{dark,light}.png`. Apple reference captures and sheet/form captures are alongside them. `workout-390-dark-initial.png` is the **before-refinement** image; `workout-full-390-dark-after.png` is the final full-page comparison. A valid pre-Phase-4 baseline was not saved: `before-workout-390-dark.png` captured loading and must not be presented as a baseline. Full-page captures place fixed navigation at its original viewport position.
+
+Known limits: no production mutations were used to exercise create/apply/remove/session completion, and active/completed/no-plan/error states were not all rendered with seeded account data. Existing Node tests cover the shared training-state priority and weekday mapping. Favorites remain local component state. Imagery is the existing gym/catalog asset set, rather than Apple's curated workout photography. Screen-reader and operating-system reduced-motion behavior were not exhaustively tested. The legacy smoke suite still requires absent Vitest/Testing Library dependencies and was not run. Phase 3.1 Summary visual approval remains outstanding. No blocking Phase 4 build issue remains; user visual approval is pending.
+
+## Phase 5 - active workout and set logging
+
+Implemented on `redesign/apple-fitness-ui`, uncommitted; awaiting user visual approval. Phase 4 had no known blocking build regression before starting. Its visual approval and the separate Phase 3.1 Summary review remain outstanding. No Phase 6 work was started.
+
+Delivered: focused session header, timestamp elapsed time and actual saved-set/volume metrics, image-led current exercise, previous/next and exercise selector, add exercise, compact weight/reps/optional-RPE logging, server-confirmed checkmarks and PR feedback, circular rest countdown with +/-15s/skip/duration preference, accessible finish confirmation, and actual completion summary with Done to History. Existing API endpoints, kg/lb conversion and workout target/volume rules remain in use. Existing duplicate SetRow/RestTimer/PRBanner components were inspected and left intact because the active logger did not use them.
+
+Phase 5 changed files (2 existing, 10 new, plus these 2 project documents):
+
+- Updated `frontend/src/features/workout/pages/WorkoutLogScreen.jsx` and `components/WorkoutProgressBar.jsx`.
+- Added `frontend/src/features/workout/components/{SessionExerciseHero,SessionSetEditor,SessionRestTimer,SessionDialog,WorkoutSummary}.jsx`.
+- Added `frontend/src/features/workout/styles/session.css` and `utils/{sessionMetrics.js,sessionMetrics.test.js}`.
+- Added `frontend/dev/workout-preview.{html,jsx}`. Earlier phases' unrelated uncommitted changes are preserved; backend working tree is unchanged.
+
+Validation (2026-12-23): `npm run lint` passed; `npm run build` passed (Vite 8.0.8, 1876 modules); 34/34 Node tests across 10 files passed; `git diff --check` passed. Six new tests cover elapsed/frozen time, absolute rest deadlines, canonical completed-set volume, zero-weight/reps/RPE validation, completion guards and exact-payload save recovery. The existing Vitest/Testing Library smoke suite still lacks dependencies and was not run; nothing was installed.
+
+Browser flow checks used the actual logger behind an isolated Axios development adapter, not real account mutations: start; draft retention across exercises; save/add set; duplicate-tap prevention; failed-save retry; lost-save-response readback; rest start, +/-15s, skip, expiry and preference; refresh with saved sets/draft/deadline; minimize/resume; Browser Back; add exercise/missing image; incomplete-session confirmation; failed completion retaining session; lost-completion-response recovery; completed summary and Done navigation. A mutable-reference bug in the fixture adapter was corrected by cloning responses to match a JSON network boundary, then save/resume counts were rechecked.
+
+Screenshots are outside the repository at `C:\Users\PrashantPal\AppData\Local\Temp\wellfitness-phase5`. `session-full-{360,390,430,768,1440}-{dark,light}.png` provides 10 full-page captures combining active metrics, logging, saved rows and running rest; `summary-{width}-{theme}.png` provides 10 completion captures. These are combined states, not 50 separate screenshots. Extra checks cover 320px controls, a reduced-height 320x390 viewport and 844x390 landscape; viewport/content widths matched in checked layouts. Numeric draft 32.5 survived resizing and Browser Back. Current fixture console showed 0 messages. Hardware virtual keyboard behavior was not tested.
+
+Before/after: `before-logger-390-dark.png` and `before-logger-desktop-dark.png` show the old logger in the isolated fixture. `initial-session-full-390-dark.png` is the first Phase 5 render; `session-full-390-dark.png` is the refined result (compact live metrics, aligned labels/units, improved idle rest and saved-set feedback). Apple reference screenshots are `apple-watch-metrics-summary.jpg` and `apple-fitness-live.jpg`; exact official links are in DESIGN_SYSTEM.md. Final photography is the existing exercise catalog, not Apple's curated photography; this is an adaptation, not an exact replica.
+
+Persistence: server remains authoritative for active-session identity and saved sets. Existing per-session local keys retain drafts/selected exercises/rest deadline; current exercise and rest duration are device-local. Failed writes are not automatically repeated. Only an exact matching readback acknowledges a lost set response; conflicting values retain the draft. Completion clears local session data only after server confirmation. The summary is transient after refresh; completed server data remains available in History.
+
+Known limits/blockers: existing APIs have no saved-set edit/delete or replacement endpoints, so these operations were not invented. Removing an unsaved draft is supported. Device storage is best-effort and is not offline support. Real expired-auth/relogin, actual Spring Boot mutations, hardware keyboards, full screen-reader and OS reduced-motion checks were not exercised. Existing auth interceptor behavior is preserved. Backend timestamps still lack explicit timezone information. Previous-phase visual approvals remain pending. No commit, push, deployment, dependency or backend changes were made.
+
+## Remaining work
+
+- Phase 7 implementation is complete; await user visual review and instructions for the next phase. Later phases include supporting screens and broader regression checks.
+- Complete the separate Summary visual approval; expand cross-feature checks at 320px, 1024px and 1920px as those phases require.
+
+## Promotion and old-UI backup
+
+At the user's explicit request to move to the redesigned UI, the original `main` commit `e5cd01cbac0d161d03fea159369937013a053f37` was preserved as `backup/pre-apple-fitness-ui`. A clean worktree at `C:\Users\PrashantPal\OneDrive\Desktop\gymAgents-old` contains that original version; its frontend is in `frontend/`. Keep this backup branch and folder when promoting `redesign/apple-fitness-ui` to `main`. No dependencies were installed in the old worktree. Existing phases' statements about being uncommitted describe their initial implementation status, before this promotion request.
+
+Promotion validation: frontend lint and production build passed; all 40 Node tests passed; no backend files changed. Production deployment is handled by the repository's existing Vercel integration from main; a merged main and a verified live deployment are separate outcomes. Record actual GitHub/hosting results in the completion report. Do not force-push main or remove the backup.
+
+## Phase 6 - Nutrition
+
+Implemented on `redesign/apple-fitness-ui`, uncommitted, awaiting visual approval. Phase 5 status was checked before editing: implementation and 34 Node tests had passed; previous visual approvals remained outstanding. Earlier uncommitted changes were preserved. No Phase 7, backend, API, database, authentication, route, dependency, commit, push or deployment changes.
+
+Changed files: `frontend/src/features/diet/pages/DietScreen.jsx`; `components/{DietOverview,DietDialogs,MealGroup,MealIdeas}.jsx`; new `components/NutritionChart.jsx`, `styles/nutrition.css`, `utils/{nutritionPresentation.js,nutritionPresentation.test.js}`; new `frontend/dev/nutrition-preview.{html,jsx}`; DESIGN_SYSTEM.md and this file. The directory-relative component/style/utility paths are under `frontend/src/features/diet/`.
+
+Delivered a compact date control, prominent intake/target/remaining metrics, separate macro progress cards, real selected-day meal-distribution charts, grouped diary rows with contextual adds, native-style food/target sheets, concise empty/error states and optional AI disclosures. Removed the duplicate Nutrition eyebrow and two redundant generic Log food buttons. Existing CRUD handlers, API contracts, backend totals, kg-independent nutrition units, target updates/clearing, plan-provided automatic targets, guest route gating, AI estimate validation/revision guard and suggestions/manual fallback remain. Target source metadata is not exposed by the API, so no automatic/manual source label or invented recalculation switch was added.
+
+Validation (2026-12-23): frontend lint passed, Vite production build passed (1879 modules), all 37 Node tests across 11 files passed, `git diff --check` passed. Three new tests cover visual progress clamping, real meal grouping after removal, and missing-versus-zero macros. Card text/accent contrast calculations: minimum 4.51:1 dark, 4.89:1 light.
+
+22 headless Chrome checks passed against the actual DietScreen using the isolated Axios fixture: one heading; previous/next date and future-day guard; focus trap; food create/edit/confirmed delete; failed-save draft retention/retry; target updates and clearing; failed AI estimate/manual fallback; editable successful estimate; suggestion-to-log without invented values; empty/manual/error states; dark/light layout screenshots at 320, 390, 768 and 1440px with no horizontal overflow. Zero browser page errors were recorded. No real account records were mutated. Existing Node suites include the previous-phase 34 tests.
+
+Visual review used actual Health Nutrition and Dietary Energy screenshots (links in DESIGN_SYSTEM.md). Refined unit spacing, disclosure persistence and sheet styling; corrected 320px overflow from the hidden chart table by clipping its wrapper. Screenshots: `C:\Users\PrashantPal\AppData\Local\Temp\wellfitness-phase6\nutrition-{320,390,768,1440}-{dark,light}.png`, `food-sheet-390-{dark,light}.png`, `targets-390-{dark,light}.png`, `empty-390-dark.png` and `failed-food-save-390-dark.png`. Final captures disable animation to avoid transient sidebar/sheet capture artifacts. `nutrition-initial-390-dark.png` records the first iteration. Full-page fixed navigation appears at its original viewport position.
+
+Tool limitation resolved for this task: native/browser tool entry points rejected installed Node 22.12 (require >=22.22). No runtime was installed or settings changed. The existing Python Playwright installation and headless Chrome provided browser validation instead.
+
+Remaining limits: live Spring Boot mutations and live AI-provider responses were not exercised; fixture checks validate frontend behavior rather than server persistence. Onboarding's automatic target-generation flow was outside scope and unchanged. Real phone keyboards, hardware assistive technology and full screen-reader behavior were not tested. The legacy smoke suite still requires missing Vitest/Testing Library dependencies. Charts intentionally cover only the selected day's available data. Previous visual approvals remain outstanding.
+
+## Phase 7 - Progress and History
+
+Implemented on `redesign/apple-fitness-ui`, uncommitted, awaiting visual review. Phase 6 status and both project documents were read before editing. Earlier uncommitted work and outstanding visual approvals were preserved. No backend, API, authentication, guest preview, route, dependency, commit, push or deployment changes.
+
+Changed files: `frontend/src/features/progress/pages/ProgressScreen.jsx`, `components/{ExerciseProgress,WeeklyProgressChart}.jsx`; new `styles/progress.css`; updated `frontend/src/features/workout/pages/HistoryScreen.jsx`; new `components/HistorySetTable.jsx`, `utils/{historyPresentation.js,historyPresentation.test.js}` under workout; new `frontend/dev/progress-preview.{html,jsx}`; DESIGN_SYSTEM.md and this file. Four existing frontend files updated, six frontend files added, two project documents updated.
+
+Delivered training volume/frequency charts and a scoped This week/4 weeks selector, all-time count and current/best streak cards, strength progression with existing selector/deep link/all sessions, server-backed personal record cards, monthly history groups, lazy-loaded workout detail summaries and exercise/set tables, and explicit loading/empty/error/retry states. Removed duplicate feature headings. Kept `progressService.js`, `progressMetrics.js`, all API contracts, four-week data fetch, unit conversions, estimated-1RM records and rounded-minute duration rule. No unsupported history date filter was added over partially loaded pages. Record cards represent real records, not invented achievement tiers.
+
+Validation: frontend lint, production build and `git diff --check` passed; all 40 Node tests across 12 files passed. Three new tests cover chronological/nonmutating monthly groups, missing dates, exercise identity/set preservation and existing duration rounding/unavailable timestamps. The previous 37 Node tests remain passing. The legacy JSX smoke suite still lacks Vitest/Testing Library dependencies and was not run.
+
+28 headless Chrome checks passed using the real screens and isolated read-only Axios adapter: original weekly totals; scope of range/metric controls versus all-time statistics; exercise selection and every session/set; exerciseId deep link and lb conversion; pagination with duplicate-record removal and older months; detail failure/retry/cache and actual summary values; independent summary/exercise errors; empty/error states; 320/390/768/1440px dark/light screenshot matrix with no horizontal overflow. Both loading skeletons were verified/captured separately. Zero page errors. Browser checks caught and corrected an ambiguous exercise-select label. Native browser tools retain the previously documented Node runtime limitation; preinstalled Python Playwright/headless Chrome was used without installations.
+
+Rendered dark/light mobile, desktop and expanded details were compared with actual Fitness trends/history/strength summary references (DESIGN_SYSTEM.md). WellFitness uses its existing shell and strength data; no calories, heart-rate graph, maps, 90/365-day comparisons or fabricated badges were added. Captures: `C:\Users\PrashantPal\AppData\Local\Temp\wellfitness-phase7\{progress,history}-{320,390,768,1440}-{dark,light}.png`, `history-detail-390-{dark,light}.png`, loading and empty/error screenshots. `initial-{progress,history}-390-dark.png` records the first render. Fixed navigation remains at its original viewport position in full-page captures.
+
+Remaining limits: live authenticated Spring Boot results were not exercised; fixture validation confirms frontend behavior, not production data correctness. All requests in that fixture are read-only and no account data changed. History is paginated and month counts describe loaded sessions. No backend achievement API or supported long-range progress window exists; cards use existing records/streaks and charts retain available scopes. Hardware keyboards, phone screen readers and full assistive-technology checks remain unverified. Existing server timestamps have no explicit timezone information. No blocking build issue remains.

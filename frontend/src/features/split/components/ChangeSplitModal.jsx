@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import useDialogFocus from '../../../common/hooks/useDialogFocus';
 import { useRef, useEffect, useState } from 'react';
 import { Check, X } from 'lucide-react';
@@ -45,14 +46,13 @@ export default function ChangeSplitModal({ onClose, onSplitChanged, currentSplit
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-[210] flex items-end justify-center sm:items-center sm:p-4">
+  return createPortal(
+    <div className="training-modal-backdrop fixed inset-0 z-[60] flex items-end justify-center sm:items-center sm:p-4">
       <button type="button" onClick={onClose} disabled={applying} aria-label="Close split templates" className="absolute inset-0 bg-black/75 backdrop-blur-sm" />
-      <section ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="change-split-title" className="relative flex max-h-[88dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-xl border border-line bg-panel text-ink  sm:rounded-xl">
+      <section ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="change-split-title" className="training-modal relative flex max-h-[88dvh] w-full max-w-xl flex-col overflow-hidden bg-panel text-ink">
         <div className="mx-auto mt-3 h-1.5 w-12 rounded-full bg-elevated sm:hidden" aria-hidden="true" />
         <header className="flex items-start justify-between gap-3 border-b border-line px-5 pb-4 pt-5 sm:px-6">
           <div>
-            <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-brand">Choose your plan</p>
             <h2 id="change-split-title" className="text-xl font-semibold">Split templates</h2>
             <p className="mt-1 text-xs leading-relaxed text-muted">{currentSplitName ? 'Applying a template replaces your current split.' : 'Pick a starting point. You can adjust exercises later.'}</p>
           </div>
@@ -65,7 +65,7 @@ export default function ChangeSplitModal({ onClose, onSplitChanged, currentSplit
           {!loading && !error && templates.length === 0 && <p className="py-10 text-center text-sm text-muted">No templates are available right now.</p>}
           {!loading && templates.map((template) => {
             const selected = selectedId === template.id;
-            return <button type="button" key={template.id} onClick={() => setSelectedId(template.id)} disabled={applying} aria-pressed={selected} className={`flex w-full items-start gap-3 rounded-xl border p-4 text-left transition ${selected ? 'border-brand bg-brand/10' : 'border-line bg-elevated hover:border-control'}`}>
+            return <button type="button" key={template.id} onClick={() => setSelectedId(template.id)} disabled={applying} aria-pressed={selected} className={`training-template flex w-full items-start gap-3 p-4 text-left${selected ? ' is-selected' : ''}`}>
               <span className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border ${selected ? 'border-brand bg-brand text-onbrand' : 'border-control'}`}>{selected && <Check size={14} strokeWidth={3} aria-hidden="true" />}</span>
               <AssetImage src={trainingImage(template.name)} width={56} height={56} className="h-14 w-14 shrink-0" />
               <span className="min-w-0 flex-1">
@@ -81,6 +81,6 @@ export default function ChangeSplitModal({ onClose, onSplitChanged, currentSplit
           <button type="button" onClick={applyTemplate} disabled={!selectedId || applying} className="min-h-12 w-full rounded-xl bg-brand px-5 text-sm font-semibold text-onbrand transition hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-45">{applying ? 'Applying split…' : 'Use selected split'}</button>
         </footer>
       </section>
-    </div>
+    </div>, document.body
   );
 }

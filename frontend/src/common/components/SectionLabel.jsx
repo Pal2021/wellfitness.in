@@ -8,8 +8,8 @@
  */
 export default function SectionLabel({ label, action, className = '' }) {
   return (
-    <div className={`flex items-center justify-between ${className}`} style={{ marginBottom: 'var(--space-3)' }}>
-      <h2 className="text-sm font-semibold uppercase tracking-wider" style={{ color: 'var(--color-text-secondary)' }}>
+    <div className={`section-label flex items-center justify-between ${className}`}>
+      <h2 className="type-headline">
         {label}
       </h2>
       {action && <div>{action}</div>}

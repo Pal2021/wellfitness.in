@@ -1,37 +1,32 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Dumbbell, Plus, Search, X } from 'lucide-react';
 import Skeleton from '../../../common/components/Skeleton';
 import ExerciseCard from '../components/ExerciseCard';
+import ExerciseCategories from '../components/ExerciseCategories';
 import AddCustomExerciseModal from '../components/AddCustomExerciseModal';
+import { readable } from '../utils/exerciseCategories';
 import * as exerciseService from '../services/exerciseService';
+import '../../workout/styles/training.css';
 
 export default function ExercisesScreen() {
   const navigate = useNavigate();
+  const [params] = useSearchParams();
   const [exercises, setExercises] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
   const [searchTerm, setSearchTerm] = useState('');
-  const [selectedMuscleGroup, setSelectedMuscleGroup] = useState('');
+  const [selectedMuscleGroup, setSelectedMuscleGroup] = useState(params.get('muscleGroup') || '');
   const [activeTab, setActiveTab] = useState('library');
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-
   useEffect(() => {
     let cancelled = false;
-    exerciseService.fetchAllExercises()
-      .then((data) => {
-        if (!cancelled) setExercises(data);
-      })
-      .catch((requestError) => {
-        if (!cancelled) setError(requestError.message || 'Failed to load exercises');
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
+    exerciseService.fetchAllExercises().then((data) => { if (!cancelled) setExercises(data); })
+      .catch((requestError) => { if (!cancelled) setError(requestError.message || 'Failed to load exercises'); })
+      .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, [reloadKey]);
-
   const libraryExercises = useMemo(() => exercises.filter((exercise) => !exercise.userId), [exercises]);
   const muscleGroups = useMemo(() => exerciseService.getMuscleGroups(libraryExercises), [libraryExercises]);
   const filteredExercises = useMemo(() => {
@@ -43,84 +38,20 @@ export default function ExercisesScreen() {
       return !query || exercise.name?.toLowerCase().includes(query);
     });
   }, [exercises, activeTab, searchTerm, selectedMuscleGroup]);
-
-  const refresh = () => {
-    setError('');
-    setLoading(true);
-    setReloadKey((value) => value + 1);
-  };
-
-  const handleCreateCustomExercise = async (data) => {
-    await exerciseService.createCustomExercise(data);
-    refresh();
-  };
-
-  return (
-    <div className="min-h-screen pb-28 md:pb-12" style={{ background: 'var(--color-bg-primary)', color: 'var(--color-text-primary)' }}>
-      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 md:px-8 md:py-10">
-        <header className="mb-6 text-ink">
-
-
-          <div className="relative max-w-xl">
-            <span className="mb-3 inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.2em] text-brand"><Dumbbell size={16} aria-hidden="true" /> Movement library</span>
-            <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl md:text-5xl">Exercise library</h1>
-            <p className="mt-3 max-w-lg text-sm leading-relaxed text-muted sm:text-base">Explore movements, see how they look, and add the right exercise to your next workout.</p>
-            <p className="mt-3 text-xs font-bold uppercase tracking-[0.16em] text-brand">{libraryExercises.length} guided exercises</p>
-          </div>
-        </header>
-
-        <section className="mb-6 rounded-xl border p-4 sm:p-5" style={{ background: 'var(--color-bg-card)', borderColor: 'var(--color-border)' }} aria-label="Exercise filters">
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-            <div className="inline-flex rounded-xl p-1" style={{ background: 'var(--color-bg-tertiary)' }} aria-label="Exercise collection">
-              <button type="button" onClick={() => setActiveTab('library')} aria-pressed={activeTab === 'library'} className={`rounded-lg px-4 py-2 text-xs font-semibold uppercase tracking-wider transition ${activeTab === 'library' ? 'bg-brand text-onbrand shadow-sm' : 'hover:text-brand'}`}>Library</button>
-              <button type="button" onClick={() => setActiveTab('custom')} aria-pressed={activeTab === 'custom'} className={`rounded-lg px-4 py-2 text-xs font-semibold uppercase tracking-wider transition ${activeTab === 'custom' ? 'bg-brand text-onbrand shadow-sm' : 'hover:text-brand'}`}>My custom</button>
-            </div>
-            {activeTab === 'custom' && (
-              <button type="button" onClick={() => setIsAddModalOpen(true)} className="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-onbrand transition hover:bg-brand"><Plus size={16} aria-hidden="true" /> Add exercise</button>
-            )}
-          </div>
-
-          <div className="relative">
-            <Search size={19} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2" style={{ color: 'var(--color-text-muted)' }} aria-hidden="true" />
-            <input aria-label="Search exercises" type="search" placeholder="Search exercises..." value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} className="h-12 w-full rounded-xl border pl-11 pr-10 text-sm outline-none transition focus:border-brand" style={{ background: 'var(--color-bg-tertiary)', borderColor: 'var(--color-border)', color: 'var(--color-text-primary)' }} />
-            {searchTerm && <button type="button" onClick={() => setSearchTerm('')} aria-label="Clear search" className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-brand"><X size={17} /></button>}
-          </div>
-
-          {activeTab === 'library' && muscleGroups.length > 0 && (
-            <div className="mt-4 flex gap-2 overflow-x-auto pb-1" aria-label="Filter by muscle group">
-              {['', ...muscleGroups].map((group) => (
-                <button type="button" key={group || 'all'} onClick={() => setSelectedMuscleGroup(group)} aria-pressed={selectedMuscleGroup === group} className={`shrink-0 rounded-lg border px-3.5 py-2 text-xs font-bold uppercase tracking-wide transition ${selectedMuscleGroup === group ? 'border-brand bg-brand text-onbrand' : 'border-brand/15 hover:border-brand/50'}`}>
-                  {group || 'All'}
-                </button>
-              ))}
-            </div>
-          )}
-        </section>
-
-        <div className="mb-4 flex items-baseline justify-between gap-3">
-          <h2 className="text-lg font-semibold">{activeTab === 'library' ? 'Explore exercises' : 'Your exercises'}</h2>
-          {!loading && !error && <p className="text-xs font-medium" style={{ color: 'var(--color-text-secondary)' }}>{filteredExercises.length} {filteredExercises.length === 1 ? 'exercise' : 'exercises'}</p>}
-        </div>
-
-        {loading && <Skeleton label="Loading exercise library" />}
-        {!loading && error && <div role="alert" className="rounded-xl border p-8 text-center" style={{ borderColor: 'var(--color-border)' }}><p className="mb-4">{error}</p><button type="button" onClick={refresh} className="rounded-xl bg-brand px-5 py-2.5 font-bold text-onbrand">Try again</button></div>}
-        {!loading && !error && filteredExercises.length === 0 && (
-          <div className="rounded-xl border px-6 py-14 text-center" style={{ borderColor: 'var(--color-border)', background: 'var(--color-bg-card)' }}>
-            <Dumbbell size={32} className="mx-auto mb-4 text-brand" aria-hidden="true" />
-            <h3 className="text-lg font-bold">No exercises found</h3>
-            <p className="mt-2 text-sm" style={{ color: 'var(--color-text-secondary)' }}>{activeTab === 'custom' && !searchTerm ? 'Create a custom exercise to start your collection.' : 'Try another search or muscle group.'}</p>
-            {(searchTerm || selectedMuscleGroup) && <button onClick={() => { setSearchTerm(''); setSelectedMuscleGroup(''); }} className="app-button app-button--ghost mt-4">Clear filters</button>}
-            {activeTab === 'custom' && !searchTerm && <button type="button" onClick={() => setIsAddModalOpen(true)} className="mt-5 rounded-xl bg-brand px-5 py-3 text-sm font-bold text-onbrand">Create exercise</button>}
-          </div>
-        )}
-        {!loading && !error && filteredExercises.length > 0 && (
-          <div className="grid gap-4 sm:grid-cols-2">
-            {filteredExercises.map((exercise) => <ExerciseCard key={exercise.id} exercise={exercise} onSelect={(item) => navigate(`/exercises/${item.id}`, { state: { exercise: item } })} />)}
-          </div>
-        )}
-      </main>
-
-      {isAddModalOpen && <AddCustomExerciseModal isOpen={isAddModalOpen} onClose={() => setIsAddModalOpen(false)} onExerciseCreated={handleCreateCustomExercise} />}
-    </div>
-  );
+  const refresh = () => { setError(''); setLoading(true); setReloadKey((value) => value + 1); };
+  const handleCreateCustomExercise = async (data) => { await exerciseService.createCustomExercise(data); refresh(); };
+  return <main className="training-page exercise-library">
+    <header className="exercise-library__header"><h1 className="type-large-title">Exercise Library</h1><button type="button" className="training-icon-button" onClick={() => setIsAddModalOpen(true)} aria-label="Create a custom exercise"><Plus size={22} /></button></header>
+    <div className="training-search"><Search size={19} aria-hidden="true" /><input aria-label="Search exercises" type="search" placeholder="Search exercises" value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} />{searchTerm && <button type="button" onClick={() => setSearchTerm('')} aria-label="Clear search"><X size={18} /></button>}</div>
+    <div className="training-segment" aria-label="Exercise collection"><button type="button" onClick={() => setActiveTab('library')} aria-pressed={activeTab === 'library'}>Library</button><button type="button" onClick={() => setActiveTab('custom')} aria-pressed={activeTab === 'custom'}>My Exercises</button></div>
+    {activeTab === 'library' && muscleGroups.length > 0 && <div className="training-filters" aria-label="Filter by muscle group">{['', ...muscleGroups].map((group) => <button type="button" key={group || 'all'} aria-pressed={selectedMuscleGroup === group} onClick={() => setSelectedMuscleGroup(group)}>{group ? readable(group) : 'All'}</button>)}</div>}
+    {!loading && !error && activeTab === 'library' && !searchTerm && !selectedMuscleGroup && <section className="training-section"><div className="training-section__heading"><h2>Browse by Muscle</h2></div><ExerciseCategories exercises={libraryExercises} onSelect={setSelectedMuscleGroup} /></section>}
+    <section className="training-section" aria-labelledby="exercise-results-title"><div className="training-section__heading"><h2 id="exercise-results-title">{searchTerm ? 'Search Results' : activeTab === 'custom' ? 'My Exercises' : selectedMuscleGroup ? readable(selectedMuscleGroup) : 'All Exercises'}</h2>{!loading && !error && <span className="training-caption" role="status">{filteredExercises.length} {filteredExercises.length === 1 ? 'exercise' : 'exercises'}</span>}</div>
+      {loading && <Skeleton label="Loading exercise library" />}
+      {!loading && error && <div className="training-empty" role="alert"><p>{error}</p><button type="button" onClick={refresh} className="app-button app-button--secondary">Try again</button></div>}
+      {!loading && !error && filteredExercises.length === 0 && <div className="training-empty"><Dumbbell size={30} aria-hidden="true" /><h3>{activeTab === 'custom' && !searchTerm ? 'Make it yours' : 'No exercises found'}</h3><p>{activeTab === 'custom' && !searchTerm ? 'Add a movement to your personal library.' : 'Try another search or muscle group.'}</p>{(searchTerm || selectedMuscleGroup) && <button type="button" onClick={() => { setSearchTerm(''); setSelectedMuscleGroup(''); }} className="app-button app-button--secondary">Clear filters</button>}{activeTab === 'custom' && !searchTerm && <button type="button" onClick={() => setIsAddModalOpen(true)} className="app-button app-button--secondary">Create exercise</button>}</div>}
+      {!loading && !error && filteredExercises.length > 0 && <div className="exercise-results">{filteredExercises.map((exercise) => <ExerciseCard key={exercise.id} exercise={exercise} onSelect={(item) => navigate(`/exercises/${item.id}`, { state: { exercise: item } })} />)}</div>}
+    </section>
+    {isAddModalOpen && <AddCustomExerciseModal isOpen={isAddModalOpen} onClose={() => setIsAddModalOpen(false)} onExerciseCreated={handleCreateCustomExercise} />}
+  </main>;
 }

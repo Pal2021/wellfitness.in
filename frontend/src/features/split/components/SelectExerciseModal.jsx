@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import useDialogFocus from '../../../common/hooks/useDialogFocus';
 import { useRef, useEffect, useState } from 'react';
 import { Plus, Search, X } from 'lucide-react';
@@ -49,14 +50,13 @@ export default function SelectExerciseModal({ onClose, onExerciseAdded, splitId,
   const available = exercises.filter((exercise) => !excluded.has(exercise.id));
   const filtered = available.filter((exercise) => !query || exercise.name?.toLowerCase().includes(query) || exercise.muscleGroup?.toLowerCase().includes(query));
 
-  return (
-    <div className="fixed inset-0 z-[220] flex items-end justify-center sm:items-center sm:p-4">
+  return createPortal(
+    <div className="training-modal-backdrop fixed inset-0 z-[60] flex items-end justify-center sm:items-center sm:p-4">
       <button type="button" onClick={onClose} disabled={Boolean(addingId)} aria-label="Close exercise picker" className="absolute inset-0 bg-black/75 backdrop-blur-sm" />
-      <section ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="add-exercise-title" className="relative flex max-h-[88dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-xl border border-line bg-panel text-ink  sm:rounded-xl">
+      <section ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="add-exercise-title" className="training-modal relative flex max-h-[88dvh] w-full max-w-xl flex-col overflow-hidden bg-panel text-ink">
         <div className="mx-auto mt-3 h-1.5 w-12 rounded-full bg-elevated sm:hidden" aria-hidden="true" />
         <header className="flex items-start justify-between gap-3 px-5 pb-4 pt-5 sm:px-6">
           <div>
-            <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-brand">Build your day</p>
             <h2 id="add-exercise-title" className="text-xl font-semibold">Add exercise</h2>
             <p className="mt-1 text-xs text-muted">Choose a movement for this split day.</p>
           </div>
@@ -75,7 +75,7 @@ export default function SelectExerciseModal({ onClose, onExerciseAdded, splitId,
           {loading && <p role="status" className="py-10 text-center text-sm text-muted">Loading exercises…</p>}
           {!loading && !error && filtered.length === 0 && <p className="py-10 text-center text-sm text-muted">{available.length === 0 ? 'All available exercises are already on this day.' : 'No exercises match your search.'}</p>}
           {!loading && filtered.map((exercise) => (
-            <div key={exercise.id} className="flex items-center gap-3 rounded-xl border border-line bg-elevated p-2.5">
+            <div key={exercise.id} className="training-picker-row flex items-center gap-3 p-2.5">
               <ExercisePhoto exercise={exercise} thumbnail className="h-14 w-14 shrink-0 rounded-lg" />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-semibold">{exercise.name}</p>
@@ -86,6 +86,6 @@ export default function SelectExerciseModal({ onClose, onExerciseAdded, splitId,
           ))}
         </div>
       </section>
-    </div>
+    </div>, document.body
   );
 }

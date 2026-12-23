@@ -1,6 +1,6 @@
 import { Link, useLocation } from "react-router-dom";
 import {
-  House,
+  ChartPie,
   Dumbbell,
   Utensils,
   Sparkles,
@@ -11,11 +11,11 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
 } from "lucide-react";
-import { getWorkspaceLinks, trainingLinks, isSectionActive } from "../navigation";
+import { workspaceLinks, trainingLinks, isSectionActive } from "../navigation";
 import useFeatures from '../hooks/useFeatures';
 import BrandLogo from './BrandLogo';
 const icons = {
-  home: House,
+  summary: ChartPie,
   workout: Dumbbell,
   nutrition: Utensils,
   ai: Sparkles,
@@ -30,20 +30,17 @@ export default function SideNav({ isCollapsed, onToggle }) {
   const rows = (links) =>
     links.map(({ label, path, icon }) => {
       const Icon = icons[icon];
-      const active =
-        path === "/workout"
-          ? pathname === path || pathname === "/workout/log"
-          : isSectionActive(pathname, path);
+      const active = isSectionActive(pathname, path);
       return (
         <Link
           key={path}
           to={path}
           title={label}
           aria-label={label}
-          aria-current={active ? "page" : undefined}
+          aria-current={active ? (pathname === path ? "page" : "location") : undefined}
           className={`side-nav__row${active ? " is-active" : ""}`}
         >
-          <Icon size={20} aria-hidden="true" />
+          <Icon size={22} aria-hidden="true" />
           <span className="side-nav__label">{label}</span>
         </Link>
       );
@@ -59,7 +56,7 @@ export default function SideNav({ isCollapsed, onToggle }) {
       </Link>
       <nav aria-label="Workspace">
         <p className="side-nav__group">Workspace</p>
-        {rows(getWorkspaceLinks(features.enabled))}
+        {rows(workspaceLinks)}
         <p className="side-nav__group">Training tools</p>
         {rows(trainingLinks.filter(link => features.enabled || link.path !== '/progress'))}
       </nav>

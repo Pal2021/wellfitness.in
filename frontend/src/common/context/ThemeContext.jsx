@@ -3,27 +3,25 @@ import { createContext, useContext, useState, useEffect } from 'react';
 const ThemeContext = createContext();
 
 export function ThemeProvider({ children }) {
-  // Default to Dark Mode as per user request
   const [theme, setTheme] = useState(() => {
-    const saved = localStorage.getItem('wellfitness-theme');
-    return saved || 'dark';
+    try {
+      return localStorage.getItem('wellfitness-theme') === 'light' ? 'light' : 'dark';
+    } catch {
+      return 'dark';
+    }
   });
 
   useEffect(() => {
-    // Persist choice
-    localStorage.setItem('wellfitness-theme', theme);
-
-    // Apply class to body for global CSS targeting
+    try {
+      localStorage.setItem('wellfitness-theme', theme);
+    } catch {
+      // Private browsing can disallow storage; the current choice still applies.
+    }
     const root = window.document.documentElement;
     root.classList.remove('light-theme', 'dark-theme');
     root.classList.add(`${theme}-theme`);
-
-    // Also set standard tailwind 'dark' class for standard tools
-    if (theme === 'dark') {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
-    }
+    root.classList.toggle('dark', theme === 'dark');
+    root.style.colorScheme = theme;
   }, [theme]);
 
   const toggleTheme = () => {

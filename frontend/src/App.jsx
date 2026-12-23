@@ -1,11 +1,12 @@
-import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, Outlet, useNavigate, useLocation, useNavigationType } from "react-router-dom";
 import { AuthProvider, useAuth } from "./common/context/AuthContext";
 import { GoogleOAuthProvider } from "@react-oauth/google";
-import { Component, lazy, Suspense, useEffect, useState } from "react";
+import { Component, lazy, Suspense, useEffect, useLayoutEffect, useState } from "react";
 import { ThemeProvider } from "./common/context/ThemeContext";
 import BottomNav from "./common/components/BottomNav";
 import FeatureProvider from "./common/context/FeatureProvider";
 import SideNav from "./common/components/SideNav";
+import { getPrimarySection } from "./common/navigation";
 
 // ── Feature page imports ───────────────────────────────
 import GuestPreview from "./features/guest/GuestPreview";
@@ -52,32 +53,47 @@ import AppHeader from "./common/components/AppHeader";
 
 // ──────────────────────────────────────────────
 // ProtectedLayout — responsive shell:
-//   Mobile  (<768px): BottomNav fixed at bottom
-//   Desktop (≥768px): SideNav on left + content on right
+//   Mobile/tablet (<1024px): floating BottomNav
+//   Desktop (1024px and above): SideNav and content workspace
 // ──────────────────────────────────────────────
-function ProtectedLayout({ children }) {
+const savedScroll = new Map();
+function ProtectedLayout() {
   const { isLoading } = useAuth();
-  const { pathname, hash } = useLocation();
+  const { pathname, search, hash } = useLocation();
+  const navigationType = useNavigationType();
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => localStorage.getItem("sidebar_collapsed") === "true");
   const toggle = () => setIsSidebarCollapsed((previous) => {
     localStorage.setItem("sidebar_collapsed", String(!previous));
     return !previous;
   });
   useEffect(() => {
-    if (hash) requestAnimationFrame(() => document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' }));
-  }, [pathname, hash]);
+    const previous = window.history.scrollRestoration;
+    window.history.scrollRestoration = 'manual';
+    return () => { window.history.scrollRestoration = previous; };
+  }, []);
+  useLayoutEffect(() => {
+    const route = `${pathname}${search}`;
+    const frame = requestAnimationFrame(() => {
+      if (hash) document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' });
+      else window.scrollTo(0, (getPrimarySection(pathname) || navigationType === 'POP') ? savedScroll.get(route) || 0 : 0);
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      savedScroll.set(route, window.scrollY);
+    };
+  }, [pathname, search, hash, navigationType]);
   if (isLoading) return <div role="status" className="p-6 text-muted">Loading your account…</div>;
   return <div className={`app-shell${isSidebarCollapsed ? ' sidebar-collapsed' : ''}${pathname === '/workout/log' ? ' workout-focus' : ''}`}>
     <a href="#app-content" className="skip-link">Skip to content</a>
     <SideNav isCollapsed={isSidebarCollapsed} onToggle={toggle} />
-    <div className="app-workspace"><AppHeader /><div id="app-content" tabIndex={-1} className="app-content">{children}</div></div>
-    <BottomNav />
+    <div className="app-workspace"><AppHeader /><div id="app-content" tabIndex={-1} className="app-content"><div key={pathname} className={`route-view${navigationType === 'POP' ? ' route-view--back' : ''}`}><Outlet /></div></div></div>
+    {pathname !== '/workout/log' && <BottomNav />}
   </div>;
 }
 
 function FeaturePage({ children }) {
   const { isAuthenticated } = useAuth();
-  return <ProtectedLayout>{isAuthenticated ? children : <GuestPreview />}</ProtectedLayout>;
+  return isAuthenticated ? children : <GuestPreview />;
 }
 
 function GuestWorkoutRedirect() {
@@ -93,7 +109,7 @@ function WorkoutLogRoute() {
   const { isAuthenticated, isLoading } = useAuth();
   if (isLoading) return null;
   if (!isAuthenticated) return <GuestWorkoutRedirect />;
-  return <ProtectedLayout><WorkoutLogScreen /></ProtectedLayout>;
+  return <WorkoutLogScreen />;
 }
 
 // Root route (Landing vs Dashboard)
@@ -121,7 +137,8 @@ function AppRoutes() {
         }
       />
 
-      {/* Protected routes — BottomNav shown globally via ProtectedLayout */}
+      {/* Feature routes share the persistent application shell. */}
+      <Route element={<ProtectedLayout />}>
       <Route
         path="/dashboard"
         element={
@@ -209,6 +226,7 @@ function AppRoutes() {
         }
       />
 
+      </Route>
       {/* Catch-all */}
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

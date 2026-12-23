@@ -11,11 +11,11 @@ export default function SplitExerciseCard({ exercise, index, onPlay, onDelete, b
   const reps = Number(exercise.defaultReps) || 10;
 
   return (
-    <article className="rounded-xl border p-3 sm:p-4" style={{ background: 'var(--color-bg-tertiary)', borderColor: 'var(--color-border)' }}>
+    <article className="split-exercise-row">
       <div className="flex items-start gap-3">
         <ExercisePhoto exercise={photoExercise} thumbnail className="h-16 w-16 shrink-0 rounded-lg sm:h-20 sm:w-20" />
         <div className="min-w-0 flex-1 py-0.5">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-brand">Exercise {index}</p>
+          <p className="training-caption">Exercise {index}</p>
           <h4 className="mt-1 text-sm font-semibold leading-snug sm:text-base">{name}</h4>
           <p className="mt-1 text-xs" style={{ color: 'var(--color-text-secondary)' }}>{sets} sets × {reps} reps{details.muscleGroup ? ` · ${details.muscleGroup.toLowerCase()}` : ''}</p>
         </div>
@@ -31,7 +31,7 @@ export default function SplitExerciseCard({ exercise, index, onPlay, onDelete, b
           </div>
         </div>
       ) : (
-        <button type="button" onClick={onPlay} className="mt-3 flex min-h-11 w-full items-center justify-between rounded-lg bg-brand/10 px-3 text-xs font-semibold text-brand transition hover:bg-brand/20">
+        <button type="button" onClick={onPlay} className="split-exercise-row__log">
           Log this exercise <ArrowRight size={16} aria-hidden="true" />
         </button>
       )}

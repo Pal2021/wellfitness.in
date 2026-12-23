@@ -1,47 +1,61 @@
-/* Canonical Minimal Performance tokens. */
+/* WellFitness 2.0 semantic tokens. Dark is the default. */
 :root {
   color-scheme: dark;
-  --color-bg-primary: #171820;
-  --color-bg-secondary: #20212b;
-  --color-bg-tertiary: #2b2d38;
-  --color-bg-card: #20212b;
-  --color-bg-elevated: #2b2d38;
-  --color-bg-input: #20212b;
-  --color-surface: #20212b;
-  --color-border: #383a46;
-  --color-border-light: #383a46;
-  --color-border-interactive: #666877;
-  --color-primary: #60a5fa;
-  --color-primary-light: #93c5fd;
-  --color-primary-dark: #3b82f6;
-  --color-selected: #23374f;
+  --color-background: #000000;
+  --color-surface: #1c1c1e;
+  --color-surface-elevated: #2c2c2e;
+  --color-surface-selected: #414143;
+  --color-accent-primary: #a8ff04;
+  --color-on-primary: #000000;
+  --color-text-primary: #ffffff;
+  --color-text-secondary: #98989d;
+  --color-separator: #38383a;
+  --color-energy: #fa2d55;
+  --color-training: #a8ff04;
+  --color-protein: #00d8e8;
+  --color-warning: #ff9f0a;
+  --color-error: #ff453a;
+  --color-control-border: #77777b;
+  --color-focus-ring: var(--color-accent-primary);
+  --color-accent-hover: color-mix(in srgb, var(--color-accent-primary) 92%, white);
+  --color-accent-pressed: color-mix(in srgb, var(--color-accent-primary) 84%, black);
+  --color-error-foreground: #000000;
+
+  /* Compatibility aliases for screens awaiting later phases. */
+  --color-bg-primary: var(--color-background);
+  --color-bg-secondary: var(--color-surface);
+  --color-bg-tertiary: var(--color-surface-elevated);
+  --color-bg-card: var(--color-surface);
+  --color-bg-elevated: var(--color-surface-elevated);
+  --color-bg-input: var(--color-surface-elevated);
+  --color-border: var(--color-separator);
+  --color-border-light: var(--color-separator);
+  --color-border-interactive: var(--color-control-border);
+  --color-primary: var(--color-accent-primary);
+  --color-primary-light: var(--color-accent-hover);
+  --color-primary-dark: var(--color-accent-pressed);
+  --color-selected: var(--color-surface-selected);
   --color-secondary: var(--color-primary);
   --color-secondary-light: var(--color-primary-light);
   --color-secondary-dark: var(--color-primary-dark);
-  --color-text-primary: #f5f5f7;
-  --color-text-secondary: #a1a1b0;
-  --color-text-muted: #a1a1b0;
-  --color-on-primary: #171820;
+  --color-text-muted: var(--color-text-secondary);
   --color-text-inverse: var(--color-on-primary);
-  --color-success: #4ade80;
-  --color-warning: #fbbf24;
-  --color-error: #f43f5e;
-  --color-info: var(--color-primary);
-  --color-ai: #a78bfa;
-  --color-ai-surface: #30283f;
-  --color-accent: var(--color-ai);
-  --color-accent-light: var(--color-ai);
-  --color-accent-dark: var(--color-ai);
-  /* Compatibility aliases for existing callers. */
+  --color-success: var(--color-training);
+  --color-info: var(--color-protein);
+  --color-ai: var(--color-protein);
+  --color-ai-surface: var(--color-surface-elevated);
+  --color-accent: var(--color-accent-primary);
+  --color-accent-light: var(--color-accent-hover);
+  --color-accent-dark: var(--color-accent-pressed);
   --gradient-primary: var(--color-primary);
   --gradient-accent: var(--color-ai);
-  --gradient-dark: var(--color-bg-primary);
+  --gradient-dark: var(--color-background);
   --gradient-button: var(--color-primary);
-  --font-sans:
-    "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
-    sans-serif;
+
+  --font-sans: -apple-system, BlinkMacSystemFont, Inter, "Segoe UI", sans-serif;
   --font-display: var(--font-sans);
   --font-mono: var(--font-sans);
+  /* Legacy size aliases retain existing screen proportions. */
   --text-xs: 0.75rem;
   --text-sm: 0.875rem;
   --text-base: 1rem;
@@ -55,12 +69,32 @@
   --font-regular: 400;
   --font-medium: 500;
   --font-semibold: 600;
-  --font-bold: 600;
+  --font-bold: 700;
   --font-extrabold: 700;
   --leading-tight: 1.25;
   --leading-snug: 1.3;
   --leading-normal: 1.5;
   --leading-relaxed: 1.625;
+
+  --type-large-title-size: 2.125rem;
+  --type-large-title-line: 2.5625rem;
+  --type-section-title-size: 1.75rem;
+  --type-section-title-line: 2.125rem;
+  --type-card-title-size: 1.375rem;
+  --type-card-title-line: 1.75rem;
+  --type-headline-size: 1.0625rem;
+  --type-headline-line: 1.375rem;
+  --type-body-size: 1.0625rem;
+  --type-body-line: 1.375rem;
+  --type-subheadline-size: 0.9375rem;
+  --type-subheadline-line: 1.25rem;
+  --type-footnote-size: 0.8125rem;
+  --type-footnote-line: 1.125rem;
+  --type-caption-size: 0.6875rem;
+  --type-caption-line: 0.875rem;
+  --type-large-metric-size: 2.5rem;
+  --type-large-metric-line: 2.875rem;
+
   --space-0: 0;
   --space-1: 4px;
   --space-2: 8px;
@@ -74,12 +108,24 @@
   --space-16: 64px;
   --space-20: 80px;
   --space-24: 96px;
+  --page-padding: 16px;
+  --card-padding: 16px;
+  --card-gap: 12px;
+  --section-gap: 28px;
+  --radius-card: 20px;
+  --radius-card-featured: 24px;
+  --radius-input: 12px;
+  --radius-sheet: 32px;
+  --radius-pill: 9999px;
+  --button-height-primary: 50px;
+  --touch-target-min: 44px;
+  /* Legacy radii retain feature layouts until their phases. */
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 10px;
   --radius-xl: 10px;
   --radius-2xl: 10px;
-  --radius-full: 9999px;
+  --radius-full: var(--radius-pill);
   --shadow-sm: none;
   --shadow-md: none;
   --shadow-lg: none;
@@ -91,37 +137,70 @@
   --bottom-nav-height: 64px;
   --sidebar-width: 240px;
   --sidebar-collapsed-width: 72px;
-  --transition-fast: 150ms ease;
-  --transition-normal: 200ms ease;
-  --transition-slow: 200ms ease;
-  --transition-spring: 200ms ease;
+  --floating-nav-clearance: calc(var(--bottom-nav-height) + 28px + env(safe-area-inset-bottom));
+  --color-nav-glass: rgb(38 38 40 / 0.78);
+  --color-nav-border: rgb(255 255 255 / 0.09);
+  --color-nav-selection: rgb(255 255 255 / 0.08);
+  --color-image-text: #ffffff;
+  --color-image-scrim: rgb(0 0 0 / 0.85);
+  --z-content: 0;
+  --z-header: 30;
+  --z-navigation: 40;
+  --z-workout-resume: 50;
+  --z-modal: 60;
+  --z-toast: 80;
+  --z-critical: 100;
+
+  --motion-fast: 150ms;
+  --motion-card-press: 180ms;
+  --motion-standard: 250ms;
+  --motion-screen: 300ms;
+  --motion-sheet: 400ms;
+  --motion-ring: 1200ms;
+  --motion-skeleton: 1500ms;
+  --motion-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --press-scale-button: 0.96;
+  --press-scale-card: 0.98;
+  --transition-fast: var(--motion-fast) var(--motion-ease);
+  --transition-normal: var(--motion-standard) var(--motion-ease);
+  --transition-slow: var(--motion-screen) var(--motion-ease);
+  --transition-spring: var(--motion-standard) var(--motion-ease);
 }
+
 .light-theme {
   color-scheme: light;
-  --color-bg-primary: #f5f6fa;
-  --color-bg-secondary: #ffffff;
-  --color-bg-tertiary: #e9ecf2;
-  --color-bg-card: #ffffff;
-  --color-bg-elevated: #e9ecf2;
-  --color-bg-input: #ffffff;
+  --color-background: #f2f2f7;
   --color-surface: #ffffff;
-  --color-border: #cdd1dc;
-  --color-border-light: #cdd1dc;
-  --color-border-interactive: #757988;
-  --color-primary: #1d4ed8;
-  --color-primary-light: #1e40af;
-  --color-primary-dark: #1e3a8a;
-  --color-selected: #e5eeff;
-  --color-text-primary: #171820;
-  --color-text-secondary: #565968;
-  --color-text-muted: #565968;
+  --color-surface-elevated: #e5e5ea;
+  --color-surface-selected: #e5e5ea;
+  --color-accent-primary: #487800;
   --color-on-primary: #ffffff;
-  --color-success: #15803d;
-  --color-warning: #946000;
-  --color-error: #be123c;
-  --color-ai: #6d28d9;
-  --color-ai-surface: #efe7fc;
+  --color-text-primary: #000000;
+  --color-text-secondary: #636366;
+  --color-separator: #c6c6c8;
+  --color-energy: #c92349;
+  --color-training: #487800;
+  --color-protein: #007d89;
+  --color-warning: #a85b00;
+  --color-error: #c62828;
+  --color-control-border: #76767a;
+  --color-focus-ring: var(--color-accent-primary);
+  --color-accent-hover: color-mix(in srgb, var(--color-accent-primary) 92%, black);
+  --color-accent-pressed: color-mix(in srgb, var(--color-accent-primary) 84%, black);
+  --color-error-foreground: #ffffff;
+  --color-nav-glass: rgb(255 255 255 / 0.82);
+  --color-nav-border: rgb(0 0 0 / 0.06);
+  --color-nav-selection: rgb(0 0 0 / 0.05);
 }
+
+@media (min-width: 768px) {
+  :root { --page-padding: 24px; }
+}
+@media (min-width: 1024px) {
+  :root { --page-padding: 32px; --type-large-title-size: 2.5rem; }
+}
+
+/* Tailwind 4 CSS-first bridge. */
 @theme inline {
   --color-brand: var(--color-primary);
   --color-brand-hover: var(--color-primary-light);
@@ -138,6 +217,9 @@
   --color-positive: var(--color-success);
   --color-negative: var(--color-error);
   --color-attention: var(--color-warning);
+  --color-fitness-energy: var(--color-energy);
+  --color-fitness-training: var(--color-training);
+  --color-fitness-protein: var(--color-protein);
   --radius-xl: 10px;
   --radius-2xl: 10px;
   --radius-3xl: 10px;

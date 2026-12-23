@@ -3,9 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import {
   ChevronLeft,
   ChevronRight,
-  Plus,
   RefreshCw,
-  UtensilsCrossed,
 } from "lucide-react";
 import {
   addMealEntry,
@@ -16,6 +14,8 @@ import {
 } from "../../../services/apiClient";
 import Skeleton from "../../../common/components/Skeleton";
 import DietOverview from "../components/DietOverview";
+import NutritionChart from "../components/NutritionChart";
+import "../styles/nutrition.css";
 import { MealEditor, TargetEditor } from "../components/DietDialogs";
 import MealGroup from "../components/MealGroup";
 import MealIdeas from "../components/MealIdeas";
@@ -170,89 +170,18 @@ export default function DietScreen() {
   const entries = day?.entries || [];
 
   return (
-    <div
-      className="min-h-screen pb-32 md:pb-12"
-      style={{
-        background: "var(--color-bg-primary)",
-        color: "var(--color-text-primary)",
-      }}
-    >
-      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 md:px-8 md:py-10">
-        <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-brand">
-              <UtensilsCrossed size={16} aria-hidden="true" /> WellFitness
-              nutrition
-            </p>
-            <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-              Nutrition
-            </h1>
-            <p
-              className="mt-2 text-sm"
-              style={{ color: "var(--color-text-secondary)" }}
-            >
-              Log what you eat and see your day at a glance.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => openMeal("SNACK")}
-            className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand px-5 text-sm font-semibold text-onbrand transition hover:bg-brand-hover sm:w-auto"
-          >
-            <Plus size={18} aria-hidden="true" /> Log food
-          </button>
-        </header>
-
-        <div
-          className="mb-5 flex flex-wrap items-center gap-2 rounded-xl border p-3 sm:p-4"
-          style={{
-            background: "var(--color-bg-card)",
-            borderColor: "var(--color-border)",
-          }}
-        >
-          <button
-            type="button"
-            onClick={() => changeDate(offsetDate(date, -1))}
-            aria-label="Previous day"
-            className="flex h-11 w-11 items-center justify-center rounded-xl border"
-            style={{ borderColor: "var(--color-border)" }}
-          >
-            <ChevronLeft size={20} />
-          </button>
-          <div className="min-w-0 flex-1 text-center">
-            <p className="text-[11px] font-bold uppercase tracking-widest text-brand">
-              {date === today ? "Today" : "Food diary"}
-            </p>
-            <p className="truncate text-sm font-semibold sm:text-base">
-              {displayDate}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => changeDate(offsetDate(date, 1))}
-            disabled={date >= today}
-            aria-label="Next day"
-            className="flex h-11 w-11 items-center justify-center rounded-xl border disabled:opacity-30"
-            style={{ borderColor: "var(--color-border)" }}
-          >
-            <ChevronRight size={20} />
-          </button>
-          {date !== today && (
-            <button
-              type="button"
-              onClick={() => changeDate(today)}
-              className="min-h-11 rounded-xl border px-3 text-xs font-bold text-brand"
-              style={{ borderColor: "var(--color-border)" }}
-            >
-              Today
-            </button>
-          )}
-        </div>
-
+    <div className="nutrition-page">
+      <main className="nutrition-content">
+        <nav className="nutrition-date" aria-label="Food diary date">
+          <button type="button" onClick={() => changeDate(offsetDate(date, -1))} aria-label="Previous day"><ChevronLeft size={21} /></button>
+          <div><strong>{date === today ? 'Today' : 'Food diary'}</strong><time dateTime={date}>{displayDate}</time></div>
+          <button type="button" onClick={() => changeDate(offsetDate(date, 1))} disabled={date >= today} aria-label="Next day"><ChevronRight size={21} /></button>
+          {date !== today && <button type="button" className="nutrition-today" onClick={() => changeDate(today)}>Today</button>}
+        </nav>
         {feedback && (
           <p
             role="status"
-            className="mb-5 rounded-xl border border-positive/20 bg-positive/10 px-4 py-3 text-sm text-positive"
+            className="nutrition-feedback"
           >
             {feedback}
           </p>
@@ -260,13 +189,13 @@ export default function DietScreen() {
         {loadError && (
           <div
             role="alert"
-            className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-negative/20 bg-negative/10 p-4 text-sm text-negative"
+            className="nutrition-error nutrition-load-error"
           >
             <span>{loadError}</span>
             <button
               type="button"
               onClick={refresh}
-              className="inline-flex items-center gap-1 font-bold"
+              className="nutrition-text-action"
             >
               <RefreshCw size={15} /> Retry
             </button>
@@ -286,64 +215,17 @@ export default function DietScreen() {
                   setShowTargets(true);
                 }}
               />
-              {entries.length === 0 && (
-                <p className="mt-5 text-sm text-muted">
-                  No meals logged for this day.
-                </p>
-              )}
-              <div className="mt-7 grid gap-7 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:items-start">
-                <section aria-labelledby="meals-title">
-                  <div className="mb-4 flex items-center justify-between gap-3">
-                    <div>
-                      <p className="text-[11px] font-semibold uppercase tracking-widest text-brand">
-                        Your log
-                      </p>
-                      <h2
-                        id="meals-title"
-                        className="mt-1 text-xl font-semibold"
-                      >
-                        Meals & snacks
-                      </h2>
-                    </div>
-                    <span
-                      className="text-xs font-bold"
-                      style={{ color: "var(--color-text-secondary)" }}
-                    >
-                      {entries.length} {entries.length === 1 ? "food" : "foods"}
-                    </span>
-                  </div>
-                  <div className="space-y-3">
-                    {mealTypes.map((type) => (
-                      <MealGroup
-                        key={type}
-                        type={type}
-                        entries={entries.filter(
-                          (entry) => entry.mealType === type,
-                        )}
-                        onAdd={() => openMeal(type)}
-                        onEdit={(entry) => openMeal(type, entry)}
-                      />
-                    ))}
-                  </div>
+              <div className="nutrition-diary-layout">
+                <section aria-labelledby="meals-title" className="nutrition-diary">
+                  <header className="nutrition-section-heading"><h2 id="meals-title">Food diary</h2><span>{entries.length} {entries.length === 1 ? 'entry' : 'entries'}</span></header>
+                  {entries.length === 0 && <p className="nutrition-empty">Start with one meal. Tap + beside a meal to log what you ate.</p>}
+                  <div className="nutrition-meal-groups">{mealTypes.map((type) => <MealGroup key={type} type={type} entries={entries.filter((entry) => entry.mealType === type)} onAdd={() => openMeal(type)} onEdit={(entry) => openMeal(type, entry)} />)}</div>
                 </section>
-                <MealIdeas
-                  key={`${date}-${reloadKey}`}
-                  date={date}
-                  onLogIdea={(title, type) => openMeal(type, null, title)}
-                />
+                <div className="nutrition-insights"><NutritionChart entries={entries} /><MealIdeas key={`${date}-${reloadKey}`} date={date} onLogIdea={(title, type) => openMeal(type, null, title)} /></div>
               </div>
             </>
           )
         )}
-        <div className="context-action nutrition-action">
-          <button
-            type="button"
-            onClick={() => openMeal("SNACK")}
-            className="app-button app-button--primary"
-          >
-            <Plus size={18} /> Log food
-          </button>
-        </div>
       </main>
       {activeMeal && (
         <MealEditor

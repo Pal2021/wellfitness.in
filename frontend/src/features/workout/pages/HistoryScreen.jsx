@@ -1,8 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronDown, Check } from "lucide-react";
+import { ChevronDown, Check, Dumbbell } from "lucide-react";
 import { getWorkoutHistory, getWorkoutSets } from "../../../services/apiClient";
 import Skeleton from "../../../common/components/Skeleton";
+import HistorySetTable from "../components/HistorySetTable";
+import { groupHistoryByMonth, groupSessionSets, historyDuration } from "../utils/historyPresentation";
+import "../../progress/styles/progress.css";
 import useMeasurements from "../../../common/hooks/useMeasurements";
 
 function Session({ session }) {
@@ -27,97 +30,24 @@ function Session({ session }) {
     setOpen(!open);
     if (!open && !sets) load();
   };
-  const duration =
-    session.endTime && session.startTime
-      ? Math.max(
-          0,
-          Math.round(
-            (new Date(session.endTime) - new Date(session.startTime)) / 60000,
-          ),
-        )
-      : null;
-  return (
-    <article className="border-b border-line py-4">
-      <button
-        onClick={toggle}
-        aria-expanded={open}
-        aria-controls={`session-${session.id}`}
-        className="flex min-h-16 w-full items-center justify-between gap-3 text-left"
-      >
-        <span>
-          <strong className="text-base font-semibold">
-            {session.splitDayLabel || "Freestyle workout"}
-          </strong>
-          <span className="mt-1 block text-xs text-muted">
-            {new Date(session.startTime).toLocaleDateString(undefined, {
-              weekday: "short",
-              month: "short",
-              day: "numeric",
-              year: "numeric",
-            })}
-          </span>
-        </span>
-        <span className="flex items-center gap-2 text-xs text-muted">
-          {session.status === "COMPLETED" && (
-            <Check size={16} className="text-positive" />
-          )}
-          <span>
-            {session.status === "COMPLETED" ? "Completed" : session.status}
-          </span>
-          <ChevronDown size={18} />
-        </span>
-      </button>
-      <div className="mt-3 flex flex-wrap gap-5 text-sm text-muted">
-        <span className="numeric">
-          {duration == null ? "Duration unavailable" : `${duration} min`}
-        </span>
-        <span className="numeric">
-          {session.totalVolumeKg == null
-            ? "Volume unavailable"
-            : `${measurements.format(session.totalVolumeKg)} volume`}
-        </span>
-      </div>
-      {open && (
-        <div
-          id={`session-${session.id}`}
-          className="mt-4 rounded-xl bg-panel p-4"
-        >
-          {loading && (
-            <p role="status" className="text-sm text-muted">
-              Loading saved sets…
-            </p>
-          )}
-          {error && (
-            <p role="alert">
-              {error}
-              <button onClick={load} className="app-button app-button--ghost">
-                Try again
-              </button>
-            </p>
-          )}
-          {sets?.length === 0 && (
-            <p className="text-sm text-muted">
-              No sets were logged in this session.
-            </p>
-          )}
-          {sets?.map((set) => (
-            <div
-              key={set.id}
-              className="flex justify-between gap-3 border-b border-line py-3 text-sm"
-            >
-              <span>
-                {set.exerciseName || "Exercise"} · Set {set.setNumber}
-              </span>
-              <span className="numeric shrink-0">
-                {measurements.format(set.weightKg)} × {set.reps}
-              </span>
-            </div>
-          ))}
-        </div>
-      )}
-    </article>
-  );
+  const duration = historyDuration(session);
+  const timestamp = session.startTime ? new Date(session.startTime) : null;
+  const displayDate = timestamp && !Number.isNaN(timestamp.getTime()) ? timestamp.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric',year:'numeric'}) : 'Date unavailable';
+  return <article className={`insights-history-session insights-surface${open ? ' is-open' : ''}`}>
+    <button type="button" onClick={toggle} aria-expanded={open} aria-controls={`session-${session.id}`} className="insights-session-toggle" aria-label={`View ${session.splitDayLabel || 'Freestyle workout'} on ${displayDate}`}>
+      <span className="insights-workout-icon"><Dumbbell size={24} aria-hidden="true" /></span><span className="insights-session-title"><strong>{session.splitDayLabel || 'Freestyle workout'}</strong><span>{session.totalVolumeKg == null ? 'Volume unavailable' : measurements.format(session.totalVolumeKg)}<small>{session.totalVolumeKg == null ? '' : ' volume'}</small></span><time dateTime={session.startTime}>{displayDate}</time></span><ChevronDown size={20} aria-hidden="true" />
+    </button>
+    <div className="insights-session-meta"><span>{session.status === 'COMPLETED' && <Check size={14} aria-hidden="true" />}{session.status === 'COMPLETED' ? 'Completed' : session.status}</span><span>{duration == null ? 'Duration unavailable' : `${duration} min`}</span></div>
+    {open && <div id={`session-${session.id}`} className="insights-session-detail">
+      <h3>Workout details</h3><dl className="insights-session-metrics"><div><dt>Workout time</dt><dd>{duration == null ? 'Unavailable' : <>{duration}<small> min</small></>}</dd></div><div><dt>Training volume</dt><dd>{session.totalVolumeKg == null ? 'Unavailable' : <>{measurements.weight(session.totalVolumeKg).toLocaleString(undefined,{maximumFractionDigits:1})}<small> {measurements.unit}</small></>}</dd></div></dl>
+      {loading && <p role="status" className="insights-caption insights-loading">Loading saved sets...</p>}
+      {error && <div role="alert" className="insights-error">{error}<button type="button" onClick={load} className="insights-text-action">Try again</button></div>}
+      {sets?.length === 0 && <p className="insights-caption">No sets were logged in this session.</p>}
+      {sets && groupSessionSets(sets).map((exercise) => <section key={exercise.key} className="insights-session-exercise"><h4>{exercise.name}</h4><HistorySetTable sets={exercise.sets} label={`${exercise.name} saved sets`} /></section>)}
+    </div>}
+  </article>;
 }
+
 export default function HistoryScreen() {
   const [history, setHistory] = useState([]);
   const [page, setPage] = useState(0);
@@ -151,56 +81,12 @@ export default function HistoryScreen() {
       cancelled = true;
     };
   }, [page, revision]);
-  return (
-    <main className="mx-auto max-w-5xl p-4 md:p-8 text-ink">
-      <header className="mb-6">
-        <h1>Workout history</h1>
-        <p className="mt-2 text-sm text-muted">
-          Every completed session. Every saved set.
-        </p>
-      </header>
-      {error && (
-        <div role="alert">
-          {error}
-          <button
-            className="app-button app-button--ghost"
-            onClick={() => {
-              setError("");
-              setLoading(true);
-              setRevision((value) => value + 1);
-            }}
-          >
-            Try again
-          </button>
-        </div>
-      )}
-      {loading && <Skeleton label="Loading workout history" />}
-      {!loading && !error && history.length === 0 && (
-        <section className="rounded-xl border border-line p-6">
-          <p className="text-sm text-muted">
-            Your workout history will appear here after your first completed
-            session.
-          </p>
-          <Link to="/workout" className="app-button app-button--primary mt-4">
-            Start workout
-          </Link>
-        </section>
-      )}
-      {history.map((session) => (
-        <Session key={session.id} session={session} />
-      ))}
-      {hasNext && !error && (
-        <button
-          className="app-button app-button--outline mt-6"
-          disabled={loading}
-          onClick={() => {
-            setLoading(true);
-            setPage((value) => value + 1);
-          }}
-        >
-          Load older workouts
-        </button>
-      )}
-    </main>
-  );
+  return <main className="training-insights insights-history">
+    <p className="insights-caption insights-history-intro">Your training archive. Open a workout to see every saved set.</p>
+    {error && <div role="alert" className="insights-error">{error}<button type="button" className="insights-text-action" onClick={() => { setError(''); setLoading(true); setRevision((value) => value+1); }}>Try again</button></div>}
+    {loading && <Skeleton label="Loading workout history" />}
+    {!loading && !error && history.length === 0 && <section className="insights-state insights-surface"><Dumbbell size={30} aria-hidden="true" /><h2>Your story starts with one workout.</h2><p>Completed sessions and saved sets will appear here.</p><Link to="/workout" className="app-button app-button--primary">Start workout</Link></section>}
+    {groupHistoryByMonth(history).map((group) => <section className="insights-history-month" key={group.key} aria-label={group.label}><header className="insights-section-heading"><h2>{group.label}</h2><span>{group.sessions.length} loaded {group.sessions.length === 1 ? 'session' : 'sessions'}</span></header><div className="insights-history-list">{group.sessions.map((session) => <Session key={session.id} session={session} />)}</div></section>)}
+    {hasNext && !error && <button type="button" className="insights-secondary insights-load-older" disabled={loading} onClick={() => { setLoading(true); setPage((value) => value+1); }}>Load older workouts</button>}
+  </main>;
 }

@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, CalendarDays, Moon, Plus, Repeat2, Sparkles } from 'lucide-react';
+import { ArrowRight, Check, Moon, Plus, Repeat2, Sparkles } from 'lucide-react';
 import { getActiveWorkout } from '../../../services/apiClient';
 import SplitExerciseCard from '../components/SplitExerciseCard';
 import SplitRestTimer from '../components/SplitRestTimer';
 import ChangeSplitModal from '../components/ChangeSplitModal';
 import SelectExerciseModal from '../components/SelectExerciseModal';
 import * as splitService from '../services/splitService';
+import { orderWeekdays } from '../../../common/utils/weekdayOrder';
 
-const panelStyle = { background: 'var(--color-bg-card)', borderColor: 'var(--color-border)' };
+import TrainingHero from '../../workout/components/TrainingHero';
+import '../../workout/styles/training.css';
 
 
 function chooseDay(days, selectedId) {
@@ -38,7 +40,7 @@ export default function SplitScreen() {
         splitService.getActiveUserSplit(),
         getActiveWorkout().catch(() => null),
       ]);
-      const days = [...(splitData?.days || [])].sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0));
+      const days = orderWeekdays(splitData?.days);
       setActiveSplit(splitData ? { ...splitData, days } : null);
       setActiveWorkout(workoutResponse?.data?.data || null);
       setSelectedDayId((current) => chooseDay(days, current));
@@ -78,102 +80,29 @@ export default function SplitScreen() {
     }
   };
 
-  return (
-    <div className="min-h-screen pb-32 md:pb-12" style={{ background: 'var(--color-bg-primary)', color: 'var(--color-text-primary)' }}>
-      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 md:px-8 md:py-10">
-        <header className="mb-6 flex items-start gap-3">
-          <button type="button" onClick={() => navigate('/workout')} aria-label="Back to workout" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border transition hover:border-brand/40" style={panelStyle}><ArrowLeft size={19} aria-hidden="true" /></button>
-          <div>
-            <p className="mb-1 text-xs font-semibold uppercase tracking-[0.18em] text-brand">Your training plan</p>
-            <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Training plan</h1>
-          </div>
-        </header>
-
-        {loading && <div role="status" className="rounded-xl border p-12 text-center text-sm" style={panelStyle}>Loading your split…</div>}
-        {!loading && error && <div role="alert" className="rounded-xl border p-8 text-center" style={panelStyle}><p className="mb-4">{error}</p><button type="button" onClick={retry} className="rounded-xl bg-brand px-5 py-3 font-bold text-onbrand">Try again</button></div>}
-
-        {!loading && !error && !activeSplit && (
-          <section className="overflow-hidden rounded-xl border border-brand/20 bg-panel p-7 text-ink sm:p-10">
-            <Sparkles size={30} className="mb-5 text-brand" aria-hidden="true" />
-            <h2 className="text-2xl font-semibold">Build a plan that fits your week.</h2>
-            <p className="mt-3 max-w-md text-sm leading-relaxed text-muted">Choose a split template, then add or remove exercises to make it yours.</p>
-            <button type="button" onClick={() => setShowChangeModal(true)} className="mt-7 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand px-5 py-3 text-sm font-semibold text-onbrand sm:w-fit">Browse split templates <ArrowRight size={17} aria-hidden="true" /></button>
-          </section>
-        )}
-
-        {!loading && !error && activeSplit && (
-          <>
-            <section className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-xl border p-5 sm:p-6" style={panelStyle}>
-              <div className="min-w-0">
-                <p className="mb-1 text-[11px] font-semibold uppercase tracking-widest text-brand">Current split</p>
-                <h2 className="text-xl font-semibold sm:text-2xl">{activeSplit.name || 'Custom Split'}</h2>
-                <p className="mt-1 text-sm" style={{ color: 'var(--color-text-secondary)' }}>{workoutDays} workout {workoutDays === 1 ? 'day' : 'days'} · {days.length - workoutDays} rest {days.length - workoutDays === 1 ? 'day' : 'days'}</p>
-              </div>
-              <button type="button" onClick={() => setShowChangeModal(true)} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-brand/30 px-4 text-sm font-bold text-brand transition hover:bg-brand/10 sm:w-auto"><Repeat2 size={17} aria-hidden="true" /> Change split</button>
-            </section>
-
-            {days.length === 0 ? <p className="rounded-xl border p-6 text-sm" style={panelStyle}>This split has no days yet. Choose a different template.</p> : (
-              <>
-                <div className="mb-3 flex items-center justify-between gap-2">
-                  <h2 className="flex items-center gap-2 text-base font-semibold"><CalendarDays size={18} className="text-brand" aria-hidden="true" /> Training days</h2>
-                  <span className="text-xs" style={{ color: 'var(--color-text-secondary)' }}>Choose a day</span>
-                </div>
-                <div className="-mx-4 mb-6 flex snap-x gap-2 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0" aria-label="Choose split day">
-                  {days.map((day, index) => {
-                    const selected = day.id === currentDay?.id;
-                    return <button key={day.id || index} type="button" onClick={() => setSelectedDayId(day.id)} aria-pressed={selected} className={`min-h-14 min-w-24 shrink-0 snap-start rounded-xl border px-3 py-2 text-left transition ${selected ? 'border-brand bg-brand text-onbrand ' : 'hover:border-brand/40'}`} style={selected ? undefined : panelStyle}>
-                      <span className="block text-[10px] font-semibold uppercase tracking-wider opacity-70">{day.dayOfWeek || `Day ${index + 1}`}</span>
-                      <span className="mt-0.5 block max-w-28 truncate text-sm font-bold">{day.label || (day.isRestDay ? 'Rest' : `Day ${index + 1}`)}</span>
-                    </button>;
-                  })}
-                </div>
-
-                {currentDay && (currentDay.isRestDay ? (
-                  <section className="mb-6 rounded-xl border border-sky-400/20 bg-panel p-7 text-ink sm:p-10">
-                    <Moon size={30} className="mb-5 text-sky-300" aria-hidden="true" />
-                    <h2 className="text-2xl font-semibold">Rest and recover</h2>
-                    <p className="mt-3 max-w-md text-sm leading-relaxed text-muted">Your plan has no workout scheduled for {currentDay.dayOfWeek || 'this day'}. Give your body time to recover.</p>
-                    {activeWorkout && <button type="button" onClick={() => navigate('/workout/log')} className="mt-6 min-h-12 w-full rounded-xl bg-brand px-5 py-3 text-sm font-semibold text-onbrand sm:w-auto">Resume active workout</button>}
-                  </section>
-                ) : (
-                  <>
-                    <section className="relative mb-5 overflow-hidden rounded-xl border border-brand/20 bg-panel text-ink">
-
-
-                      <div className="relative p-6 sm:p-8">
-                        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand">{currentDay.dayOfWeek || `Day ${days.indexOf(currentDay) + 1}`} · Workout day</p>
-                        <h2 className="mt-3 text-3xl font-semibold tracking-tight">{currentDay.label || 'Workout day'}</h2>
-                        <p className="mt-2 text-sm text-muted">{exercises.length} {exercises.length === 1 ? 'exercise' : 'exercises'} · {plannedSets} planned sets{currentDay.muscleGroups ? ` · ${currentDay.muscleGroups}` : ''}</p>
-                        {activeWorkout && activeWorkout.splitDayId !== currentDay.id && <p className="mt-3 max-w-sm text-xs text-brand">Another workout is in progress. Resume it before starting this day.</p>}
-                        <button type="button" onClick={() => navigate(startPath)} className="mt-6 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand px-5 py-3 text-sm font-semibold text-onbrand transition hover:bg-brand-hover active:scale-[0.99] sm:w-auto">
-                          {activeWorkout ? 'Resume workout' : 'Start this workout'} <ArrowRight size={17} aria-hidden="true" />
-                        </button>
-                      </div>
-                    </section>
-
-                    <section aria-labelledby="split-exercises-title" className="mb-6 rounded-xl border p-4 sm:p-6" style={panelStyle}>
-                      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-                        <div><h3 id="split-exercises-title" className="text-lg font-semibold">Planned exercises</h3><p className="mt-1 text-xs" style={{ color: 'var(--color-text-secondary)' }}>Adjust this day to match your training.</p></div>
-                        <span className="text-xs font-bold text-brand">{exercises.length} total</span>
-                      </div>
-                      {actionError && <p role="alert" className="mb-3 rounded-xl bg-negative/10 p-3 text-sm text-negative">{actionError}</p>}
-                      {exercises.length === 0 ? <p className="rounded-xl border border-dashed p-6 text-center text-sm" style={{ borderColor: 'var(--color-border)', color: 'var(--color-text-secondary)' }}>No exercises yet. Add one to build this day.</p> : (
-                        <div className="space-y-3">{exercises.map((item, index) => <SplitExerciseCard key={item.id || `${item.exerciseId}-${index}`} exercise={item} index={index + 1} onPlay={() => navigate(activeWorkout ? `/workout/log?exerciseId=${item.exerciseId || item.exercise?.id}` : `/workout/log?splitDayId=${currentDay.id}&exerciseId=${item.exerciseId || item.exercise?.id}`)} onDelete={removeExercise} busy={Boolean(removingId)} />)}</div>
-                      )}
-                      <button type="button" onClick={() => setShowAddExerciseModal(true)} className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-brand/40 px-4 text-sm font-bold text-brand transition hover:bg-brand/10"><Plus size={18} aria-hidden="true" /> Add exercise</button>
-                    </section>
-
-                    <SplitRestTimer />
-                  </>
-                ))}
-              </>
-            )}
-          </>
-        )}
-      </main>
-
-      {showChangeModal && <ChangeSplitModal onClose={() => setShowChangeModal(false)} onSplitChanged={async () => { setSelectedDayId(''); await loadSplit(); }} currentSplitName={activeSplit?.name} />}
-      {showAddExerciseModal && currentDay && <SelectExerciseModal onClose={() => setShowAddExerciseModal(false)} onExerciseAdded={loadSplit} splitId={activeSplit.id} dayId={currentDay.id} excludedExerciseIds={exercises.map((item) => item.exerciseId || item.exercise?.id)} />}
-    </div>
-  );
+  return <main className="training-page split-page">
+    {loading && <div className="training-empty" role="status">Loading your plan…</div>}
+    {!loading && error && <div className="training-empty" role="alert"><p>{error}</p><button type="button" onClick={retry} className="app-button app-button--secondary">Try again</button></div>}
+    {!loading && !error && !activeSplit && <section className="training-empty"><Sparkles size={30} aria-hidden="true" /><h2>Your week. Your plan.</h2><p>Choose a starting point and make it yours.</p><button type="button" onClick={() => setShowChangeModal(true)} className="app-button app-button--primary">Browse templates<ArrowRight size={17} aria-hidden="true" /></button></section>}
+    {!loading && !error && activeSplit && <>
+      <section className="split-plan-header"><div><span className="split-active"><Check size={13} aria-hidden="true" /> Active Plan</span><h2>{activeSplit.name || 'Custom Split'}</h2><p>{workoutDays} training days · {days.length - workoutDays} rest days</p></div><button type="button" className="training-icon-button" onClick={() => setShowChangeModal(true)} aria-label="Change training split"><Repeat2 size={21} /></button></section>
+      {days.length === 0 ? <div className="training-empty"><p>This plan has no days yet.</p><button type="button" onClick={() => setShowChangeModal(true)} className="app-button app-button--secondary">Choose a template</button></div> : <>
+        <section className="training-section"><div className="training-section__heading"><h2>Your Week</h2><span className="training-caption">Choose a day</span></div>
+          <div className="split-day-selector" aria-label="Choose training day">{days.map((day, index) => <button key={day.id || index} type="button" onClick={() => setSelectedDayId(day.id)} aria-pressed={day.id === currentDay?.id} aria-label={`${day.dayOfWeek}: ${day.label || (day.isRestDay ? 'Rest' : 'Workout')}`}><small>{day.dayOfWeek?.slice(0,1) + day.dayOfWeek?.slice(1).toLowerCase()}</small><span>{day.isRestDay ? <Moon size={17} aria-hidden="true" /> : index + 1}</span><strong>{day.label || (day.isRestDay ? 'Rest' : 'Workout')}</strong></button>)}</div>
+        </section>
+        {currentDay && <div className="split-workspace"><div>
+          {currentDay.isRestDay ? <section className="training-surface training-rest"><Moon size={30} aria-hidden="true" /><h2>Rest & Recover</h2><p>Give your body time to recover.</p>{activeWorkout && <button type="button" onClick={() => navigate('/workout/log')} className="app-button app-button--secondary">Resume active workout</button>}</section> : <TrainingHero title={currentDay.label || 'Workout day'} planName={activeSplit.name} status={activeWorkout ? 'Workout in progress' : currentDay.dayOfWeek} detail={`${exercises.length} exercises · ${plannedSets} planned sets${currentDay.muscleGroups ? ` · ${currentDay.muscleGroups}` : ''}`} action={activeWorkout ? { path: startPath, label: 'Resume workout', kind: 'start' } : exercises.length ? { path: startPath, label: 'Start this workout', kind: 'start' } : { onClick: () => setShowAddExerciseModal(true), label: 'Add exercises to this day', kind: 'edit' }} emptyAction={!activeWorkout && !exercises.length ? { path: startPath, label: 'Start an empty session' } : undefined} />}
+          {activeWorkout && activeWorkout.splitDayId !== currentDay.id && <p className="training-caption split-session-note">Another workout is in progress. Resume it before starting this day.</p>}
+          <div className="training-rest-timer"><SplitRestTimer /></div>
+        </div>
+        {!currentDay.isRestDay && <section className="training-section split-exercises" aria-labelledby="split-exercises-title"><div className="training-section__heading"><h2 id="split-exercises-title">Exercises</h2><button type="button" className="training-icon-button" onClick={() => setShowAddExerciseModal(true)} aria-label="Add exercise to training day"><Plus size={21} /></button></div>
+          {actionError && <p role="alert" className="training-error">{actionError}</p>}
+          {exercises.length === 0 ? <div className="training-empty"><h3>Build this day</h3><p>Add your first exercise to get started.</p><button type="button" onClick={() => setShowAddExerciseModal(true)} className="app-button app-button--secondary"><Plus size={18} aria-hidden="true" />Add exercise</button></div> : <div className="training-grouped-list">{exercises.map((item, index) => <SplitExerciseCard key={item.id || `${item.exerciseId}-${index}`} exercise={item} index={index + 1} onPlay={() => navigate(activeWorkout ? `/workout/log?exerciseId=${item.exerciseId || item.exercise?.id}` : `/workout/log?splitDayId=${currentDay.id}&exerciseId=${item.exerciseId || item.exercise?.id}`)} onDelete={removeExercise} busy={Boolean(removingId)} />)}</div>}
+        </section>}
+        </div>}
+      </>}
+    </>}
+    {showChangeModal && <ChangeSplitModal onClose={() => setShowChangeModal(false)} onSplitChanged={async () => { setSelectedDayId(''); await loadSplit(); }} currentSplitName={activeSplit?.name} />}
+    {showAddExerciseModal && currentDay && <SelectExerciseModal onClose={() => setShowAddExerciseModal(false)} onExerciseAdded={loadSplit} splitId={activeSplit.id} dayId={currentDay.id} excludedExerciseIds={exercises.map((item) => item.exerciseId || item.exercise?.id)} />}
+  </main>;
 }

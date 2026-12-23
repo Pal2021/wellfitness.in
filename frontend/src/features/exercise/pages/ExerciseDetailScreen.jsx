@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, BarChart3, Heart, Share2, Target } from 'lucide-react';
+import { ArrowRight, BarChart3, Heart, Share2 } from 'lucide-react';
 import ExercisePhoto from '../components/ExercisePhoto';
+import { readable } from '../utils/exerciseCategories';
 import * as exerciseService from '../services/exerciseService';
-
-const panelStyle = { background: 'var(--color-bg-card)', borderColor: 'var(--color-border)' };
+import '../../workout/styles/training.css';
 
 export default function ExerciseDetailScreen() {
   const { id } = useParams();
@@ -16,95 +16,35 @@ export default function ExerciseDetailScreen() {
   const [error, setError] = useState('');
   const [isFavorite, setIsFavorite] = useState(false);
   const [shareMessage, setShareMessage] = useState('');
-
   const loadExerciseDetail = useCallback(async () => {
     try {
-      setLoading(true);
-      setError('');
-      if (cachedExercise?.id === id) {
-        setExercise(cachedExercise);
-      } else {
-        setExercise(await exerciseService.fetchExerciseById(id));
-      }
-    } catch (requestError) {
-      setError(requestError.message || 'Failed to load exercise details');
-    } finally {
-      setLoading(false);
-    }
+      setLoading(true); setError('');
+      setExercise(cachedExercise?.id === id ? cachedExercise : await exerciseService.fetchExerciseById(id));
+    } catch (requestError) { setError(requestError.message || 'Failed to load exercise details'); }
+    finally { setLoading(false); }
   }, [cachedExercise, id]);
-
-  useEffect(() => {
-    loadExerciseDetail();
-  }, [loadExerciseDetail]);
-
+  useEffect(() => { loadExerciseDetail(); }, [loadExerciseDetail]);
   const handleShare = async () => {
     try {
-      if (navigator.share) {
-        await navigator.share({ title: exercise.name, url: window.location.href });
-      } else {
-        await navigator.clipboard.writeText(window.location.href);
-        setShareMessage('Link copied to clipboard');
-      }
-    } catch (shareError) {
-      if (shareError.name !== 'AbortError') setShareMessage('Could not share this exercise');
-    }
+      if (navigator.share) await navigator.share({ title: exercise.name, url: window.location.href });
+      else { await navigator.clipboard.writeText(window.location.href); setShareMessage('Link copied to clipboard'); }
+    } catch (shareError) { if (shareError.name !== 'AbortError') setShareMessage('Could not share this exercise'); }
   };
-
-  return (
-    <div className="min-h-screen pb-28 md:pb-12" style={{ background: 'var(--color-bg-primary)', color: 'var(--color-text-primary)' }}>
-      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 md:px-8 md:py-10">
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-          <button type="button" onClick={() => navigate('/exercises')} className="inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-bold transition hover:border-brand/50" style={{ borderColor: 'var(--color-border)' }}><ArrowLeft size={17} aria-hidden="true" /> All exercises</button>
-          {exercise && !loading && (
-            <div className="flex items-center gap-2">
-              <button type="button" onClick={() => setIsFavorite((value) => !value)} aria-label={isFavorite ? 'Remove favorite' : 'Mark favorite'} aria-pressed={isFavorite} className="rounded-xl border p-2.5 text-brand transition hover:bg-brand/10" style={{ borderColor: 'var(--color-border)' }}><Heart size={19} fill={isFavorite ? 'currentColor' : 'none'} /></button>
-              <button type="button" onClick={handleShare} aria-label="Share exercise" className="rounded-xl border p-2.5 text-brand transition hover:bg-brand/10" style={{ borderColor: 'var(--color-border)' }}><Share2 size={19} /></button>
-            </div>
-          )}
+  return <main className="training-page exercise-detail">
+    {loading && <div className="training-empty" role="status">Loading exercise…</div>}
+    {!loading && error && <div className="training-empty" role="alert"><p>{error}</p><button type="button" onClick={loadExerciseDetail} className="app-button app-button--secondary">Try again</button></div>}
+    {!loading && !error && !exercise && <div className="training-empty"><h2>Exercise unavailable</h2><button type="button" className="app-button app-button--secondary" onClick={() => navigate('/exercises')}>Back to library</button></div>}
+    {!loading && !error && exercise && <>
+      <section className="exercise-detail__hero"><ExercisePhoto exercise={exercise} loading="eager" className="exercise-detail__image" />
+        <div className="exercise-detail__overview"><p className="training-caption">{exercise.userId ? 'Custom exercise' : 'Exercise library'}</p><h1 className="type-large-title">{exercise.name}</h1><p className="exercise-detail__muscle">{readable(exercise.muscleGroup || 'Muscle group not specified')}</p>
+          <div className="exercise-detail__tags">{[exercise.equipment, exercise.difficulty, exercise.isCompound ? 'Compound' : null].filter(Boolean).map((tag) => <span key={tag}>{readable(tag)}</span>)}</div>
+          <div className="exercise-detail__actions"><button type="button" onClick={() => navigate(`/workout/log?exerciseId=${exercise.id}`)} className="app-button app-button--primary">Add to workout<ArrowRight size={17} aria-hidden="true" /></button><button type="button" onClick={() => navigate(`/progress?exerciseId=${exercise.id}`)} className="training-icon-button" aria-label="View exercise progress"><BarChart3 size={21} /></button><button type="button" onClick={() => setIsFavorite((value) => !value)} aria-label={isFavorite ? 'Remove favorite' : 'Mark favorite'} aria-pressed={isFavorite} className="training-icon-button"><Heart size={21} fill={isFavorite ? 'currentColor' : 'none'} /></button><button type="button" onClick={handleShare} aria-label="Share exercise" className="training-icon-button"><Share2 size={20} /></button></div>
+          {shareMessage && <p role="status" className="training-caption">{shareMessage}</p>}
         </div>
-
-        {shareMessage && <p role="status" className="mb-4 text-right text-sm text-brand">{shareMessage}</p>}
-        {loading && <div role="status" className="rounded-xl border p-12 text-center text-sm" style={panelStyle}>Loading exercise…</div>}
-        {!loading && error && <div role="alert" className="rounded-xl border p-8 text-center" style={panelStyle}><p className="mb-4">{error}</p><button type="button" onClick={loadExerciseDetail} className="rounded-xl bg-brand px-5 py-2.5 font-bold text-onbrand">Try again</button></div>}
-
-        {!loading && !error && exercise && (
-          <>
-            <section className="grid overflow-hidden rounded-xl border lg:grid-cols-[1.15fr_1fr]" style={panelStyle}>
-              <ExercisePhoto exercise={exercise} loading="eager" className="aspect-[4/3] w-full lg:aspect-auto lg:min-h-[420px]" />
-              <div className="flex flex-col justify-center p-6 sm:p-9 lg:p-10">
-                <span className="mb-4 w-fit rounded-full bg-brand/15 px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-brand">{exercise.muscleGroup || 'Exercise'}</span>
-                <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl lg:text-5xl">{exercise.name}</h1>
-                <p className="mt-4 text-sm leading-relaxed sm:text-base" style={{ color: 'var(--color-text-secondary)' }}>
-                  {exercise.instructions || 'Add this movement to a workout and start tracking your sets.'}
-                </p>
-                <div className="mt-6 flex flex-wrap gap-2">
-                  {[exercise.equipment, exercise.difficulty, exercise.isCompound ? 'Compound' : null].filter(Boolean).map((tag) => <span key={tag} className="rounded-lg border px-3 py-1.5 text-xs font-bold uppercase tracking-wide" style={{ borderColor: 'var(--color-border)', color: 'var(--color-text-secondary)' }}>{tag}</span>)}
-                </div>
-                <div className="mt-8 flex flex-col gap-3 sm:flex-row lg:flex-col xl:flex-row">
-                  <button type="button" onClick={() => navigate(`/workout/log?exerciseId=${exercise.id}`)} className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-brand px-5 py-3.5 text-sm font-semibold text-onbrand transition hover:bg-brand">Add to workout <ArrowRight size={17} aria-hidden="true" /></button>
-                  <button type="button" onClick={() => navigate(`/progress?exerciseId=${exercise.id}`)} className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border px-5 py-3.5 text-sm font-bold transition hover:border-brand/50" style={{ borderColor: 'var(--color-border)' }}><BarChart3 size={17} aria-hidden="true" /> View progress</button>
-                </div>
-              </div>
-            </section>
-
-            <div className="mt-6 grid gap-6 lg:grid-cols-2">
-              <section className="rounded-xl border p-6 sm:p-7" style={panelStyle}>
-                <div className="mb-4 flex items-center gap-2 text-brand"><Target size={20} aria-hidden="true" /><h2 className="text-lg font-semibold" style={{ color: 'var(--color-text-primary)' }}>Muscles worked</h2></div>
-                <p className="mb-2 text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--color-text-secondary)' }}>Primary</p>
-                <p className="text-xl font-semibold capitalize">{exercise.muscleGroup?.toLowerCase() || 'Not specified'}</p>
-                {exercise.secondaryMuscles && <><p className="mb-2 mt-6 text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--color-text-secondary)' }}>Also works</p><p className="text-sm font-medium">{exercise.secondaryMuscles}</p></>}
-              </section>
-
-              <section className="rounded-xl border p-6 sm:p-7" style={panelStyle}>
-                <h2 className="mb-4 text-lg font-semibold">How to perform it</h2>
-                <p className="text-sm leading-7" style={{ color: 'var(--color-text-secondary)' }}>{exercise.instructions || 'No instructions have been added for this exercise yet.'}</p>
-              </section>
-            </div>
-
-            {exercise.videoUrl && <section className="mt-6 rounded-xl border p-6 sm:p-7" style={panelStyle}><h2 className="mb-4 text-lg font-semibold">Video demonstration</h2><video src={exercise.videoUrl} controls className="w-full max-w-3xl rounded-xl" controlsList="nodownload" /></section>}
-          </>
-        )}
-      </main>
-    </div>
-  );
+      </section>
+      <div className="exercise-detail__sections"><section className="training-section"><div className="training-section__heading"><h2>About This Exercise</h2></div><dl className="training-facts"><div><dt>Primary muscle</dt><dd>{readable(exercise.muscleGroup || 'Not specified')}</dd></div>{exercise.secondaryMuscles && <div><dt>Also works</dt><dd>{exercise.secondaryMuscles}</dd></div>}{exercise.equipment && <div><dt>Equipment</dt><dd>{readable(exercise.equipment)}</dd></div>}</dl></section>
+        <section className="training-section"><div className="training-section__heading"><h2>How to Perform</h2></div><div className="training-surface exercise-detail__instructions"><p>{exercise.instructions || 'No instructions have been added for this exercise yet.'}</p></div></section></div>
+      {exercise.videoUrl && <section className="training-section"><div className="training-section__heading"><h2>Demonstration</h2></div><video src={exercise.videoUrl} controls className="exercise-detail__video" controlsList="nodownload" /></section>}
+    </>}
+  </main>;
 }

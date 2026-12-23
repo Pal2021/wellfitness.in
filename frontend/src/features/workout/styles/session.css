@@ -1,0 +1,146 @@
+/* Scoped to active strength sessions and their completion view. */
+.workout-session, .workout-summary, .session-dialog, .workout-session *, .workout-summary *, .session-dialog * { box-sizing: border-box; }
+.workout-session { width: 100%; max-width: 1120px; margin-inline: auto; padding: 0 var(--page-padding) max(32px,env(safe-area-inset-bottom)); color: var(--color-text-primary); }
+.session-header { position: sticky; top: 0; z-index: var(--z-header); display: grid; grid-template-columns: 44px minmax(0,1fr) 80px; gap: 8px; align-items: center; min-height: 68px; padding-block: max(8px,env(safe-area-inset-top)) 8px; background: var(--color-background,var(--color-bg-primary)); }
+.session-header h1 { margin: 0 !important; font-size: 17px !important; font-weight: 600; line-height: 22px; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.session-icon-button { display: inline-flex; justify-content: center; align-items: center; gap: 3px; width: 44px; min-width: 44px; height: 44px; flex-shrink: 0; border: 0; border-radius: 50%; background: var(--color-surface-elevated); color: var(--color-text-primary); text-decoration: none; transition: transform var(--motion-fast) var(--motion-ease); }
+.session-icon-button:active:not(:disabled) { transform: scale(.96); }
+.session-icon-button:disabled { opacity: .4; cursor: default; }
+.session-finish { height: 44px; padding-inline: 16px; border-radius: 9999px; color: var(--color-on-primary); background: var(--color-training); font-size: 15px; font-weight: 600; }
+.session-finish:disabled { opacity: .45; }
+.session-metrics { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 16px; align-items: center; padding: 12px 0 24px; text-align: left; }
+.session-kicker { font-size: 13px; font-weight: 500; color: var(--color-text-secondary); }
+.session-elapsed { display: block; margin-top: 2px; font-size: 52px; font-weight: 600; line-height: 64px; letter-spacing: -.035em; color: var(--color-training); font-variant-numeric: tabular-nums; }
+.session-metrics dl { display: grid; grid-template-columns: 44px minmax(0,1fr); gap: 10px; }
+.session-metrics dl > div { display: flex; flex-direction: column-reverse; gap: 2px; }
+.session-metrics dt { min-height: 32px; font-size: 11px; line-height: 16px; color: var(--color-text-secondary); }
+.session-metrics dd { min-height: 50px; font-size: clamp(24px,7vw,30px); line-height: 36px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.session-metrics dd small { display: block; font-size: 11px; line-height: 14px; font-weight: 400; }
+.session-workspace { display: grid; gap: 20px; }
+.session-training, .session-log-column { min-width: 0; }
+.session-exercise { position: relative; aspect-ratio: 16/9; overflow: hidden; border-radius: 24px; background: var(--color-surface); color: var(--color-image-text); }
+.session-exercise > img { width: 100%; height: 100%; object-fit: cover; }
+.session-exercise__caption { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; padding: 16px; background: linear-gradient(180deg,rgb(0 0 0 / .35),transparent 25%,rgb(0 0 0 / .85)); }
+.session-exercise__caption > span { align-self: flex-start; padding: 5px 9px; border-radius: 9999px; background: rgb(0 0 0 / .45); font-size: 11px; font-weight: 500; }
+.session-exercise__caption > div { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.session-exercise__caption h2 { font-size: 24px !important; font-weight: 600; line-height: 28px; letter-spacing: -.02em; }
+.session-exercise__caption p { margin-top: 5px; font-size: 13px; opacity: .85; }
+.session-exercise__caption .session-icon-button { background: rgb(255 255 255 / .16); color: #fff; }
+.session-exercise--compact { aspect-ratio: auto; min-height: 144px; display: flex; align-items: center; padding: 16px; gap: 12px; color: var(--color-text-primary); }
+.session-exercise--compact .session-exercise__caption { position: static; background: none; flex: 1; gap: 12px; padding: 0; }
+.session-exercise--compact .session-exercise__caption > span { color: var(--color-text-secondary); background: var(--color-surface-elevated); }
+.session-exercise--compact .session-exercise__caption .session-icon-button { background: var(--color-surface-elevated); color: var(--color-text-primary); }
+.session-exercise__fallback { color: var(--color-training); flex-shrink: 0; }
+.session-exercise-nav { display: flex; align-items: center; gap: 8px; margin-block: 12px; }
+.session-exercise-nav .session-current-exercise { min-width: 0; flex: 1; min-height: 44px; background: var(--color-surface); color: var(--color-text-primary); border-radius: 9999px; display: flex; align-items: center; justify-content: center; gap: 7px; font-size: 13px; font-weight: 500; }
+.session-exercise-nav .session-current-exercise span { max-width: 170px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.session-progress { margin-top: 16px; }
+.session-progress__labels { display: flex; justify-content: space-between; gap: 12px; color: var(--color-text-secondary); font-size: 13px; margin-bottom: 9px; }
+.session-progress__track { height: 5px; background: var(--color-surface-elevated); border-radius: 10px; overflow: hidden; }
+.session-progress__track > div { height: 100%; border-radius: inherit; background: var(--color-training); transition: width var(--motion-standard) var(--motion-ease); }
+.session-add-exercise { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; width: 100%; margin-top: 12px; color: var(--color-text-secondary); font-size: 14px; }
+.session-sets { padding: 16px 12px 0; border-radius: 20px; background: var(--color-surface); }
+.session-sets__heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 16px; padding-inline: 4px; }
+.session-sets__heading h2 { font-size: 22px !important; line-height: 28px; font-weight: 600; }
+.session-sets__heading > span { color: var(--color-text-secondary); font-size: 12px; }
+.session-set-columns, .session-set-row { display: grid; grid-template-columns: 24px minmax(44px,.9fr) minmax(0,1fr) minmax(0,.85fr) 44px; align-items: center; gap: 4px; text-align: center; }
+.session-set-columns { margin-bottom: 6px; color: var(--color-text-secondary); font-size: 11px; line-height: 16px; }
+.session-saved-sets { margin: 0; padding: 0; list-style: none; }
+.session-set-row { min-height: 64px; padding-block: 8px; border-bottom: 1px solid var(--color-separator); font-variant-numeric: tabular-nums; }
+.session-set-number { color: var(--color-text-secondary); font-size: 13px; font-weight: 500; }
+.session-set-previous { font-size: 11px; color: var(--color-text-secondary); overflow-wrap: anywhere; }
+.session-set-row > strong { font-size: 20px; font-weight: 500; }
+.session-set-saved { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 12px; color: var(--color-training); background: color-mix(in srgb,var(--color-training) 10%,transparent); }
+.session-set-row.is-complete { animation: set-saved 200ms var(--motion-ease); }
+.session-set-row label { min-width: 0; }
+.session-set-row input, .session-set-effort input { width: 100%; min-width: 0; min-height: 48px; border: 1px solid transparent; border-radius: 12px; background: var(--color-surface-elevated); color: var(--color-text-primary); text-align: center; font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; appearance: textfield; -moz-appearance: textfield; }
+.session-set-row input::-webkit-inner-spin-button, .session-set-effort input::-webkit-inner-spin-button { appearance: none; }
+.session-set-row input[readonly], .session-set-effort input[readonly] { opacity: .6; }
+.session-set-complete { display: flex; align-items: center; justify-content: center; width: 44px; height: 48px; border: 1px solid var(--color-control-border); border-radius: 12px; background: var(--color-surface-selected); color: var(--color-text-primary); transition: transform var(--motion-fast) var(--motion-ease); }
+.session-set-complete:active:not(:disabled) { transform: scale(.96); }
+.session-set-complete:disabled { opacity: .45; }
+.session-set-options { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.session-set-options button { min-height: 44px; padding: 6px 9px; color: var(--color-text-secondary); font-size: 12px; text-align: left; }
+.session-set-options strong { display: block; color: var(--color-text-primary); font-weight: 500; margin-top: 2px; }
+.session-set-effort { margin-top: 4px; font-size: 13px; color: var(--color-text-secondary); }
+.session-set-effort summary { cursor: pointer; min-height: 44px; padding: 12px 4px; }
+.session-set-effort summary > span { float: right; }
+.session-set-effort label { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 4px; }
+.session-set-effort input { max-width: 80px; font-size: 20px; }
+.session-set-footer { display: flex; align-items: center; justify-content: space-between; padding-block: 8px; color: var(--color-text-secondary); font-size: 12px; }
+.session-set-footer .session-icon-button { background: transparent; color: var(--color-text-secondary); }
+.session-add-set, .session-remove-exercise { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; width: 100%; font-size: 14px; color: var(--color-text-secondary); }
+.session-remove-exercise { border-top: 1px solid var(--color-separator); color: var(--color-error); }
+.session-rest { margin-top: 12px; padding: 16px; background: var(--color-surface); border-radius: 20px; }
+.session-rest__heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.session-rest__heading h2 { display: flex; align-items: center; gap: 7px; font-size: 17px !important; font-weight: 600; }
+.session-rest__heading select { min-height: 44px; border-radius: 12px; padding-inline: 8px; background: var(--color-surface-elevated); color: var(--color-text-primary); font-size: 13px; }
+.session-rest__body { display: flex; align-items: center; justify-content: space-evenly; gap: 20px; margin-top: 10px; }
+.session-rest__dial { position: relative; width: 144px; height: 144px; flex-shrink: 0; }
+.session-rest__dial svg { width: 100%; height: 100%; overflow: visible; fill: none; stroke-width: 6; }
+.session-rest__track { stroke: var(--color-surface-elevated); }
+.session-rest__arc { stroke: var(--color-training); stroke-linecap: round; transition: stroke-dashoffset var(--motion-standard) linear; }
+.session-rest__dial > div { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; text-align: center; padding: 18px; }
+.session-rest__dial strong { font-size: 34px; line-height: 40px; font-weight: 600; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.session-rest.is-running .session-rest__dial strong { color: var(--color-training); }
+.session-rest__dial span { font-size: 10px; line-height: 14px; color: var(--color-text-secondary); }
+.session-rest__adjust { display: flex; flex-direction: column; gap: 8px; }
+.session-rest__adjust button { width: 65px; border-radius: 9999px; font-size: 12px; }
+.session-secondary { min-height: 44px; padding: 10px 16px; border-radius: 9999px; background: var(--color-surface-elevated); color: var(--color-text-primary); font-size: 15px; font-weight: 500; }
+.session-rest__skip { display: block; width: 100%; margin-top: 12px; }
+.session-rest:not(.is-running) .session-rest__body { display: none; }
+.session-rest__idle { margin-top: 10px; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.session-error { padding: 12px 14px; margin-block: 12px; border-radius: 12px; background: var(--color-surface-elevated); color: var(--color-error); font-size: 14px; line-height: 20px; }
+.session-record { display: flex; align-items: center; gap: 10px; padding: 12px; margin-block: 12px; border-radius: 16px; background: var(--color-surface); color: var(--color-training); font-size: 13px; }
+.session-record > span { flex: 1; }
+.session-record > svg { flex-shrink: 0; }
+.session-record button { background: transparent; color: var(--color-text-secondary); }
+.session-note { margin-top: 24px; font-size: 12px; line-height: 18px; color: var(--color-text-secondary); text-align: center; }
+.session-empty, .session-setup { padding: 24px 20px; border-radius: 24px; background: var(--color-surface); }
+.session-empty h2, .session-setup h2 { margin-top: 12px; font-size: 24px !important; font-weight: 600; line-height: 30px; }
+.session-empty p, .session-setup p { margin-block: 10px 20px; color: var(--color-text-secondary); font-size: 15px; line-height: 22px; }
+.session-setup { max-width: 560px; margin: 20px auto 0; }
+.session-setup label { display: block; margin-block: 20px; font-size: 13px; color: var(--color-text-secondary); }
+.session-setup select { display: block; width: 100%; min-height: 50px; margin-top: 8px; padding: 12px; border-radius: 12px; background: var(--color-surface-elevated); color: var(--color-text-primary); }
+.session-dialog-backdrop { position: fixed; inset: 0; z-index: var(--z-modal); display: flex; align-items: flex-end; justify-content: center; padding-top: env(safe-area-inset-top); background: rgb(0 0 0 / .65); }
+.session-dialog { width: 100%; max-width: 520px; max-height: 90dvh; overflow-y: auto; padding: 16px 16px max(20px,env(safe-area-inset-bottom)); border-radius: 32px 32px 0 0; background: var(--color-surface); color: var(--color-text-primary); animation: session-enter var(--motion-sheet) var(--motion-ease); }
+.session-dialog > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.session-dialog h2 { font-size: 22px; line-height: 28px; font-weight: 600; }
+.session-dialog p { font-size: 15px; line-height: 22px; color: var(--color-text-secondary); }
+.session-dialog__actions { display: flex; gap: 8px; margin-top: 24px; }
+.session-dialog__actions > button { flex: 1; }
+.session-picker-search { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 12px; margin-bottom: 12px; border-radius: 12px; background: var(--color-surface-elevated); color: var(--color-text-secondary); }
+.session-picker-search input { width: 100%; min-width: 0; min-height: 44px; background: transparent; color: var(--color-text-primary); font-size: 16px; }
+.session-picker-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 72px; padding: 10px 4px; border-bottom: 1px solid var(--color-separator); text-align: left; }
+.session-picker-row > span { flex: 1; min-width: 0; }
+.session-picker-row strong { display: block; font-size: 15px; font-weight: 500; }
+.session-picker-row small { display: block; margin-top: 4px; font-size: 12px; color: var(--color-text-secondary); }
+.session-picker-row > svg { color: var(--color-training); flex-shrink: 0; }
+.session-picker-row img { width: 48px; height: 48px; border-radius: 12px; object-fit: cover; }
+.session-subtitle { color: var(--color-text-secondary); font-size: 15px; line-height: 22px; }
+.workout-summary { width: 100%; max-width: 640px; padding: 28px 16px max(32px,env(safe-area-inset-bottom)); margin-inline: auto; text-align: center; color: var(--color-text-primary); animation: session-enter var(--motion-screen) var(--motion-ease); }
+.workout-summary__check { width: 80px; height: 80px; display: flex; align-items: center; justify-content: center; border-radius: 50%; margin: 0 auto 24px; background: var(--color-training); color: var(--color-on-primary); }
+.workout-summary h1 { margin-top: 8px; font-size: 34px !important; font-weight: 700; line-height: 41px; letter-spacing: -.03em; }
+.workout-summary .session-subtitle { margin-top: 8px; }
+.workout-summary__duration { margin-top: 28px; }
+.workout-summary__duration > span { display: block; font-size: 13px; color: var(--color-text-secondary); }
+.workout-summary__duration > strong { font-size: 56px; line-height: 68px; font-weight: 600; color: var(--color-training); font-variant-numeric: tabular-nums; }
+.workout-summary__metrics { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1px; margin-top: 20px; overflow: hidden; border-radius: 20px; text-align: left; background: var(--color-separator); }
+.workout-summary__metrics > div { display: flex; flex-direction: column; justify-content: center; gap: 5px; padding: 20px; background: var(--color-surface); }
+.workout-summary__metrics > div:last-child { grid-column: 1/-1; }
+.workout-summary dt { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.workout-summary dd { font-size: 34px; line-height: 40px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.workout-summary dd small { color: var(--color-text-secondary); font-size: 17px; font-weight: 400; }
+.workout-summary__records { margin-top: 24px; text-align: left; padding: 16px; border-radius: 20px; background: var(--color-surface); }
+.workout-summary__records h2 { display: flex; align-items: center; gap: 8px; font-size: 17px !important; font-weight: 600; color: var(--color-training); margin-bottom: 12px; }
+.workout-summary__records > div { padding-block: 10px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; font-size: 13px; }
+.workout-summary__records > div > span { color: var(--color-text-secondary); }
+.workout-summary__done { margin-top: 24px; width: 100%; max-width: 360px; }
+.session-exercise-panel[hidden] { display: none !important; }
+@keyframes set-saved { from { opacity: .6; } to { opacity: 1; } }
+@keyframes session-enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (max-width:359px) { .session-set-previous, .session-set-columns > span:nth-child(2) { display: none; } .session-set-columns, .session-set-row { grid-template-columns: 24px minmax(0,1fr) minmax(0,1fr) 44px; gap: 6px; } .session-exercise__caption h2 { font-size: 22px !important; line-height: 26px; } .session-metrics dl { gap: 12px; } .session-metrics dd { font-size: 28px; } .session-metrics dt { font-size: 11px; } }
+@media (min-width:768px) { .session-metrics { display: flex; align-items: center; justify-content: space-between; text-align: left; padding-block: 20px 28px; } .session-metrics dl { margin: 0; display: flex; gap: 48px; } .session-metrics dt { font-size: 13px; min-height: 20px; } .session-metrics dd { min-height: 40px; font-size: 32px; } .session-metrics dd small { display: inline; font-size: 14px; } .session-workspace { grid-template-columns: minmax(0,1.05fr) minmax(0,1fr); gap: 24px; align-items: start; } .session-dialog-backdrop { align-items: center; padding: 24px; } .session-dialog { border-radius: 24px; } .workout-summary { padding-top: 40px; } }
+@media (min-width:1024px) { .session-header { min-height: 76px; } .session-workspace { gap: 32px; } .session-exercise__caption h2 { font-size: 28px !important; line-height: 34px; } }
+@media (prefers-reduced-motion:reduce) { .session-dialog, .workout-summary, .session-set-row.is-complete { animation: none; } .session-rest__arc, .session-progress__track > div, .session-icon-button, .session-set-complete { transition: none; } }
+@media (max-width:767px) { .session-elapsed--hours { font-size: 40px; letter-spacing: -.04em; } }
