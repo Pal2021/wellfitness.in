@@ -1,9 +1,7 @@
 package com.wellfitness.features.pr;
 
 import com.wellfitness.common.response.ApiResponse;
-import com.wellfitness.features.pr.entity.PersonalRecord;
 import com.wellfitness.features.auth.entity.User;
-import com.wellfitness.features.pr.PersonalRecordRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -16,13 +14,12 @@ import java.util.List;
 @RequiredArgsConstructor
 public class PRController {
 
-    private final PersonalRecordRepository personalRecordRepository;
+    private final PersonalRecordQueryService personalRecordQueryService;
 
     @GetMapping
-    public ResponseEntity<ApiResponse<List<PersonalRecord>>> getAllPRs(
+    public ResponseEntity<ApiResponse<List<PersonalRecordView>>> getAllPRs(
             @AuthenticationPrincipal User user) {
-        List<PersonalRecord> prs = personalRecordRepository
-                .findByUserIdOrderByAchievedAtDesc(user.getId());
+        List<PersonalRecordView> prs = personalRecordQueryService.getAll(user.getId());
         return ResponseEntity.ok(ApiResponse.success(prs));
     }
 }

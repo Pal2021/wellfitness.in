@@ -25,5 +25,12 @@ public class AiUsageController {
     }
 
     public record Usage(int dailyActions, int usedActions, int remainingActions,
-                        long dailyTokens, long remainingTokens, Instant resetAt, Instant serverNow) {}
+                        long dailyTokens, long remainingTokens, Instant resetAt, Instant serverNow,
+                        boolean unlimited) {
+        public Usage(int dailyActions, int usedActions, int remainingActions,
+                     long dailyTokens, long remainingTokens, Instant resetAt, Instant serverNow) {
+            this(dailyActions, usedActions, remainingActions, dailyTokens, remainingTokens,
+                    resetAt, serverNow, false);
+        }
+    }
 }

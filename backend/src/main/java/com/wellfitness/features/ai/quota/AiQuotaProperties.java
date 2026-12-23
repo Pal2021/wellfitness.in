@@ -9,6 +9,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.validation.annotation.Validated;
 
 import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.List;
 
 @Component
 @ConfigurationProperties(prefix = "app.ai.quota")
@@ -24,4 +26,11 @@ public class AiQuotaProperties {
     @Min(1) private long actionTokens = 16000;
     @Min(1) private int maxRequestBytes = 24000;
     @Min(1) private int inputOverheadTokens = 1024;
+    private List<String> unlimitedUserEmails = new ArrayList<>();
+
+    public boolean hasUnlimitedAccessFor(String email) {
+        if (email == null || email.isBlank()) return false;
+        return unlimitedUserEmails.stream().filter(allowed -> allowed != null && !allowed.isBlank())
+                .anyMatch(allowed -> allowed.trim().equalsIgnoreCase(email.trim()));
+    }
 }

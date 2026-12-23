@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Activity, ArrowRight, Award, ChevronRight, Dumbbell, Flame, RefreshCw, Trophy } from 'lucide-react';
+import { Activity, ArrowRight, ChevronRight, Dumbbell, Flame, RefreshCw, Trophy } from 'lucide-react';
 import Skeleton from '../../../common/components/Skeleton';
 import WeeklyProgressChart from '../components/WeeklyProgressChart';
 import ExerciseProgress from '../components/ExerciseProgress';
+import PersonalRecordCard from '../components/PersonalRecordCard';
 import { getProgressData } from '../services/progressService';
 import { buildWeeklyProgress } from '../utils/progressMetrics';
 import useMeasurements from '../../../common/hooks/useMeasurements';
@@ -74,7 +75,7 @@ export default function ProgressScreen() {
       </>}
       </div><div className="insights-column"><ExerciseProgress />
         {!loading && !error && data && <>
-        <section aria-labelledby="records-title"><header className="insights-section-heading"><h2 id="records-title">Personal records</h2><span>{data.records.length} records</span></header>{data.records.length === 0 ? <div className="insights-state insights-surface"><Trophy size={28} aria-hidden="true" /><h3>Your next best starts here.</h3><p>Log a set to begin tracking personal records.</p></div> : <div className="insights-record-grid">{data.records.map((record) => <article className="insights-record insights-surface" key={record.id}><span className="insights-award"><Award size={28} aria-hidden="true" /></span><h3>{record.exerciseName || 'Exercise'}</h3><strong>{measurements.format(Number(record.estimated1rm) || 0,0)}</strong><p className="insights-caption">Estimated 1RM</p><time className="insights-caption" dateTime={record.achievedAt}>{formatDate(record.achievedAt)}</time></article>)}</div>}</section>
+        <section aria-labelledby="records-title"><header className="insights-section-heading"><h2 id="records-title">Personal records</h2><span>{data.records.length} records</span></header>{data.records.length === 0 ? <div className="insights-state insights-surface"><Trophy size={28} aria-hidden="true" /><h3>Your next best starts here.</h3><p>Log a set to begin tracking personal records.</p></div> : <div className="insights-record-grid">{data.records.map((record) => <PersonalRecordCard key={record.id} record={record} />)}</div>}</section>
       </>}</div>
     </div>
   </main>;

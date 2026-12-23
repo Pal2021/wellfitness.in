@@ -23,6 +23,7 @@ import java.util.UUID;
 public class ProgressiveOverloadService {
 
     private final WorkoutSetRepository workoutSetRepository;
+    private final com.wellfitness.features.workout.history.HistoricalPerformanceService historical;
 
     public Map<String, Object> getSuggestion(UUID userId, UUID exerciseId, int setNumber,
                                              BigDecimal currentWeightKg, int currentReps) {
@@ -36,7 +37,14 @@ public class ProgressiveOverloadService {
                 .orElse(null);
 
         if (lastSet == null) {
-            return null; // No previous session data
+            return historical.baseline(userId, exerciseId, currentWeightKg.signum() == 0).map(baseline -> {
+                var weight = baseline.getWeightKg();
+                var suggestion = currentWeightKg.signum() > 0 && currentWeightKg.compareTo(weight) >= 0
+                        && currentReps >= baseline.getReps() ? currentWeightKg.add(new BigDecimal("2.5")) : currentWeightKg;
+                return Map.<String,Object>of("suggestedWeight", suggestion, "suggestedReps", baseline.getReps(),
+                        "previousWeight", weight, "previousReps", baseline.getReps(), "source", "HISTORICAL",
+                        "weightConvention", baseline.getWeightConvention().name());
+            }).orElse(null);
         }
 
         BigDecimal suggestedWeight = currentWeightKg;
@@ -67,7 +75,9 @@ public class ProgressiveOverloadService {
                 .orElse(null);
 
         if (lastSet == null) {
-            return null;
+            return historical.baseline(userId, exerciseId, true).map(baseline -> Map.<String,Object>of(
+                    "weightKg", baseline.getWeightKg(), "reps", baseline.getReps(), "source", "HISTORICAL",
+                    "weightConvention", baseline.getWeightConvention().name())).orElse(null);
         }
 
         return Map.of(

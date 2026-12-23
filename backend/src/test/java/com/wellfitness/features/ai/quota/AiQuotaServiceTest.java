@@ -2,6 +2,8 @@ package com.wellfitness.features.ai.quota;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.wellfitness.features.auth.UserRepository;
+import com.wellfitness.features.auth.entity.User;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -11,6 +13,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
@@ -23,13 +26,14 @@ class AiQuotaServiceTest {
     private final ObjectMapper mapper = new ObjectMapper();
     private final AiQuotaLedger ledger = mock(AiQuotaLedger.class);
     private final AiQuotaProperties properties = new AiQuotaProperties();
+        private final UserRepository users = mock(UserRepository.class);
     private final UUID owner = UUID.randomUUID();
     private final Clock clock = Clock.fixed(Instant.parse("2026-12-08T23:59:59Z"), ZoneOffset.UTC);
     private AiQuotaService quota;
 
     @BeforeEach
     void setup() {
-        quota = new AiQuotaService(ledger, properties, mapper, clock);
+        quota = new AiQuotaService(ledger, properties, mapper, users, clock);
         when(ledger.reserve(any(), any(), any(), anyBoolean(), anyLong(), anyInt()))
                 .thenAnswer(call -> new AiQuotaLedger.Reservation(call.getArgument(0), call.getArgument(1),
                         (long) call.getArgument(4) + (int) call.getArgument(5), call.getArgument(5)));
@@ -46,6 +50,40 @@ class AiQuotaServiceTest {
         assertThat(usage.serverNow()).isEqualTo(clock.instant());
         assertThat(usage.resetAt()).isEqualTo(Instant.parse("2026-12-09T00:00:00Z"));
         verify(ledger, never()).reserve(any(), any(), any(), anyBoolean(), anyLong(), anyInt());
+    }
+
+    @Test
+    void onlyVerifiedAllowlistedIdentityGetsUnlimitedUsageAndStillReservesByUserId() {
+        properties.setUnlimitedUserEmails(java.util.List.of(" PRASHANTPAL200013@GMAIL.COM "));
+        var target = User.builder().id(owner).email("prashantpal200013@gmail.com").emailVerified(true).build();
+        when(users.findById(owner)).thenReturn(Optional.of(target));
+        when(ledger.snapshot(owner, LocalDate.of(2026, 12, 8)))
+                .thenReturn(new AiQuotaLedger.Snapshot(10, 12, 0, 25000, 0));
+        when(ledger.reserve(any(), any(), any(), anyBoolean(), anyLong(), anyInt(), eq(true)))
+                .thenAnswer(call -> new AiQuotaLedger.Reservation(call.getArgument(0), call.getArgument(1),
+                        (long) call.getArgument(4) + (int) call.getArgument(5), call.getArgument(5)));
+
+        assertThat(quota.usage(owner).unlimited()).isTrue();
+        quota.start(owner).execute(body(), request -> response("completed", 100, 200));
+
+        verify(ledger).reserve(eq(owner), eq(LocalDate.of(2026, 12, 8)),
+                eq(Instant.parse("2026-12-09T00:00:00Z")), eq(true), anyLong(), eq(2400), eq(true));
+        verify(ledger).settle(any(), eq(100L), eq(200L));
+    }
+
+    @Test
+    void unverifiedOrDifferentAccountDoesNotReceiveUnlimitedUsage() {
+        properties.setUnlimitedUserEmails(java.util.List.of("prashantpal200013@gmail.com"));
+        var unverified = User.builder().id(owner).email("prashantpal200013@gmail.com").emailVerified(false).build();
+        var otherId = UUID.randomUUID();
+        var other = User.builder().id(otherId).email("other@example.test").emailVerified(true).build();
+        when(users.findById(owner)).thenReturn(Optional.of(unverified));
+        when(users.findById(otherId)).thenReturn(Optional.of(other));
+        when(ledger.snapshot(any(), eq(LocalDate.of(2026, 12, 8))))
+                .thenReturn(new AiQuotaLedger.Snapshot(10, 0, 10, 25000, 25000));
+
+        assertThat(quota.usage(owner).unlimited()).isFalse();
+        assertThat(quota.usage(otherId).unlimited()).isFalse();
     }
 
     private JsonNode response(String status, int input, int output) {

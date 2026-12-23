@@ -55,6 +55,10 @@ class AccountDeletionIntegrationTest {
         entities.persist(session);
         entities.persist(WorkoutSet.builder().session(session).exerciseId(exercise.getId()).setNumber(1).weightKg(BigDecimal.TEN).reps(10).build());
         entities.persist(PersonalRecord.builder().userId(owner).exerciseId(exercise.getId()).weightKg(BigDecimal.TEN).reps(10).estimated1rm(BigDecimal.TEN).achievedAt(LocalDateTime.now()).sessionId(session.getId()).build());
+        entities.persist(com.wellfitness.features.workout.history.HistoricalExercisePerformance.builder()
+                .userId(owner).exerciseId(exercise.getId()).originalExerciseName("Fixture original")
+                .weightKg(BigDecimal.TEN).reps(10).weightConvention(com.wellfitness.features.workout.history.WeightConvention.TOTAL_LOAD)
+                .sourceKey("fixture:history").build());
         entities.persist(MealEntry.builder().userId(owner).loggedDate(LocalDate.now()).mealType(MealType.BREAKFAST).foodName("Fixture food").calories(100).build());
         entities.persist(NutritionTarget.builder().userId(owner).calories(2000).build());
         entities.persist(UserStreak.builder().userId(owner).build());
@@ -84,7 +88,7 @@ class AccountDeletionIntegrationTest {
         assertThat(entities.find(Exercise.class, custom.getId())).isNull();
         assertThat(entities.find(Exercise.class, shared.getId())).isNotNull();
         assertThat(entities.find(SplitTemplate.class, template.getId())).isNotNull();
-        for (String table : List.of("workout_sets", "workout_sessions", "personal_records", "split_day_exercises", "split_days", "user_splits", "personalized_plans", "meal_entries", "nutrition_targets", "body_measurements", "user_streaks", "ai_daily_usage")) {
+        for (String table : List.of("historical_exercise_performances", "workout_sets", "workout_sessions", "personal_records", "split_day_exercises", "split_days", "user_splits", "personalized_plans", "meal_entries", "nutrition_targets", "body_measurements", "user_streaks", "ai_daily_usage")) {
             assertThat(count(table)).as(table).isEqualTo(1);
         }
         // The same email can start a fresh onboarding after deletion.

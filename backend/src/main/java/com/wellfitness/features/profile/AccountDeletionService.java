@@ -24,6 +24,7 @@ public class AccountDeletionService {
         if (user == null) throw new ResourceNotFoundException("Account not found");
         deleteRows("delete from WorkoutSet s where s.session.id in (select w.id from WorkoutSession w where w.userId = :userId)", userId);
         deleteRows("delete from PersonalRecord r where r.userId = :userId", userId);
+        deleteRows("delete from HistoricalExercisePerformance r where r.userId = :userId", userId);
         deleteRows("delete from WorkoutSession w where w.userId = :userId", userId);
         deleteRows("delete from SplitDayExercise e where e.splitDay.id in (select d.id from SplitDay d where d.split.id in (select s.id from UserSplit s where s.userId = :userId))", userId);
         deleteRows("delete from SplitDay d where d.split.id in (select s.id from UserSplit s where s.userId = :userId)", userId);

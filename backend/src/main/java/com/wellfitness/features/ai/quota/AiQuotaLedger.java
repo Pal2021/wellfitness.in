@@ -33,16 +33,29 @@ public class AiQuotaLedger {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Reservation reserve(UUID userId, LocalDate day, Instant resetAt, boolean firstCall,
                                long inputEstimate, int requestedOutput) {
+        return reserveInternal(userId, day, resetAt, firstCall, inputEstimate, requestedOutput, false);
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public Reservation reserve(UUID userId, LocalDate day, Instant resetAt, boolean firstCall,
+                               long inputEstimate, int requestedOutput, boolean unlimited) {
+        return reserveInternal(userId, day, resetAt, firstCall, inputEstimate, requestedOutput, unlimited);
+    }
+
+    private Reservation reserveInternal(UUID userId, LocalDate day, Instant resetAt, boolean firstCall,
+                                        long inputEstimate, int requestedOutput, boolean unlimited) {
         lockUser(userId);
         var usage = entities.find(AiDailyUsage.class, AiDailyUsage.key(userId, day));
         if (usage == null) {
             usage = new AiDailyUsage(userId, day);
             entities.persist(usage);
         }
-        if (firstCall && usage.getActions() >= properties.getDailyActions()) throw AiQuotaException.daily(resetAt);
+        if (!unlimited && firstCall && usage.getActions() >= properties.getDailyActions()) {
+            throw AiQuotaException.daily(resetAt);
+        }
         long availableOutput = properties.getDailyTokens() - usage.committed() - inputEstimate;
-        if (availableOutput < Math.min(128, requestedOutput)) throw AiQuotaException.daily(resetAt);
-        int output = (int) Math.min(requestedOutput, availableOutput);
+        if (!unlimited && availableOutput < Math.min(128, requestedOutput)) throw AiQuotaException.daily(resetAt);
+        int output = unlimited ? requestedOutput : (int) Math.min(requestedOutput, availableOutput);
         long total = inputEstimate + output;
         usage.reserve(total, firstCall);
         return new Reservation(userId, day, total, output);

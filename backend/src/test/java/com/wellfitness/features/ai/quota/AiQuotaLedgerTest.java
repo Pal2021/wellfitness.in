@@ -92,6 +92,27 @@ class AiQuotaLedgerTest {
     }
 
     @Test
+    void unlimitedReservationsBypassDailyCapsButContinueRecordingActionsAndTokens() {
+        properties.setDailyActions(1);
+        properties.setDailyTokens(138);
+        var initial = ledger.reserve(owner, day, resetAt, true, 10, 128);
+        ledger.settle(initial, 10L, 128L);
+
+        var unlimited = ledger.reserve(owner, day, resetAt, true, 10, 128, true);
+        assertThat(unlimited.outputTokens()).isEqualTo(128);
+        assertThat(usage().getActions()).isEqualTo(2);
+        assertThat(usage().getReservedTokens()).isEqualTo(138);
+        ledger.settle(unlimited, 10L, 128L);
+
+        assertThat(usage().getInputTokens()).isEqualTo(20);
+        assertThat(usage().getOutputTokens()).isEqualTo(256);
+        assertThat(ledger.snapshot(owner, day).usedActions()).isEqualTo(2);
+        assertThat(ledger.snapshot(owner, day).remainingTokens()).isZero();
+        assertThatThrownBy(() -> ledger.reserve(owner, day, resetAt, true, 1, 128))
+                .isInstanceOf(AiQuotaException.class);
+    }
+
+    @Test
     void usersAndDaysAreIndependentAndKnownOverspendIsStillRecorded() {
         properties.setDailyActions(1);
         var reservation = ledger.reserve(owner, day, resetAt, true, 1, 128);

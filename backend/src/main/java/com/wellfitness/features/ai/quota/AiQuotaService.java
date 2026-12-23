@@ -3,6 +3,8 @@ package com.wellfitness.features.ai.quota;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.wellfitness.features.auth.UserRepository;
+import com.wellfitness.features.auth.entity.User;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -19,21 +21,33 @@ public class AiQuotaService {
     private final AiQuotaLedger ledger;
     private final AiQuotaProperties properties;
     private final ObjectMapper mapper;
+    private final UserRepository userRepository;
     private final Clock clock;
 
     @Autowired
-    public AiQuotaService(AiQuotaLedger ledger, AiQuotaProperties properties, ObjectMapper mapper) {
-        this(ledger, properties, mapper, Clock.systemUTC());
+    public AiQuotaService(AiQuotaLedger ledger, AiQuotaProperties properties, ObjectMapper mapper,
+                          UserRepository userRepository) {
+        this(ledger, properties, mapper, userRepository, Clock.systemUTC());
+    }
+
+    AiQuotaService(AiQuotaLedger ledger, AiQuotaProperties properties, ObjectMapper mapper) {
+        this(ledger, properties, mapper, null, Clock.systemUTC());
     }
 
     AiQuotaService(AiQuotaLedger ledger, AiQuotaProperties properties, ObjectMapper mapper, Clock clock) {
+        this(ledger, properties, mapper, null, clock);
+    }
+
+    AiQuotaService(AiQuotaLedger ledger, AiQuotaProperties properties, ObjectMapper mapper,
+                   UserRepository userRepository, Clock clock) {
         this.ledger = ledger;
         this.properties = properties;
         this.mapper = mapper;
+        this.userRepository = userRepository;
         this.clock = clock;
     }
 
-    public Session start(UUID userId) { return new Session(userId); }
+    public Session start(UUID userId) { return new Session(userId, hasUnlimitedAccess(userId)); }
     public int coachOutputTokens() { return properties.getCoachOutputTokens(); }
     public int dietOutputTokens() { return properties.getDietOutputTokens(); }
 
@@ -43,17 +57,31 @@ public class AiQuotaService {
         var snapshot = ledger.snapshot(userId, today);
         return new AiUsageController.Usage(snapshot.dailyActions(), snapshot.usedActions(),
                 snapshot.remainingActions(), snapshot.dailyTokens(), snapshot.remainingTokens(),
-                today.plusDays(1).atStartOfDay(properties.getTimezone()).toInstant(), now);
+                today.plusDays(1).atStartOfDay(properties.getTimezone()).toInstant(), now,
+                hasUnlimitedAccess(userId));
+    }
+
+    private boolean hasUnlimitedAccess(UUID userId) {
+        if (userId == null || userRepository == null || properties.getUnlimitedUserEmails() == null) return false;
+        return userRepository.findById(userId)
+                .filter(user -> Boolean.TRUE.equals(user.getEmailVerified()))
+                .map(User::getEmail)
+                .filter(properties::hasUnlimitedAccessFor)
+                .isPresent();
     }
 
     public class Session {
         private final UUID userId;
+        private final boolean unlimited;
         // Attribute every tool round to the day on which the user action started.
         private final LocalDate day = LocalDate.now(clock.withZone(properties.getTimezone()));
         private boolean started;
         private long charged;
 
-        private Session(UUID userId) { this.userId = userId; }
+        private Session(UUID userId, boolean unlimited) {
+            this.userId = userId;
+            this.unlimited = unlimited;
+        }
 
         public JsonNode execute(Map<String, Object> body, Function<Map<String, Object>, JsonNode> send) {
             final long inputEstimate;
@@ -71,7 +99,9 @@ public class AiQuotaService {
             if (actionOutput < Math.min(128, requestedOutput)) throw AiQuotaException.question();
             requestedOutput = (int) Math.min(requestedOutput, actionOutput);
             var resetAt = day.plusDays(1).atStartOfDay(properties.getTimezone()).toInstant();
-            var reservation = ledger.reserve(userId, day, resetAt, !started, inputEstimate, requestedOutput);
+                    var reservation = unlimited
+                        ? ledger.reserve(userId, day, resetAt, !started, inputEstimate, requestedOutput, true)
+                        : ledger.reserve(userId, day, resetAt, !started, inputEstimate, requestedOutput);
             started = true;
             var request = new LinkedHashMap<>(body);
             request.put("max_output_tokens", reservation.outputTokens());

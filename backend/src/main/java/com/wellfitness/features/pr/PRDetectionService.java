@@ -24,6 +24,7 @@ import java.util.UUID;
 public class PRDetectionService {
 
     private final PersonalRecordRepository personalRecordRepository;
+    private final com.wellfitness.features.workout.history.HistoricalPerformanceService historical;
 
     /**
      * Calculate estimated 1RM using Brzycki formula and check if it's a new PR.
@@ -60,13 +61,13 @@ public class PRDetectionService {
                 pr.setAchievedAt(LocalDateTime.now());
                 pr.setSessionId(sessionId);
                 personalRecordRepository.save(pr);
-                log.info("New PR for user {} on {}: {}kg × {} (1RM: {}kg)",
+                log.info("New logged best for user {} on {}: {}kg × {} (1RM: {}kg)",
                         userId, exerciseName, weightKg, reps, estimated1rm);
-                return true;
+                return exceedsHistoricalBest(userId, exerciseId, estimated1rm);
             }
             return false;
         } else {
-            // First time — create new record (this is always a PR)
+            // Store the first logged best with its real date; imported bests may still be higher.
             PersonalRecord pr = PersonalRecord.builder()
                     .userId(userId)
                     .exerciseId(exerciseId)
@@ -78,9 +79,15 @@ public class PRDetectionService {
                     .sessionId(sessionId)
                     .build();
             personalRecordRepository.save(pr);
-            log.info("First PR for user {} on {}: {}kg × {} (1RM: {}kg)",
+            log.info("First logged best for user {} on {}: {}kg × {} (1RM: {}kg)",
                     userId, exerciseName, weightKg, reps, estimated1rm);
-            return true;
+            return exceedsHistoricalBest(userId, exerciseId, estimated1rm);
         }
+    }
+
+    private boolean exceedsHistoricalBest(UUID userId, UUID exerciseId, BigDecimal estimate) {
+        return historical.baseline(userId, exerciseId, false)
+                .map(r -> estimate.compareTo(com.wellfitness.features.workout.history.HistoricalPerformanceService
+                        .estimated1rm(r.getWeightKg(), r.getReps())) > 0).orElse(true);
     }
 }
