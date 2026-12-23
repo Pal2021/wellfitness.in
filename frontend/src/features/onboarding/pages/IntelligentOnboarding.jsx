@@ -37,6 +37,7 @@ import {
   LOCATION_EQUIPMENT,
   EXPERIENCE_GUIDANCE,
   nutritionAutofill,
+  missingNutritionInputs,
   nutritionUnavailableMessage,
   GOALS,
   WEEK,
@@ -155,6 +156,8 @@ export default function IntelligentOnboarding() {
   const [explanation, setExplanation] = useState("");
   const [aiError, setAiError] = useState("");
   const [suggesting, setSuggesting] = useState(false);
+  const [nutritionSetup, setNutritionSetup] = useState(false);
+  const nutritionSetupRef = useRef(null);
   const pending = useRef(false);
   const activation = useRef(null);
   const previewInput = useRef("");
@@ -209,6 +212,12 @@ export default function IntelligentOnboarding() {
     titleRef.current?.focus();
   }, [step]);
   useEffect(() => {
+    if (nutritionSetup) {
+      nutritionSetupRef.current?.focus();
+      nutritionSetupRef.current?.scrollIntoView({ block: "start" });
+    }
+  }, [nutritionSetup]);
+  useEffect(() => {
     const viewport = window.visualViewport;
     if (!viewport) return;
     let frame;
@@ -243,7 +252,11 @@ export default function IntelligentOnboarding() {
         ? form[key].filter((item) => item !== value)
         : [...form[key], value],
     );
-  const generate = async (nextForm = form, destinationStep = 6) => {
+  const generate = async (
+    nextForm = form,
+    destinationStep = 6,
+    allowUnsetNutrition = false,
+  ) => {
     if (pending.current) return;
     if (nextForm.mode === "AI_ENHANCED" && !aiAvailable) {
       setStep(5);
@@ -259,6 +272,20 @@ export default function IntelligentOnboarding() {
         setError(invalid);
         return;
       }
+    }
+    if (
+      destinationStep === 6 &&
+      !allowUnsetNutrition &&
+      !keepTargets &&
+      !targetsEdited.current &&
+      missingNutritionInputs(nextForm).length
+    ) {
+      setNutritionSetup(true);
+      setStep(5);
+      setError(
+        "Complete the nutrition details below to calculate calories, protein, carbs and fat, or preview without calculated targets.",
+      );
+      return;
     }
     const fingerprint = JSON.stringify(planPayload(nextForm));
     if (preview && previewInput.current === fingerprint) {
@@ -523,6 +550,36 @@ export default function IntelligentOnboarding() {
   const renderedTargets = keepTargets
     ? current?.currentTargets || targets
     : targets;
+  const equationInput = () => (
+    <Select
+      title="Metabolic equation input (optional)"
+      value={form.metabolicSex}
+      onChange={(value) => set("metabolicSex", value)}
+      options={[
+        ["UNSPECIFIED", "Skip / prefer not to provide"],
+        ["FEMALE", "Female equation"],
+        ["MALE", "Male equation"],
+      ]}
+      hint="Needed for calculated nutrition targets, not gender identity. You can skip and use manual targets instead."
+    />
+  );
+  const healthScreening = () => (
+    <Select
+      title="Specialized guidance (optional)"
+      value={form.specialContext}
+      onChange={(value) => set("specialContext", value)}
+      options={[
+        ["UNSPECIFIED", "Skip / prefer not to answer"],
+        ["NONE_REPORTED", "None of these apply to me"],
+        ["PREGNANT_OR_BREASTFEEDING", "Pregnant or breastfeeding"],
+        [
+          "MEDICAL_GUIDANCE",
+          "A medical condition or eating-disorder history needs specialist guidance",
+        ],
+      ]}
+      hint="Needed for calculated targets. Skipping or reporting a relevant condition withholds generic recommendations; manual tracking remains available."
+    />
+  );
 
   return (
     <main className="bg-canvas text-ink">
@@ -674,17 +731,7 @@ export default function IntelligentOnboarding() {
                       )}
                       {weightField("weightKg")}
                     </div>
-                    <Select
-                      title="Metabolic equation input (optional)"
-                      value={form.metabolicSex}
-                      onChange={(value) => set("metabolicSex", value)}
-                      options={[
-                        ["UNSPECIFIED", "Skip / prefer not to provide"],
-                        ["FEMALE", "Female equation"],
-                        ["MALE", "Male equation"],
-                      ]}
-                      hint="Used for energy estimates, not gender identity. Skip to set nutrition targets manually."
-                    />
+                    {equationInput()}
                   </>
                 )}
                 {step === 1 && (
@@ -1102,24 +1149,7 @@ export default function IntelligentOnboarding() {
                         placeholder="Leave blank or describe needs to discuss with a professional"
                       />
                     </Field>
-                    <Select
-                      title="Specialized guidance (optional)"
-                      value={form.specialContext}
-                      onChange={(value) => set("specialContext", value)}
-                      options={[
-                        ["UNSPECIFIED", "Skip / prefer not to answer"],
-                        ["NONE_REPORTED", "None of these apply to me"],
-                        [
-                          "PREGNANT_OR_BREASTFEEDING",
-                          "Pregnant or breastfeeding",
-                        ],
-                        [
-                          "MEDICAL_GUIDANCE",
-                          "A medical condition or eating-disorder history needs specialist guidance",
-                        ],
-                      ]}
-                      hint="Skipping this screening or reporting a relevant condition withholds generic recommendations. Manual tracking remains available."
-                    />
+                    {healthScreening()}
                   </>
                 )}
                 {step === 5 && (
@@ -1184,6 +1214,33 @@ export default function IntelligentOnboarding() {
                         </span>
                       </label>
                     ))}
+                    {nutritionSetup && form.mode !== "MANUAL" && !keepTargets && (
+                      <section
+                        aria-labelledby="nutrition-setup-title"
+                        className="space-y-4 rounded-xl bg-panel p-4"
+                      >
+                        <h2
+                          ref={nutritionSetupRef}
+                          id="nutrition-setup-title"
+                          tabIndex={-1}
+                          className="text-base font-semibold"
+                        >
+                          Complete nutrition details
+                        </h2>
+                        <p className="text-sm leading-5 text-muted">
+                          Complete these answers to calculate daily targets from your profile, goal and activity level. Some answers require specialist guidance instead.
+                        </p>
+                        {equationInput()}
+                        {healthScreening()}
+                        <button
+                          type="button"
+                          className="app-button app-button--ghost"
+                          onClick={() => generate(form, 6, true)}
+                        >
+                          Preview without calculated nutrition
+                        </button>
+                      </section>
+                    )}
                     {aiError && (
                       <div
                         role="alert"

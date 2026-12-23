@@ -168,7 +168,7 @@ mixed sessions reserve time for user-chosen movement.
 ### Optional AI availability
 
 AI planning is enabled when provider configuration is usable. The existing global
-and plan flags default to `true`; the other AI tools remain opt-in. Configure the
+and individual feature flags default to `true`. Configure the
 backend environment or copy `backend/.env.example` to the ignored `backend/.env`:
 
 ```env
@@ -176,9 +176,9 @@ AZURE_OPENAI_ENDPOINT=https://YOUR-RESOURCE.openai.azure.com
 AZURE_OPENAI_DEPLOYMENT=YOUR-DEPLOYMENT
 AZURE_OPENAI_API_KEY=YOUR-API-KEY
 AI_ENABLED=true
-AI_COACH_ENABLED=false
-AI_NUTRITION_ESTIMATION_ENABLED=false
-AI_MEAL_SUGGESTIONS_ENABLED=false
+AI_COACH_ENABLED=true
+AI_NUTRITION_ESTIMATION_ENABLED=true
+AI_MEAL_SUGGESTIONS_ENABLED=true
 AI_PLAN_ENHANCEMENT_ENABLED=true
 ```
 
@@ -189,9 +189,8 @@ network/key validity is confirmed by the request and existing error recovery.
 Restart the backend after changing settings, then reload the frontend. Check the
 public `GET /api/features`: `planEnhancement: true` enables the onboarding AI option.
 To disable planning only, set `AI_PLAN_ENHANCEMENT_ENABLED=false`; to disable all AI,
-set `AI_ENABLED=false`. No frontend change is needed. Set `AI_COACH_ENABLED=true`
-separately for the Coach tab; nutrition estimation and meal suggestions have their
-own switches shown above. Docker Compose reads these settings from the launching
+set `AI_ENABLED=false`. No frontend change is needed. Individual tools can still
+be disabled explicitly with their switches shown above. Docker Compose reads these settings from the launching
 environment/root `.env`; local Spring Boot reads `backend/.env`. Credentials never
 belong in a `VITE_` variable. Production no longer requires AI credentials when AI
 is disabled.

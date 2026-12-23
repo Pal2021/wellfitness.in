@@ -122,6 +122,18 @@ Tool limitation resolved for this task: native/browser tool entry points rejecte
 
 Remaining limits: live Spring Boot mutations and live AI-provider responses were not exercised; fixture checks validate frontend behavior rather than server persistence. Onboarding's automatic target-generation flow was outside scope and unchanged. Real phone keyboards, hardware assistive technology and full screen-reader behavior were not tested. The legacy smoke suite still requires missing Vitest/Testing Library dependencies. Charts intentionally cover only the selected day's available data. Previous visual approvals remain outstanding.
 
+## Onboarding nutrition autofill correction — 2026-12-23
+
+Fix prepared on `main` after the redesign merge. AI-powered and Smart previews now request skipped equation/screening answers on the planning-method step before presenting unset nutrition targets. Completing the answers uses the existing server preview to fill calories, protein, carbs and fat. Explicit preview without calculated targets, Manual Setup, saved targets, manual overrides and specialist-guidance withholding remain supported. No calculation, API or dependency changes.
+
+Changed: `frontend/src/features/onboarding/pages/IntelligentOnboarding.jsx`, `planningForm.js`, `planningForm.test.js`, `frontend/scripts/verify_planning.py`, this document.
+
+Validation: lint, production build, 41 Node tests, 19 backend planning tests (offline Gradle; isolated H2), and `git diff --check` passed. Focused browser checks: 33 passed, zero page errors; Smart/dark and AI/light, 320/390/768/1440px, all four calculated fields, missing-answer recovery, explicit skipping, manual setup, edited-target activation, saved-target retention and specialist-guidance behavior. Browser API requests were fixtures; live account data and AI providers were not exercised. The broader legacy browser script stops at its outdated Progress-tab assertion; its old Nutrition progressbar selector is also obsolete. Product navigation was not changed to satisfy these old assertions.
+
+Repeat focused browser validation from `frontend`: `python scripts/verify_planning.py --nutrition-only --base http://127.0.0.1:5174 --output "$env:TEMP\wellfitness-nutrition-autofill"` with Vite running on that origin. Artifacts are outside tracked files; preview and populated-review captures cover both themes.
+
+AI enablement follow-up: all five switches now default to enabled consistently across Spring configuration, Compose and the environment example; README updated. Explicit opt-outs and provider readiness checks remain supported. Six AI configuration/behavior tests passed, including actual application defaults, feature opt-out and missing-key availability. The local backend lacks its Azure API key; the user will supply it later. Production `/api/features` returned all five flags enabled before this rollout, so no production secret changes are needed. The user explicitly authorized publishing these fixes to `main` for production testing. Existing old-UI backup remains untouched.
+
 ## Phase 7 - Progress and History
 
 Implemented on `redesign/apple-fitness-ui`, uncommitted, awaiting visual review. Phase 6 status and both project documents were read before editing. Earlier uncommitted work and outstanding visual approvals were preserved. No backend, API, authentication, guest preview, route, dependency, commit, push or deployment changes.

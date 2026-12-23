@@ -7,8 +7,11 @@ from playwright.sync_api import sync_playwright, expect
 
 parser=argparse.ArgumentParser()
 parser.add_argument('--base',default='http://127.0.0.1:5173')
-BASE=parser.parse_args().base
-OUT=Path(__file__).resolve().parents[1]/'artifacts'/'planning'
+parser.add_argument('--output',help='Optional artifact directory, outside tracked files for local runs')
+parser.add_argument('--nutrition-only',action='store_true',help='Run the focused onboarding nutrition regression checks')
+args=parser.parse_args()
+BASE=args.base
+OUT=Path(args.output) if args.output else Path(__file__).resolve().parents[1]/'artifacts'/'planning'
 OUT.mkdir(parents=True,exist_ok=True)
 WEEK=['MON','TUE','WED','THU','FRI','SAT','SUN']
 TEMPLATE='11111111-1111-1111-1111-111111111111'
@@ -133,7 +136,67 @@ def continue_to_review(page,mode='SMART',expect_review=True,equation='MALE',scre
     expect(page.get_by_role('heading',name='Choose your planning method',exact=True)).to_be_visible()
     page.locator(f'input[name="planningMethod"][value="{mode}"]').check()
     page.get_by_role('button',name='Preview my plan',exact=True).click()
+    if expect_review and mode!='MANUAL' and (screening=='UNSPECIFIED' or (equation=='UNSPECIFIED' and screening=='NONE_REPORTED')):
+        expect(page.get_by_role('heading',name='Complete nutrition details',exact=True)).to_be_visible()
+        page.get_by_role('button',name='Preview without calculated nutrition',exact=True).click()
     if expect_review: expect(page.get_by_role('heading',name='Review your plan',exact=True)).to_be_visible()
+
+def verify_nutrition_autofill(page):
+    for mode,theme in [('SMART','dark'),('AI_ENHANCED','light')]:
+        state.update(preferences=None,targets=None,split=None,activated=False,ai_enabled=True,ai_result='success',fail_activation=False)
+        page.goto(BASE+'/onboarding',wait_until='networkidle')
+        page.evaluate('(theme)=>localStorage.setItem("wellfitness-theme",theme)',theme)
+        page.reload(wait_until='networkidle')
+        before=len(writes)
+        continue_to_review(page,mode,False,equation='UNSPECIFIED',screening='UNSPECIFIED')
+        expect(page.get_by_role('heading',name='Complete nutrition details',exact=True)).to_be_visible()
+        check(not any(write['path'] in ['/planning/preview','/planning/enhance','/planning/activate'] for write in writes[before:]),f'{mode} requests missing nutrition answers before generating or saving a plan')
+        responsive(page,mode+' nutrition details')
+        mark(page)
+        page.get_by_role('heading',name='Complete nutrition details',exact=True).evaluate('element=>element.scrollIntoView({block:"start"})')
+        page.screenshot(path=str(OUT/f'nutrition-details-{mode}-{theme}.png'),full_page=True,animations='disabled')
+        choose(page,'Metabolic equation input (optional)','FEMALE')
+        page.get_by_role('button',name='Preview my plan',exact=True).click()
+        expect(page.get_by_role('heading',name='Complete nutrition details',exact=True)).to_be_visible()
+        choose(page,'Specialized guidance (optional)','NONE_REPORTED')
+        page.get_by_role('button',name='Preview my plan',exact=True).click()
+        expect(page.get_by_role('heading',name='Review your plan',exact=True)).to_be_visible()
+        for title,value in [('Calories (kcal)','2100'),('Protein (g)','150'),('Carbs (g)','240'),('Fat (g)','60')]:
+            expect(page.get_by_label(title,exact=True)).to_have_value(value)
+        request=[write['body'] for write in writes if write['path']=='/planning/preview'][-1]
+        check(request['mode']==mode and request['metabolicSex']=='FEMALE' and request['specialContext']=='NONE_REPORTED' and request['dietaryPreferences']=='Vegetarian',f'{mode} fills all four server-derived targets with the completed profile and preferences')
+        responsive(page,mode+' populated review')
+        page.get_by_role('heading',name='Daily nutrition targets',exact=True).evaluate('element=>element.scrollIntoView({block:"start"})')
+        page.screenshot(path=str(OUT/f'nutrition-review-{mode}-{theme}.png'),full_page=True,animations='disabled')
+        page.get_by_role('button',name='Edit targets',exact=True).click()
+        page.get_by_label('Calories (kcal)',exact=True).fill('2000')
+        page.get_by_label('Carbs (g)',exact=True).fill('215')
+        page.get_by_role('button',name='Edit goal',exact=True).click()
+        choose(page,'Fitness goal','GET_STRONGER')
+        for _ in range(4): page.get_by_role('button',name='Continue',exact=True).click()
+        page.get_by_role('button',name='Preview my plan',exact=True).click()
+        expect(page.get_by_label('Calories (kcal)',exact=True)).to_have_value('2000')
+        expect(page.get_by_label('Carbs (g)',exact=True)).to_have_value('215')
+        page.get_by_role('button',name='Activate my plan',exact=True).click()
+        page.wait_for_url('**/dashboard')
+        check(state['targets']['calories']==2000 and state['targets']['carbsGrams']==215,f'{mode} preserves and submits explicitly edited targets across recalculation')
+        page.goto(BASE+'/onboarding',wait_until='networkidle')
+        continue_to_review(page,mode)
+        expect(page.get_by_label('Keep current nutrition targets',exact=True)).to_be_checked()
+        expect(page.get_by_label('Calories (kcal)',exact=True)).to_have_value('2000')
+        expect(page.get_by_label('Calories (kcal)',exact=True)).to_be_disabled()
+        checks.append(mode+' preserves existing saved targets by default')
+    for mode in ['SMART','AI_ENHANCED','MANUAL']:
+        state.update(preferences=None,targets=None,split=None,activated=False)
+        page.goto(BASE+'/onboarding',wait_until='networkidle')
+        continue_to_review(page,mode,equation='UNSPECIFIED',screening='UNSPECIFIED')
+        expect(page.get_by_label('Calories (kcal)',exact=True)).to_have_value('')
+        checks.append(mode+' allows explicit skipping or manual setup without invented targets')
+    state.update(preferences=None,targets=None,split=None,activated=False)
+    page.goto(BASE+'/onboarding',wait_until='networkidle')
+    continue_to_review(page,screening='MEDICAL_GUIDANCE')
+    expect(page.get_by_label('Calories (kcal)',exact=True)).to_have_value('')
+    checks.append('Specialist-guidance answers continue to withhold automatic targets')
 
 with sync_playwright() as runtime:
     browser=runtime.chromium.launch(headless=True)
@@ -144,6 +207,13 @@ with sync_playwright() as runtime:
     page.add_init_script("localStorage.setItem('authToken','isolated-planning-fixture');")
     page.on('pageerror',lambda error:errors.append(str(error)))
     page.goto(BASE+'/onboarding',wait_until='networkidle')
+    if args.nutrition_only:
+        verify_nutrition_autofill(page)
+        check(not errors,'No JavaScript page errors')
+        browser.close()
+        (OUT/'browser-results.json').write_text(json.dumps({'passed':len(checks),'checks':checks,'pageErrors':errors,'scope':'Isolated API fixtures; backend calculations covered separately by Java tests.'},indent=2))
+        print(json.dumps({'passed':len(checks),'pageErrors':errors}))
+        raise SystemExit(0)
     page.get_by_role('button',name='Continue',exact=True).click()
     expect(page.get_by_label('Age (years)',exact=True)).to_have_attribute('aria-invalid','true')
     expect(page.get_by_role('alert')).to_contain_text('Required.')
@@ -336,7 +406,7 @@ with sync_playwright() as runtime:
     page.get_by_role('button',name='Activate my plan',exact=True).click()
     page.wait_for_url('**/dashboard')
     check(state['preferences']['mode']=='MANUAL' and state['targets']['calories']==2100,'Manual Setup explicitly approves and activates selected targets')
-    # Missing optional calculation inputs produce recovery guidance, never invented values.
+    # Missing optional calculation inputs can still be explicitly skipped.
     state.update(preferences=None,targets=None,split=None,activated=False)
     page.goto(BASE+'/onboarding',wait_until='networkidle')
     continue_to_review(page,equation='UNSPECIFIED')

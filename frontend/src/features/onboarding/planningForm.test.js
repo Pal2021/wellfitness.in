@@ -6,6 +6,7 @@ import {
   planPayload,
   stepError,
   nutritionAutofill,
+  missingNutritionInputs,
   nutritionUnavailableMessage,
   EXPERIENCE_GUIDANCE,
 } from "./planningForm.js";
@@ -100,4 +101,17 @@ test("missing estimates explain skipped inputs and manual setup without fabricat
   assert.ok(EXPERIENCE_GUIDANCE.BEGINNER.frequency.includes("2–3"));
   assert.ok(EXPERIENCE_GUIDANCE.INTERMEDIATE.preference.includes("gradually"));
   assert.ok(EXPERIENCE_GUIDANCE.ADVANCED.frequency.includes("recovery"));
+});
+test("automatic plans request missing calculation answers without assuming them", () => {
+  for (const mode of ["SMART", "AI_ENHANCED"]) {
+    const form = { ...initialPreferences(), mode };
+    assert.deepEqual(missingNutritionInputs(form), ["specialContext", "metabolicSex"]);
+    assert.deepEqual(missingNutritionInputs({ ...form, metabolicSex: "FEMALE" }), ["specialContext"]);
+    assert.deepEqual(missingNutritionInputs({ ...form, specialContext: "NONE_REPORTED" }), ["metabolicSex"]);
+    assert.deepEqual(missingNutritionInputs({ ...form, specialContext: "NONE_REPORTED", metabolicSex: "MALE" }), []);
+    // An equation answer cannot make a specialist-guidance case eligible.
+    assert.deepEqual(missingNutritionInputs({ ...form, specialContext: "MEDICAL_GUIDANCE" }), []);
+    assert.deepEqual(missingNutritionInputs({ ...form, specialContext: "PREGNANT_OR_BREASTFEEDING" }), []);
+  }
+  assert.deepEqual(missingNutritionInputs(initialPreferences({}, { mode: "MANUAL" })), []);
 });
