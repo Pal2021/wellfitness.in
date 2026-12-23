@@ -27,6 +27,17 @@ export function nutritionAutofill(preview, existingTargets, manuallyEdited) {
   if (manuallyEdited) return null;
   return preview.nutrition || existingTargets || emptyNutritionTargets();
 }
+export function missingNutritionInputs(form) {
+  if (form.mode === "MANUAL") return [];
+  const missing = [];
+  if (form.specialContext === "UNSPECIFIED") missing.push("specialContext");
+  if (
+    ["UNSPECIFIED", "NONE_REPORTED"].includes(form.specialContext) &&
+    form.metabolicSex === "UNSPECIFIED"
+  )
+    missing.push("metabolicSex");
+  return missing;
+}
 export function nutritionUnavailableMessage(form, preview) {
   if (preview.nutrition) return "";
   if (form.mode === "MANUAL")
