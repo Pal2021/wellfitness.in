@@ -47,6 +47,12 @@ public class DietController {
         return ResponseEntity.ok(ApiResponse.success(dietService.getDay(user.getId(), date)));
     }
 
+    @GetMapping("/recent-entries")
+    public ResponseEntity<ApiResponse<java.util.List<MealEntryResponse>>> getRecentEntries(
+            @AuthenticationPrincipal User user) {
+        return ResponseEntity.ok(ApiResponse.success(dietService.getRecentEntries(user.getId())));
+    }
+
     @PostMapping("/entries")
     public ResponseEntity<ApiResponse<MealEntryResponse>> addEntry(
             @AuthenticationPrincipal User user, @Valid @RequestBody MealEntryRequest request) {

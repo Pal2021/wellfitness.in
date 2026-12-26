@@ -87,4 +87,23 @@ class DietPersistenceTest {
         mealEntries.flush();
         assertThat(service.getDay(owner, today).entries()).isEmpty();
     }
+
+    @Test
+    void recentMealsAreLimitedSortedAndScopedToTheirOwner() {
+        DietService service = new DietService(mealEntries, nutritionTargets);
+        UUID owner = UUID.randomUUID();
+        LocalDate date = LocalDate.of(2026, 12, 20);
+        service.addEntry(owner, new MealEntryRequest(date.minusDays(1), MealType.BREAKFAST, "Oats", "1 bowl", 300,
+                new BigDecimal("12"), new BigDecimal("45"), new BigDecimal("7"), null));
+        service.addEntry(owner, new MealEntryRequest(date, MealType.LUNCH, "Dal", "1 bowl", 420,
+                new BigDecimal("20"), new BigDecimal("55"), new BigDecimal("12"), null));
+        service.addEntry(UUID.randomUUID(), new MealEntryRequest(date, MealType.DINNER, "Other user's food", null, 1,
+                null, null, null, null));
+
+        var recent = service.getRecentEntries(owner);
+
+        assertThat(recent).extracting("foodName").containsExactly("Dal", "Oats");
+        assertThat(recent.get(0).calories()).isEqualTo(420);
+        assertThat(recent.get(0).proteinGrams()).isEqualByComparingTo("20");
+    }
 }

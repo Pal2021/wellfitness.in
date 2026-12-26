@@ -115,6 +115,14 @@
 .nutrition-destructive { min-height: 44px; display: inline-flex; gap: 8px; align-items: center; color: var(--color-error); font-size: 15px; font-weight: 500; }
 .nutrition-delete-confirm { padding: 12px; border-radius: 12px; background: var(--color-surface); display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-size: 15px; }
 .nutrition-sheet-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding-top: 4px; }
+.nutrition-recent-meals { margin-top: 16px; padding: 16px; border-radius: 20px; background: var(--color-surface); }
+.nutrition-recent-meals > header { margin-bottom: 8px; }
+.nutrition-recent-meals h3 { font-size: 17px; line-height: 22px; font-weight: 600; }
+.nutrition-recent-meals ul { list-style: none; margin: 0; padding: 0; }
+.nutrition-recent-meals li { display: flex; align-items: center; gap: 12px; padding-block: 12px; border-top: 1px solid var(--color-separator); }
+.nutrition-recent-meals li > div { display: grid; gap: 3px; flex: 1; min-width: 0; }
+.nutrition-recent-meals li strong { font-size: 15px; }
+.nutrition-recent-meals li small { color: var(--color-text-secondary); font-size: 12px; }
 @keyframes nutrition-sheet-in { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
 @media (min-width:768px) { .nutrition-page { padding-inline: 24px; } .nutrition-date { max-width: 460px; margin-bottom: 24px; } .nutrition-overview { display: grid; grid-template-columns: 1fr 1.3fr; gap: 12px; } .nutrition-macros { margin-top: 0; gap: 12px; } .nutrition-macro { display: flex; flex-direction: column; padding: 16px; } .nutrition-macro-value { margin-top: auto; padding-top: 24px; font-size: 32px; line-height: 38px; } .nutrition-macro h3 { flex-wrap: wrap; font-size: 15px; line-height: 20px; } .nutrition-diary-layout { grid-template-columns: minmax(0,1.2fr) minmax(0,1fr); gap: 24px; align-items: start; } .nutrition-sheet-backdrop { align-items: center; padding: 24px; } .nutrition-sheet { border-radius: 24px; padding: 24px; } }
 @media (min-width:1024px) { .nutrition-page { padding-inline: 32px; } }

@@ -21,6 +21,12 @@ function chooseDay(days, selectedId) {
     || days[0])?.id || '';
 }
 
+function trainingDayName(day) {
+  return day?.label?.trim() || (day?.dayOfWeek
+    ? day.dayOfWeek[0] + day.dayOfWeek.slice(1).toLowerCase()
+    : day?.isRestDay ? 'Rest' : 'Workout');
+}
+
 export default function SplitScreen() {
   const navigate = useNavigate();
   const [activeSplit, setActiveSplit] = useState(null);
@@ -88,10 +94,10 @@ export default function SplitScreen() {
       <section className="split-plan-header"><div><span className="split-active"><Check size={13} aria-hidden="true" /> Active Plan</span><h2>{activeSplit.name || 'Custom Split'}</h2><p>{workoutDays} training days · {days.length - workoutDays} rest days</p></div><button type="button" className="training-icon-button" onClick={() => setShowChangeModal(true)} aria-label="Change training split"><Repeat2 size={21} /></button></section>
       {days.length === 0 ? <div className="training-empty"><p>This plan has no days yet.</p><button type="button" onClick={() => setShowChangeModal(true)} className="app-button app-button--secondary">Choose a template</button></div> : <>
         <section className="training-section"><div className="training-section__heading"><h2>Your Week</h2><span className="training-caption">Choose a day</span></div>
-          <div className="split-day-selector" aria-label="Choose training day">{days.map((day, index) => <button key={day.id || index} type="button" onClick={() => setSelectedDayId(day.id)} aria-pressed={day.id === currentDay?.id} aria-label={`${day.dayOfWeek}: ${day.label || (day.isRestDay ? 'Rest' : 'Workout')}`}><small>{day.dayOfWeek?.slice(0,1) + day.dayOfWeek?.slice(1).toLowerCase()}</small><span>{day.isRestDay ? <Moon size={17} aria-hidden="true" /> : index + 1}</span><strong>{day.label || (day.isRestDay ? 'Rest' : 'Workout')}</strong></button>)}</div>
+          <div className="split-day-selector" aria-label="Choose training day">{days.map((day, index) => <button key={day.id || index} type="button" onClick={() => setSelectedDayId(day.id)} aria-pressed={day.id === currentDay?.id} aria-label={`${day.dayOfWeek}: ${trainingDayName(day)}`}><small>{day.dayOfWeek?.slice(0,1) + day.dayOfWeek?.slice(1).toLowerCase()}</small><span>{day.isRestDay ? <Moon size={17} aria-hidden="true" /> : index + 1}</span><strong>{trainingDayName(day)}</strong></button>)}</div>
         </section>
         {currentDay && <div className="split-workspace"><div>
-          {currentDay.isRestDay ? <section className="training-surface training-rest"><Moon size={30} aria-hidden="true" /><h2>Rest & Recover</h2><p>Give your body time to recover.</p>{activeWorkout && <button type="button" onClick={() => navigate('/workout/log')} className="app-button app-button--secondary">Resume active workout</button>}</section> : <TrainingHero title={currentDay.label || 'Workout day'} planName={activeSplit.name} status={activeWorkout ? 'Workout in progress' : currentDay.dayOfWeek} detail={`${exercises.length} exercises · ${plannedSets} planned sets${currentDay.muscleGroups ? ` · ${currentDay.muscleGroups}` : ''}`} action={activeWorkout ? { path: startPath, label: 'Resume workout', kind: 'start' } : exercises.length ? { path: startPath, label: 'Start this workout', kind: 'start' } : { onClick: () => setShowAddExerciseModal(true), label: 'Add exercises to this day', kind: 'edit' }} emptyAction={!activeWorkout && !exercises.length ? { path: startPath, label: 'Start an empty session' } : undefined} />}
+          {currentDay.isRestDay ? <section className="training-surface training-rest"><Moon size={30} aria-hidden="true" /><h2>Rest & Recover</h2><p>Give your body time to recover.</p>{activeWorkout && <button type="button" onClick={() => navigate('/workout/log')} className="app-button app-button--secondary">Resume active workout</button>}</section> : <TrainingHero title={trainingDayName(currentDay)} planName={activeSplit.name} status={activeWorkout ? 'Workout in progress' : currentDay.dayOfWeek} detail={`${exercises.length} exercises · ${plannedSets} planned sets${currentDay.muscleGroups ? ` · ${currentDay.muscleGroups}` : ''}`} action={activeWorkout ? { path: startPath, label: 'Resume workout', kind: 'start' } : exercises.length ? { path: startPath, label: 'Start this workout', kind: 'start' } : { onClick: () => setShowAddExerciseModal(true), label: 'Add exercises to this day', kind: 'edit' }} emptyAction={!activeWorkout && !exercises.length ? { path: startPath, label: 'Start an empty session' } : undefined} />}
           {activeWorkout && activeWorkout.splitDayId !== currentDay.id && <p className="training-caption split-session-note">Another workout is in progress. Resume it before starting this day.</p>}
           <div className="training-rest-timer"><SplitRestTimer /></div>
         </div>

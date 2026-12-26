@@ -153,6 +153,12 @@
 .account-menu > :is(a, button):hover {
   background: var(--color-bg-elevated);
 }
+.account-install-help {
+  padding: 4px 12px 8px 42px;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  line-height: 1.45;
+}
 .account-menu .account-menu__logout {
   color: var(--color-error);
   border-top: 1px solid var(--color-border);

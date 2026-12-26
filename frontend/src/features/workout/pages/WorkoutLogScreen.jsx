@@ -29,6 +29,8 @@ export default function WorkoutLogScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [session, setSession] = useState(null);
+  const [elapsedBase, setElapsedBase] = useState(null);
+  const [elapsedAnchor, setElapsedAnchor] = useState(Date.now());
   const [split, setSplit] = useState(null);
   const [library, setLibrary] = useState([]);
   const [loggedSets, setLoggedSets] = useState([]);
@@ -48,6 +50,7 @@ export default function WorkoutLogScreen() {
   const [currentExerciseId, setCurrentExerciseId] = useState('');
   const [showExerciseList, setShowExerciseList] = useState(false);
   const [finishOpen, setFinishOpen] = useState(false);
+  const [startOpen, setStartOpen] = useState(false);
   const [completedSummary, setCompletedSummary] = useState(null);
   const [drafts, setDrafts] = useState({});
   const [restDuration, setRestDuration] = useState(() => {
@@ -82,8 +85,12 @@ export default function WorkoutLogScreen() {
           ? (await getWorkoutSets(active.id)).data?.data || []
           : [];
         if (cancelled) return;
+        const receivedAt = Date.now();
         setSession(active);
-        setNow(Date.now());
+        setNow(receivedAt);
+        setElapsedBase(active && Number.isFinite(Number(active.elapsedSeconds))
+          ? Number(active.elapsedSeconds) : active ? elapsedSeconds(active.startTime, receivedAt) : null);
+        setElapsedAnchor(receivedAt);
         if (active) {
           setCurrentExerciseId(readStored(`workout_current_${active.id}`, ''));
           setRestSpan(Number(readStored(`workout_rest_span_${active.id}`, REST_SECONDS)) || REST_SECONDS);
@@ -204,7 +211,7 @@ export default function WorkoutLogScreen() {
     .slice(0, 12);
   const totalVolume = trainingVolume(loggedSets);
   const workoutProgress = getWorkoutProgress(trackedExercises, loggedSets);
-  const elapsed = session ? elapsedSeconds(session.startTime, now) : 0;
+  const elapsed = session ? Math.min(10800, (elapsedBase ?? elapsedSeconds(session.startTime, now)) + Math.floor(Math.max(0, now - elapsedAnchor) / 1000)) : 0;
   const restRemaining = remainingSeconds(restUntil, now);
   const currentIndex = Math.max(0, trackedExercises.findIndex((exercise) => exercise.id === currentExerciseId));
   const currentExercise = trackedExercises[currentIndex];
@@ -243,7 +250,10 @@ export default function WorkoutLogScreen() {
       if (!started?.id)
         throw new Error("The workout did not start. Please try again.");
       setSession(started);
-      setNow(Date.now());
+      const startedAt = Date.now();
+      setElapsedBase(Number.isFinite(Number(started.elapsedSeconds)) ? Number(started.elapsedSeconds) : 0);
+      setElapsedAnchor(startedAt);
+      setNow(startedAt);
       setLoggedSets([]);
       setSelectedExerciseIds((current) => [
         ...new Set([
@@ -257,6 +267,10 @@ export default function WorkoutLogScreen() {
         const active = (await getActiveWorkout()).data?.data;
         if (active) {
           setSession(active);
+          const startedAt = Date.now();
+          setElapsedBase(Number.isFinite(Number(active.elapsedSeconds)) ? Number(active.elapsedSeconds) : elapsedSeconds(active.startTime, startedAt));
+          setElapsedAnchor(startedAt);
+          setNow(startedAt);
           setLoggedSets((await getWorkoutSets(active.id)).data?.data || []);
           setSelectedDayId(active.splitDayId || "");
         } else {
@@ -364,7 +378,7 @@ export default function WorkoutLogScreen() {
     <header className="session-header"><button type="button" className="session-icon-button" aria-label={session ? 'Minimize workout, keep session active' : 'Back to Workout'} onClick={() => navigate('/workout')}><ChevronDown size={23} /></button><h1>{session ? session.splitDayLabel || 'Freestyle Workout' : 'Start Workout'}</h1>{session ? <button type="button" className="session-finish" disabled={busy || savingExerciseId !== null} onClick={() => { setError(''); setFinishOpen(true); }}>{busy ? 'Saving...' : 'Finish'}</button> : <span />}</header>
     {error && <div role="alert" className="session-error">{error}{!session && <button type="button" className="session-add-exercise" onClick={() => setReloadKey((value) => value + 1)}>Try again</button>}</div>}
     {loading && !session && <p role="status" className="session-note">Loading workout...</p>}
-    {!loading && !session && library.length > 0 && <section className="session-setup"><Dumbbell size={32} aria-hidden="true" /><h2>Make this session yours.</h2><p>Choose your training day or start freestyle.</p><label htmlFor="training-day">Training day<select id="training-day" value={selectedDayId} onChange={(event) => setSelectedDayId(event.target.value)}><option value="">Freestyle workout</option>{split?.days?.filter((day) => !day.isRestDay).map((day) => <option key={day.id} value={day.id}>{day.label} / {day.dayOfWeek}</option>)}</select></label><p>{selectedDay ? `${planned.length} scheduled exercises` : 'Add exercises after starting'}</p><button type="button" onClick={handleStart} disabled={busy} className="app-button app-button--primary">{busy ? 'Starting...' : 'Start session'}</button></section>}
+    {!loading && !session && library.length > 0 && <section className="session-setup"><Dumbbell size={32} aria-hidden="true" /><h2>Make this session yours.</h2><p>Choose your training day or start freestyle.</p><label htmlFor="training-day">Training day<select id="training-day" value={selectedDayId} onChange={(event) => setSelectedDayId(event.target.value)}><option value="">Freestyle workout</option>{split?.days?.filter((day) => !day.isRestDay).map((day) => <option key={day.id} value={day.id}>{day.label?.trim() || day.dayOfWeek}</option>)}</select></label><p>{selectedDay ? `${planned.length} scheduled exercises` : 'Add exercises after starting'}</p><button type="button" onClick={() => setStartOpen(true)} disabled={busy} className="app-button app-button--primary">{busy ? 'Starting...' : 'Start session'}</button></section>}
     {session && <>
       <section className="session-metrics" aria-label="Live workout metrics"><div><p className="session-kicker">Elapsed time</p><strong className={`session-elapsed${elapsed >= 3600 ? " session-elapsed--hours" : ""}`} role="timer" aria-live="off">{formatClock(elapsed)}</strong></div><dl><div><dt>Sets completed</dt><dd>{loggedSets.filter((set) => set.completed !== false).length}</dd></div><div><dt>Training volume</dt><dd>{measurements.weight(totalVolume).toLocaleString(undefined, { maximumFractionDigits: 0 })}<small> {measurements.unit}</small></dd></div></dl></section>
       {prMessage && <div role="status" className="session-record"><Trophy size={21} aria-hidden="true" /><span>{prMessage}</span><button type="button" className="session-icon-button" aria-label="Dismiss record message" onClick={() => setPrMessage('')}><X size={18} /></button></div>}
@@ -375,6 +389,7 @@ export default function WorkoutLogScreen() {
     </>}
     {showPicker && <SessionDialog title="Add exercise" id="session-picker-title" onClose={() => setShowPicker(false)}><div className="session-picker-search"><Search size={18} aria-hidden="true" /><input type="search" aria-label="Search exercises to log" placeholder="Search exercises" value={exerciseSearch} onChange={(event) => setExerciseSearch(event.target.value)} /></div>{matchingExercises.map((exercise) => <button type="button" key={exercise.id} className="session-picker-row" onClick={() => { setSelectedExerciseIds((current) => [...new Set([...current, exercise.id])]); selectExercise(exercise.id); setShowPicker(false); setExerciseSearch(''); }}><ExercisePhoto exercise={exercise} thumbnail className="h-12 w-12 shrink-0 rounded-xl" /><span><strong>{exercise.name}</strong><small>{[exercise.muscleGroup, exercise.equipment].filter(Boolean).map(readable).join(' / ')}</small></span><Plus size={20} /></button>)}{matchingExercises.length === 0 && <p>No matching exercises.</p>}</SessionDialog>}
     {showExerciseList && <SessionDialog title="Your exercises" id="session-list-title" onClose={() => setShowExerciseList(false)}>{trackedExercises.map((exercise, index) => <button type="button" key={exercise.id} className="session-picker-row" aria-current={exercise.id === currentExercise?.id ? 'step' : undefined} onClick={() => { selectExercise(exercise.id); setShowExerciseList(false); }}><span className="session-set-number">{index + 1}</span><span><strong>{exercise.name}</strong><small>{getWorkoutProgress([exercise], loggedSets).completedSets} of {getWorkoutProgress([exercise], loggedSets).targetSets} sets</small></span>{getWorkoutProgress([exercise], loggedSets).percentage === 100 && <Check size={20} aria-label="Exercise complete" />}</button>)}</SessionDialog>}
+    {startOpen && <SessionDialog title="Start workout?" id="session-start-title" onClose={() => setStartOpen(false)} busy={busy}><p>{selectedDay?.label?.trim() || selectedDay?.dayOfWeek || 'Freestyle workout'} will start now. You can cancel without creating a session.</p><div className="session-dialog__actions"><button type="button" className="session-secondary" disabled={busy} onClick={() => setStartOpen(false)}>Cancel</button><button type="button" className="app-button app-button--primary" disabled={busy} aria-busy={busy || undefined} onClick={async () => { await handleStart(); setStartOpen(false); }}>{busy ? 'Starting...' : 'Start workout'}</button></div></SessionDialog>}
     {finishOpen && <SessionDialog title="Finish workout?" id="session-finish-title" onClose={() => setFinishOpen(false)} busy={busy}><p>{workoutProgress.percentage < 100 ? `${workoutProgress.completedSets} of ${workoutProgress.targetSets} planned sets are complete. You can finish now or keep training.` : 'Your planned sets are complete. Save your workout and view the summary.'}</p>{Object.values(drafts).some(Boolean) && <p className="session-note">You have unsubmitted values. Only saved sets will be included.</p>}{error && <div role="alert" className="session-error">{error}</div>}<div className="session-dialog__actions"><button type="button" className="session-secondary" disabled={busy} onClick={() => setFinishOpen(false)}>Keep training</button><button type="button" className="app-button app-button--primary" disabled={busy || savingExerciseId !== null} aria-busy={busy || undefined} onClick={handleFinish}>{busy ? 'Finishing...' : 'Finish workout'}</button></div></SessionDialog>}
   </main>;
 }

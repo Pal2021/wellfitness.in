@@ -29,18 +29,20 @@ function NumberField({ label, value, onChange, required = false, min = '0', max 
   return <Field label={label}><input type="number" inputMode="decimal" min={min} max={max} step={step} required={required} value={value} onChange={(event) => onChange(event.target.value)} className={fieldClass} /></Field>;
 }
 
-export function MealEditor({ entry, mealType, initialName = '', date, busy, error, onSave, onDelete, onClose }) {
+export function MealEditor({ entry, template, mealType, initialName = '', date, busy, error, onSave, onDelete, onClose }) {
   const features = useFeatures();
   const [form, setForm] = useState(() => ({
-    mealType: entry?.mealType || mealType,
-    foodName: entry?.foodName || initialName,
-    serving: entry?.serving || '',
-    remarks: entry?.remarks || '',
-    calories: entry?.calories ?? '',
-    proteinGrams: entry?.proteinGrams ?? '',
-    carbsGrams: entry?.carbsGrams ?? '',
-    fatGrams: entry?.fatGrams ?? '',
+    mealType: entry?.mealType || template?.mealType || mealType,
+    foodName: entry?.foodName || template?.foodName || initialName,
+    serving: entry?.serving || template?.serving || '',
+    remarks: entry?.remarks || template?.remarks || '',
+    calories: entry?.calories ?? template?.calories ?? '',
+    proteinGrams: entry?.proteinGrams ?? template?.proteinGrams ?? '',
+    carbsGrams: entry?.carbsGrams ?? template?.carbsGrams ?? '',
+    fatGrams: entry?.fatGrams ?? template?.fatGrams ?? '',
   }));
+  const [quantity, setQuantity] = useState(1);
+  const templateBase = useRef(template ? { calories: template.calories, proteinGrams: template.proteinGrams, carbsGrams: template.carbsGrams, fatGrams: template.fatGrams } : null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [localError, setLocalError] = useState('');
   const [estimating, setEstimating] = useState(false);
@@ -105,19 +107,30 @@ export function MealEditor({ entry, mealType, initialName = '', date, busy, erro
     }
     revision.current += 1;
     onSave({ loggedDate: date, mealType: form.mealType, foodName: form.foodName.trim(),
-      serving: form.serving.trim(), remarks: form.remarks.trim(), calories,
+      serving: template ? `${quantity} × ${template.serving || 'portion'}`.slice(0, 80) : form.serving.trim(), remarks: form.remarks.trim(), calories,
       proteinGrams: optionalNumber(form.proteinGrams),
       carbsGrams: optionalNumber(form.carbsGrams),
       fatGrams: optionalNumber(form.fatGrams) });
   };
 
   const close = () => { if (revision.current === 0 || window.confirm('Discard unsaved meal changes?')) onClose(); };
-  return <Dialog title={entry ? 'Edit food' : 'Log food'} description="For the serving you ate. Macros are optional." busy={busy} onClose={close}>
+  const updateQuantity = (value) => {
+    const next = Math.max(0.25, Math.min(10, Number(value) || 1));
+    setQuantity(next);
+    if (!templateBase.current) return;
+    setForm((current) => ({ ...current,
+      calories: Math.round(Number(templateBase.current.calories) * next),
+      proteinGrams: templateBase.current.proteinGrams == null ? '' : Number((Number(templateBase.current.proteinGrams) * next).toFixed(1)),
+      carbsGrams: templateBase.current.carbsGrams == null ? '' : Number((Number(templateBase.current.carbsGrams) * next).toFixed(1)),
+      fatGrams: templateBase.current.fatGrams == null ? '' : Number((Number(templateBase.current.fatGrams) * next).toFixed(1)),
+    }));
+  };
+  return <Dialog title={entry ? 'Edit food' : template ? 'Reuse meal' : 'Log food'} description="For the serving you ate. Macros are optional." busy={busy} onClose={close}>
     <form onSubmit={submit} className="nutrition-form">
       <div className="nutrition-form-group">
         <Field label="Meal"><select value={form.mealType} onChange={(event) => set('mealType', event.target.value)} className={fieldClass}>{['BREAKFAST', 'LUNCH', 'DINNER', 'SNACK'].map((type) => <option key={type} value={type}>{type === 'SNACK' ? 'Snacks' : type[0] + type.slice(1).toLowerCase()}</option>)}</select></Field>
         <Field label="Food name"><input autoFocus required maxLength={120} placeholder="Oats with milk" value={form.foodName} onChange={(event) => set('foodName', event.target.value)} className={fieldClass} /></Field>
-        <Field label="Serving (optional)"><input maxLength={80} placeholder="1 bowl, 250 g" value={form.serving} onChange={(event) => set('serving', event.target.value)} className={fieldClass} /></Field>
+        {template ? <Field label="Quantity"><input type="number" inputMode="decimal" min="0.25" max="10" step="0.25" value={quantity} onChange={(event) => updateQuantity(event.target.value)} className={fieldClass} /></Field> : <Field label="Serving (optional)"><input maxLength={80} placeholder="1 bowl, 250 g" value={form.serving} onChange={(event) => set('serving', event.target.value)} className={fieldClass} /></Field>}
       </div>
       <Field label="Ingredients / remarks (optional)"><textarea maxLength={1000} rows={2} placeholder="Include quantities and cooking method for a better estimate." value={form.remarks} onChange={(event) => set('remarks', event.target.value)} className={fieldClass} /></Field>
       <section className="nutrition-form-values" aria-label="Nutrition values">

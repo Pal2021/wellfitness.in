@@ -34,6 +34,12 @@ public class DietService {
         return new DietDayResponse(date, entries, totals, targets);
     }
 
+    @Transactional(readOnly = true)
+    public List<MealEntryResponse> getRecentEntries(UUID userId) {
+        return mealEntries.findTop20ByUserIdOrderByLoggedDateDescCreatedAtDesc(userId)
+                .stream().map(this::toResponse).toList();
+    }
+
     @Transactional
     public MealEntryResponse addEntry(UUID userId, MealEntryRequest request) {
         MealEntry entry = new MealEntry();

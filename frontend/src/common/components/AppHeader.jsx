@@ -8,6 +8,7 @@ import {
   Moon,
   Sun,
   LogOut,
+  Download,
   X,
   ArrowLeft,
 } from "lucide-react";
@@ -51,7 +52,7 @@ function Avatar({ user }) {
     </span>
   );
 }
-function AccountMenu({ onClose, closing }) {
+function AccountMenu({ onClose, closing, installPrompt, installed, onInstallPromptConsumed }) {
   const { user, isAuthenticated, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const ref = useRef(null);
@@ -63,6 +64,18 @@ function AccountMenu({ onClose, closing }) {
       )
     )
       logout();
+  };
+  const [showInstallHelp, setShowInstallHelp] = useState(false);
+  const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isAndroid = /Android/i.test(navigator.userAgent);
+  const canOfferInstall = isIos || isAndroid;
+  const install = async () => {
+    if (!installPrompt) {
+      setShowInstallHelp(true);
+      return;
+    }
+    await installPrompt.prompt();
+    onInstallPromptConsumed();
   };
   return (
     <div
@@ -120,6 +133,8 @@ function AccountMenu({ onClose, closing }) {
           {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}{" "}
           Appearance: {theme === "dark" ? "Dark" : "Light"}
         </button>
+        {canOfferInstall && !installed && <button type="button" onClick={install}><Download size={18} /> Install WellFitness</button>}
+        {showInstallHelp && <p className="account-install-help" role="status">{isIos ? 'In Safari, tap Share, then Add to Home Screen.' : 'Open your browser menu and choose Install app or Add to Home screen.'}</p>}
         {isAuthenticated && (
           <button onClick={signOut} className="account-menu__logout">
             <LogOut size={18} /> Log out
@@ -134,6 +149,8 @@ export default function AppHeader() {
   const [open, setOpen] = useState(false);
   const [closing, setClosing] = useState(false);
   const [compact, setCompact] = useState(() => window.scrollY > 64);
+  const [installPrompt, setInstallPrompt] = useState(null);
+  const [installed, setInstalled] = useState(() => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true);
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const closeTimer = useRef(null);
@@ -154,6 +171,13 @@ export default function AppHeader() {
       window.removeEventListener("scroll", update);
       window.clearTimeout(closeTimer.current);
     };
+  }, []);
+  useEffect(() => {
+    const rememberPrompt = (event) => { event.preventDefault(); setInstallPrompt(event); };
+    const markInstalled = () => { setInstalled(true); setInstallPrompt(null); };
+    window.addEventListener('beforeinstallprompt', rememberPrompt);
+    window.addEventListener('appinstalled', markInstalled);
+    return () => { window.removeEventListener('beforeinstallprompt', rememberPrompt); window.removeEventListener('appinstalled', markInstalled); };
   }, []);
   const goBack = () => {
     if (window.history.state?.idx > 0) navigate(-1);
@@ -184,7 +208,7 @@ export default function AppHeader() {
       </div>
       {open &&
         createPortal(
-          <AccountMenu onClose={close} closing={closing} />,
+          <AccountMenu onClose={close} closing={closing} installPrompt={installPrompt} installed={installed} onInstallPromptConsumed={() => setInstallPrompt(null)} />,
           document.body,
         )}
     </header>

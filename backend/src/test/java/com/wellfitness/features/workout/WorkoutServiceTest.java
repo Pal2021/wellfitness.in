@@ -25,6 +25,7 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -59,7 +60,7 @@ class WorkoutServiceTest {
         UUID userId = UUID.randomUUID();
         UUID sessionId = UUID.randomUUID();
         WorkoutSession session = WorkoutSession.builder().id(sessionId).userId(userId).status("COMPLETED").build();
-        when(sessionRepository.findById(sessionId)).thenReturn(Optional.of(session));
+        when(sessionRepository.findByIdForUpdate(sessionId)).thenReturn(Optional.of(session));
 
         assertThrows(BadRequestException.class, () -> workoutService.endSession(userId, sessionId));
         verifyNoInteractions(streakService);
@@ -98,7 +99,7 @@ class WorkoutServiceTest {
         List<WorkoutSet> sets = List.of(
                 WorkoutSet.builder().weightKg(new BigDecimal("40.00")).reps(8).completed(true).build(),
                 WorkoutSet.builder().weightKg(new BigDecimal("20.00")).reps(10).completed(true).build());
-        when(sessionRepository.findById(sessionId)).thenReturn(Optional.of(session));
+        when(sessionRepository.findByIdForUpdate(sessionId)).thenReturn(Optional.of(session));
         when(setRepository.findBySessionIdOrderByLoggedAtAsc(sessionId)).thenReturn(sets);
         when(sessionRepository.save(any(WorkoutSession.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -107,6 +108,46 @@ class WorkoutServiceTest {
         assertEquals("COMPLETED", finished.getStatus());
         assertEquals(0, new BigDecimal("520.00").compareTo(finished.getTotalVolumeKg()));
         verify(streakService).updateStreakOnWorkoutComplete(userId);
+    }
+
+    @Test
+    void manualFinishCapsDurationAtThreeHoursAndPreservesSavedSets() {
+        UUID userId = UUID.randomUUID();
+        UUID sessionId = UUID.randomUUID();
+        LocalDateTime start = LocalDateTime.now().minusHours(4);
+        WorkoutSession session = WorkoutSession.builder().id(sessionId).userId(userId)
+                .startTime(start).status("ACTIVE").build();
+        List<WorkoutSet> sets = List.of(WorkoutSet.builder().weightKg(new BigDecimal("40"))
+                .reps(8).completed(true).build());
+        when(sessionRepository.findByIdForUpdate(sessionId)).thenReturn(Optional.of(session));
+        when(setRepository.findBySessionIdOrderByLoggedAtAsc(sessionId)).thenReturn(sets);
+        when(sessionRepository.save(any(WorkoutSession.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        WorkoutSession finished = workoutService.endSession(userId, sessionId);
+
+        assertEquals(start.plusHours(3), finished.getEndTime());
+        assertEquals(new BigDecimal("320"), finished.getTotalVolumeKg());
+        verify(streakService).updateStreakOnWorkoutComplete(userId);
+    }
+
+    @Test
+    void forgottenSessionIsAutomaticallyCompletedOnceAtThreeHourCap() {
+        UUID userId = UUID.randomUUID();
+        UUID sessionId = UUID.randomUUID();
+        LocalDateTime start = LocalDateTime.now().minusHours(4);
+        WorkoutSession session = WorkoutSession.builder().id(sessionId).userId(userId)
+                .startTime(start).status("ACTIVE").build();
+        when(sessionRepository.findByStatusAndStartTimeLessThanEqual(eq("ACTIVE"), any()))
+                .thenReturn(List.of(session), List.of());
+        when(setRepository.findBySessionIdOrderByLoggedAtAsc(sessionId)).thenReturn(List.of());
+        when(sessionRepository.save(any(WorkoutSession.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        workoutService.completeForgottenSessions();
+        workoutService.completeForgottenSessions();
+
+        assertEquals("COMPLETED", session.getStatus());
+        assertEquals(start.plusHours(3), session.getEndTime());
+        verify(streakService, org.mockito.Mockito.times(1)).updateStreakOnWorkoutComplete(userId);
     }
 
     @Test

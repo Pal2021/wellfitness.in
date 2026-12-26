@@ -9,6 +9,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface MealEntryRepository extends JpaRepository<MealEntry, UUID> {
+    List<MealEntry> findTop20ByUserIdOrderByLoggedDateDescCreatedAtDesc(UUID userId);
     List<MealEntry> findByUserIdAndLoggedDateOrderByCreatedAtAsc(UUID userId, LocalDate loggedDate);
     List<MealEntry> findByUserIdAndLoggedDateBetweenOrderByLoggedDateAscCreatedAtAsc(
             UUID userId, LocalDate startDate, LocalDate endDate);

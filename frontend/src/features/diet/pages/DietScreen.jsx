@@ -9,6 +9,7 @@ import {
   addMealEntry,
   deleteMealEntry,
   getDietDay,
+  getRecentMeals,
   saveNutritionTargets,
   updateMealEntry,
 } from "../../../services/apiClient";
@@ -54,6 +55,7 @@ export default function DietScreen() {
   const [date, setDate] = useState(() => localDate());
   const [reloadKey, setReloadKey] = useState(0);
   const [day, setDay] = useState(null);
+  const [recentMeals, setRecentMeals] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [activeMeal, setActiveMeal] = useState(null);
@@ -87,6 +89,16 @@ export default function DietScreen() {
     };
   }, [date, reloadKey]);
 
+  useEffect(() => {
+    let active = true;
+    getRecentMeals().then((response) => {
+      if (active) setRecentMeals(response.data?.data || []);
+    }).catch(() => {
+      if (active) setRecentMeals([]);
+    });
+    return () => { active = false; };
+  }, [reloadKey]);
+
   const changeDate = (nextDate) => {
     setDate(nextDate);
     setDay(null);
@@ -101,9 +113,9 @@ export default function DietScreen() {
     setReloadKey((value) => value + 1);
   };
 
-  const openMeal = (mealType, entry = null, initialName = "") => {
+  const openMeal = (mealType, entry = null, initialName = "", template = null) => {
     setActionError("");
-    setActiveMeal({ mealType, entry, initialName });
+    setActiveMeal({ mealType, entry, initialName, template });
   };
 
   const saveMeal = async (payload) => {
@@ -220,6 +232,7 @@ export default function DietScreen() {
                   <header className="nutrition-section-heading"><h2 id="meals-title">Food diary</h2><span>{entries.length} {entries.length === 1 ? 'entry' : 'entries'}</span></header>
                   {entries.length === 0 && <p className="nutrition-empty">Start with one meal. Tap + beside a meal to log what you ate.</p>}
                   <div className="nutrition-meal-groups">{mealTypes.map((type) => <MealGroup key={type} type={type} entries={entries.filter((entry) => entry.mealType === type)} onAdd={() => openMeal(type)} onEdit={(entry) => openMeal(type, entry)} />)}</div>
+                  {recentMeals.length > 0 && <section className="nutrition-recent-meals" aria-labelledby="recent-meals-title"><header><div><h3 id="recent-meals-title">Recently logged</h3><p className="nutrition-caption">Reuse saved nutrition values without an AI estimate.</p></div></header><ul>{recentMeals.map((meal) => <li key={meal.id}><div><strong>{meal.foodName}</strong><small>{meal.serving || 'Serving not specified'} · {meal.calories} kcal</small><small>{[['proteinGrams', 'P'], ['carbsGrams', 'C'], ['fatGrams', 'F']].filter(([key]) => meal[key] != null).map(([key, name]) => `${name} ${meal[key]} g`).join(' / ') || 'Macros not entered'}</small></div><button type="button" className="nutrition-text-action" onClick={() => openMeal(meal.mealType, null, '', meal)}>Reuse</button></li>)}</ul></section>}
                 </section>
                 <div className="nutrition-insights"><NutritionChart entries={entries} /><MealIdeas key={`${date}-${reloadKey}`} date={date} onLogIdea={(title, type) => openMeal(type, null, title)} /></div>
               </div>
@@ -231,6 +244,7 @@ export default function DietScreen() {
         <MealEditor
           key={`${activeMeal.entry?.id || activeMeal.mealType}-${activeMeal.initialName}-${date}`}
           entry={activeMeal.entry}
+          template={activeMeal.template}
           mealType={activeMeal.mealType}
           initialName={activeMeal.initialName}
           date={date}

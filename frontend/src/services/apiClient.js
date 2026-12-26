@@ -254,6 +254,7 @@ export const getStreaks = () => api.get('/streaks');
 
 // Diet diary and Azure AI meal ideas
 export const getDietDay = (date) => api.get('/diet/day', { params: { date } });
+export const getRecentMeals = () => api.get('/diet/recent-entries');
 export const addMealEntry = (data) => api.post('/diet/entries', data);
 export const updateMealEntry = (id, data) => api.put(`/diet/entries/${id}`, data);
 export const deleteMealEntry = (id) => api.delete(`/diet/entries/${id}`);

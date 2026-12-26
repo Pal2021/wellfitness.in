@@ -4,9 +4,11 @@ import com.wellfitness.features.workout.entity.WorkoutSession;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
+import jakarta.persistence.LockModeType;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -17,6 +19,13 @@ import java.util.UUID;
 public interface WorkoutSessionRepository extends JpaRepository<WorkoutSession, UUID> {
 
     Optional<WorkoutSession> findByUserIdAndStatus(UUID userId, String status);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    List<WorkoutSession> findByStatusAndStartTimeLessThanEqual(String status, LocalDateTime cutoff);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT ws FROM WorkoutSession ws WHERE ws.id = :id")
+    Optional<WorkoutSession> findByIdForUpdate(@Param("id") UUID id);
 
     Page<WorkoutSession> findByUserIdAndStatusOrderByStartTimeDesc(UUID userId, String status, Pageable pageable);
 

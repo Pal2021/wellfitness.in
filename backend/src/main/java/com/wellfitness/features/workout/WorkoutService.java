@@ -29,6 +29,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -43,6 +44,7 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class WorkoutService {
+    private static final long MAX_SESSION_HOURS = 3;
 
     private final WorkoutSessionRepository sessionRepository;
     private final WorkoutSetRepository setRepository;
@@ -155,7 +157,7 @@ public class WorkoutService {
      */
     @Transactional
     public WorkoutSession endSession(UUID userId, UUID sessionId) {
-        WorkoutSession session = sessionRepository.findById(sessionId)
+        WorkoutSession session = sessionRepository.findByIdForUpdate(sessionId)
                 .orElseThrow(() -> new ResourceNotFoundException("WorkoutSession", "id", sessionId));
 
         if (!session.getUserId().equals(userId)) {
@@ -165,6 +167,29 @@ public class WorkoutService {
             throw new BadRequestException("Session is not active");
         }
 
+        return completeSession(session, LocalDateTime.now());
+    }
+
+    @Scheduled(fixedDelayString = "60000")
+    @Transactional
+    public void completeForgottenSessions() {
+        LocalDateTime now = LocalDateTime.now();
+        List<WorkoutSession> expired = sessionRepository.findByStatusAndStartTimeLessThanEqual(
+                "ACTIVE", now.minusHours(MAX_SESSION_HOURS));
+        for (WorkoutSession session : expired) {
+            if ("ACTIVE".equals(session.getStatus())
+                    && !session.getStartTime().plusHours(MAX_SESSION_HOURS).isAfter(now)) {
+                completeSession(session, now);
+            }
+        }
+    }
+
+    private WorkoutSession completeSession(WorkoutSession session, LocalDateTime now) {
+        UUID userId = session.getUserId();
+        UUID sessionId = session.getId();
+        if (!"ACTIVE".equals(session.getStatus())) {
+            throw new BadRequestException("Session is not active");
+        }
         // Calculate total volume (RULE 4)
         List<WorkoutSet> sets = setRepository.findBySessionIdOrderByLoggedAtAsc(sessionId);
         BigDecimal totalVolume = sets.stream()
@@ -173,7 +198,8 @@ public class WorkoutService {
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         session.setTotalVolumeKg(totalVolume);
-        session.setEndTime(LocalDateTime.now());
+        LocalDateTime deadline = session.getStartTime().plusHours(MAX_SESSION_HOURS);
+        session.setEndTime(now.isBefore(deadline) ? now : deadline);
         session.setStatus("COMPLETED");
 
         // Update streak (RULE 3)
