@@ -1,19 +1,18 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { ChevronDown, ChevronRight, Coffee, Moon, Plus, Sun, Sunrise } from 'lucide-react';
 
 const groups = { BREAKFAST: { label: 'Breakfast', icon: Sunrise }, LUNCH: { label: 'Lunch', icon: Sun }, DINNER: { label: 'Dinner', icon: Moon }, SNACK: { label: 'Snacks', icon: Coffee } };
 
 export default function MealGroup({ type, entries, onAdd, onEdit }) {
   const { label, icon: Icon } = groups[type];
-  const [expanded, setExpanded] = useState(false);
+  const [openState, setOpenState] = useState({ entryCount: entries.length, open: false });
+  const expanded = openState.entryCount === entries.length && openState.open;
   const total = entries.reduce((sum, entry) => sum + (Number(entry.calories) || 0), 0);
-
-  useEffect(() => setExpanded(false), [entries.length]);
 
   return <section className="nutrition-meal nutrition-surface" aria-label={label}>
     <header>
       <Icon size={20} aria-hidden="true" />
-      <button type="button" className="nutrition-meal-toggle" aria-expanded={expanded} onClick={() => setExpanded((value) => !value)}>
+      <button type="button" className="nutrition-meal-toggle" aria-expanded={expanded} onClick={() => setOpenState({ entryCount: entries.length, open: !expanded })}>
         <span><strong>{label}</strong><small className="nutrition-caption">{entries.length ? `${total.toLocaleString()} kcal` : 'No food logged'}</small></span>
         {expanded ? <ChevronDown size={17} aria-hidden="true" /> : <ChevronRight size={17} aria-hidden="true" />}
       </button>

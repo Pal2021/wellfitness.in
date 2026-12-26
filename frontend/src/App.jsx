@@ -27,6 +27,7 @@ import ProfileScreen from "./features/profile/pages/ProfileScreen";
 import ProgressScreen from "./features/progress/pages/ProgressScreen";
 import AiCoachScreen from "./features/ai/pages/AiCoachScreen";
 import DietScreen from "./features/diet/pages/DietScreen";
+import AddFoodScreen from "./features/diet/pages/AddFoodScreen";
 
 // ──────────────────────────────────────────────
 // ProtectedRoute — redirects to /login if unauthenticated
@@ -222,6 +223,14 @@ function AppRoutes() {
         element={
           <FeaturePage>
             <DietScreen />
+          </FeaturePage>
+        }
+      />
+      <Route
+        path="/diet/add"
+        element={
+          <FeaturePage>
+            <AddFoodScreen />
           </FeaturePage>
         }
       />

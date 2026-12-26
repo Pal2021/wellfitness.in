@@ -52,7 +52,10 @@ function requestMessage(error) {
 export default function DietScreen() {
   const location = useLocation();
   const navigate = useNavigate();
-  const [date, setDate] = useState(() => localDate());
+  const [date, setDate] = useState(() => {
+    const requestedDate = new URLSearchParams(window.location.search).get('date');
+    return requestedDate && /^\d{4}-\d{2}-\d{2}$/.test(requestedDate) ? requestedDate : localDate();
+  });
   const [reloadKey, setReloadKey] = useState(0);
   const [day, setDay] = useState(null);
   const [recentMeals, setRecentMeals] = useState([]);
@@ -68,9 +71,8 @@ export default function DietScreen() {
 
   useEffect(() => {
     if (location.state?.guestAction !== "food") return;
-    setActiveMeal({ mealType: "SNACK", entry: null, initialName: "" });
-    navigate(location.pathname, { replace: true, state: null });
-  }, [location.pathname, location.state, navigate]);
+    navigate(`/diet/add?mealType=SNACK&date=${date}`, { replace: true, state: null });
+  }, [date, location.pathname, location.state, navigate]);
 
   useEffect(() => {
     let active = true;
@@ -116,6 +118,12 @@ export default function DietScreen() {
   const openMeal = (mealType, entry = null, initialName = "", template = null) => {
     setActionError("");
     setActiveMeal({ mealType, entry, initialName, template });
+  };
+
+  const openAddFood = (mealType, initialName = '') => {
+    const params = new URLSearchParams({ mealType, date });
+    if (initialName) params.set('q', initialName);
+    navigate(`/diet/add?${params.toString()}`);
   };
 
   const saveMeal = async (payload) => {
@@ -231,9 +239,9 @@ export default function DietScreen() {
                 <section aria-labelledby="meals-title" className="nutrition-diary">
                   <header className="nutrition-section-heading"><h2 id="meals-title">Food diary</h2><span>{entries.length} {entries.length === 1 ? 'entry' : 'entries'}</span></header>
                   {entries.length === 0 && <p className="nutrition-empty">Start with one meal. Tap + beside a meal to log what you ate.</p>}
-                  <div className="nutrition-meal-groups">{mealTypes.map((type) => <MealGroup key={type} type={type} entries={entries.filter((entry) => entry.mealType === type)} onAdd={() => openMeal(type)} onEdit={(entry) => openMeal(type, entry)} />)}</div>
+                  <div className="nutrition-meal-groups">{mealTypes.map((type) => <MealGroup key={type} type={type} entries={entries.filter((entry) => entry.mealType === type)} onAdd={() => openAddFood(type)} onEdit={(entry) => openMeal(type, entry)} />)}</div>
                 </section>
-                <div className="nutrition-insights"><NutritionChart entries={entries} /><MealIdeas key={`${date}-${reloadKey}`} date={date} onLogIdea={(title, type) => openMeal(type, null, title)} /></div>
+                <div className="nutrition-insights"><NutritionChart entries={entries} /><MealIdeas key={`${date}-${reloadKey}`} date={date} onLogIdea={(title, type) => openAddFood(type, title)} /></div>
               </div>
             </>
           )
