@@ -7,10 +7,9 @@ Wellfitness is a mobile-first fitness tracker for planning workouts, logging mea
 | Feature | What it does | Where to find it |
 | --- | --- | --- |
 | **Personal AI Coach** | Answers questions using the user's fitness goal, current body metrics, recent meals, and completed workouts. It can request older diet, workout, exercise-set, and body-measurement records through bounded, read-only database tools. | **AI Coach** tab; [`features/ai`](backend/src/main/java/com/wellfitness/features/ai/) |
-| **AI meal ideas** | Suggests meals using the selected day's diary, nutrition targets, fitness goal, and preferences entered for that request. Suggestions are not automatically saved as food logs. | **Diet** tab; [`features/diet`](backend/src/main/java/com/wellfitness/features/diet/) |
 | **AI nutrition estimates** | Estimates calories and macros from a food name, serving, and optional ingredient notes. Users can edit the estimate before explicitly saving a meal. | **Diet -> Log food** |
 
-The AI features use an Azure OpenAI deployment in Azure AI Foundry through the Responses API. The coach combines a small profile and recent-activity summary with on-demand database tools instead of sending months of raw logs in every prompt. Tool queries are scoped to the authenticated user and limited by date range and result size. AI requests use `store: false`; the coach's conversation remains in the current browser page session. Estimates and suggestions are approximate. If Azure is unavailable, manual meal logging still works.
+The AI features use an Azure OpenAI deployment in Azure AI Foundry through the Responses API. The coach combines a small profile and recent-activity summary with on-demand database tools instead of sending months of raw logs in every prompt. Tool queries are scoped to the authenticated user and limited by date range and result size. AI requests use `store: false`; the coach's conversation remains in the current browser page session. Nutrition estimates are approximate. If Azure is unavailable, manual meal logging still works.
 
 **Azure setup:** copy [`backend/.env.example`](backend/.env.example) to `backend/.env` and set `AZURE_OPENAI_ENDPOINT` to your Azure OpenAI **resource** URL, `AZURE_OPENAI_DEPLOYMENT` to the deployment name, and `AZURE_OPENAI_API_KEY` to its key. Start the backend from `backend/` or the repository root so it can load this file. Restart after changing it. Keep keys out of Git and the frontend. See [`backend/DIET_AI_SETUP.md`](backend/DIET_AI_SETUP.md) for endpoint details and the AI API contracts.
 
@@ -178,7 +177,6 @@ AZURE_OPENAI_API_KEY=YOUR-API-KEY
 AI_ENABLED=true
 AI_COACH_ENABLED=true
 AI_NUTRITION_ESTIMATION_ENABLED=true
-AI_MEAL_SUGGESTIONS_ENABLED=true
 AI_PLAN_ENHANCEMENT_ENABLED=true
 ```
 
@@ -223,7 +221,7 @@ and estimated session lengths remain practical limits of this general planner.
 
 ## Daily AI usage limits
 
-AI Coach, nutrition estimation, and meal suggestions share **10 actions and 25,000
+AI Coach and nutrition estimation share **10 actions and 25,000
 input + output tokens per authenticated user per day** by default. A coach question
 is one action, but every model/tool round contributes token usage. Reasoning
 tokens are included in the provider's output count, so they are not added twice.
@@ -234,7 +232,7 @@ ISO `resetAt`; the frontend displays it in the viewer's local timezone, includin
 US daylight-saving changes. This is a shared reset, not midnight for each user.
 No scheduled reset job is needed: new actions use a new date-keyed counter.
 
-Coach, meal ideas and the nutrition-estimate dialog display remaining calls
+Coach and the nutrition-estimate dialog display remaining calls
 and a live `HH:MM:SS` reset countdown in a compact text row next to the AI action:
 above the Coach input and below each nutrition AI button. Token accounting stays
 on the backend; token balances are not shown in this minimal display. The authenticated

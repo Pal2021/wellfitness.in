@@ -30,7 +30,7 @@ def api(route):
     if path == '/profile':
         data = {'id':'fixture','name':'Historical UI fixture','email':'fixture@example.invalid','onboardingComplete':True,'unitsWeight':'KG','unitsHeight':'CM'}
     elif path == '/features':
-        data = {'enabled':True,'coach':True,'nutritionEstimation':True,'mealSuggestions':True,'planEnhancement':True}
+        data = {'enabled':True,'coach':True,'nutritionEstimation':True,'planEnhancement':True}
     elif path == '/prs':
         data = RECORDS
     elif path == '/dashboard':

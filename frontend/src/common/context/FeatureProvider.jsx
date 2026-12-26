@@ -8,7 +8,6 @@ export default function FeatureProvider({ children }) {
     enabled: true,
     coach: false,
     nutritionEstimation: false,
-    mealSuggestions: false,
     planEnhancement: false,
   });
   useEffect(() => {
@@ -20,7 +19,6 @@ export default function FeatureProvider({ children }) {
           enabled: true,
           coach: true,
           nutritionEstimation: true,
-          mealSuggestions: true,
           planEnhancement: false,
         });
     };

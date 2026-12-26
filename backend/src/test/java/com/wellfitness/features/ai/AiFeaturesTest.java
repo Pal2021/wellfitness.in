@@ -1,7 +1,6 @@
 package com.wellfitness.features.ai;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.wellfitness.features.diet.AzureMealIdeaClient;
 import com.wellfitness.features.diet.dto.NutritionEstimateRequest;
 import com.wellfitness.features.auth.entity.User;
 import org.junit.jupiter.api.Test;
@@ -54,7 +53,7 @@ class AiFeaturesTest {
         var coach=new CoachService(data,new ObjectMapper(),"","","",quota,features);
         assertThatThrownBy(() -> coach.answer(User.builder().build(),new CoachController.CoachQuestion("Hello",null)))
                 .isInstanceOf(AiDisabledException.class);
-        var diet=new AzureMealIdeaClient("","","",new ObjectMapper(),quota,features);
+        var diet=new com.wellfitness.features.diet.AzureNutritionEstimateClient("","","",new ObjectMapper(),quota,features);
         assertThatThrownBy(() -> diet.estimate(java.util.UUID.randomUUID(),new NutritionEstimateRequest("Oats","1 bowl",null)))
                 .isInstanceOf(AiDisabledException.class);
         verifyNoInteractions(data,quota);

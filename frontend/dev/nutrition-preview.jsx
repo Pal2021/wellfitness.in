@@ -14,7 +14,7 @@ import '../src/index.css';
 
 const params = new URLSearchParams(window.location.search);
 const scenario = params.get('state') || 'populated';
-const features = { loading: false, enabled: true, coach: true, nutritionEstimation: scenario !== 'manual', mealSuggestions: scenario !== 'manual' };
+const features = { loading: false, enabled: true, coach: true, nutritionEstimation: scenario !== 'manual' };
 const today = new Date();
 const date = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
 const key = `phase6-nutrition:${scenario}`;
@@ -54,7 +54,6 @@ if (import.meta.env.DEV) {
     else if (path.startsWith('/diet/entries/') && method === 'delete') { fixture.entries = fixture.entries.filter((entry) => entry.id !== path.split('/').at(-1)); value = null; }
     else if (path === '/diet/targets') value = fixture.targets = body;
     else if (path === '/diet/nutrition-estimate') value = { calories: 300, proteinGrams: 20, carbsGrams: 35, fatGrams: 9 };
-    else if (path === '/diet/suggestions') value = [{ title: 'Lentil and vegetable bowl', description: 'A synthetic preview idea. Enter your own serving and nutrition values.' }];
     else throw new Error(`Fixture blocked unexpected request: ${method} ${path}`);
     if (write) sessionStorage.setItem(key, JSON.stringify(fixture));
     return { data: { data: structuredClone(value) }, status: 200, statusText: 'OK', headers: {}, config };

@@ -47,10 +47,6 @@ def api(route):
         payload = {'answer': 'Fixture answer. No live AI was called.'}
     elif path == '/diet/day':
         payload = {'entries': [], 'targets': None, 'totals': {'calories': 0, 'proteinGrams': 0, 'carbsGrams': 0, 'fatGrams': 0}}
-    elif path == '/diet/suggestions':
-        state['used'] += 1
-        state['tokens'] -= 1000
-        payload = [{'title': 'Fixture meal', 'description': 'Fixture description.'}]
     elif path == '/diet/nutrition-estimate':
         state['used'] = 10
         status = 429
@@ -92,16 +88,10 @@ with sync_playwright() as runtime:
     checks.append('Reload restores backend count')
     page.goto(BASE + '/diet', wait_until='networkidle')
     expect(notice).to_contain_text('6 / 10')
-    suggest_box = page.get_by_role('button', name='Suggest meals', exact=True).bounding_box()
-    usage_box = notice.bounding_box()
-    check(usage_box['y'] >= suggest_box['y'] + suggest_box['height'], 'Meal allowance sits below the AI suggestion button')
-    page.get_by_role('button', name='Suggest meals', exact=True).click()
-    expect(notice).to_contain_text('5 / 10')
-    checks.append('Nutrition uses the same shared allowance and refreshes after suggestions')
     page.get_by_role('button', name='Log food', exact=True).first.click()
     dialog = page.get_by_role('dialog')
     dialog_notice = dialog.get_by_role('complementary', name='Daily AI allowance')
-    expect(dialog_notice).to_contain_text('5 / 10')
+    expect(dialog_notice).to_contain_text('6 / 10')
     estimate_box = dialog.get_by_role('button', name='Estimate nutrition with AI', exact=True).bounding_box()
     usage_box = dialog_notice.bounding_box()
     check(usage_box['y'] >= estimate_box['y'] + estimate_box['height'], 'Estimate allowance sits below its AI button')

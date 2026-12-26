@@ -44,7 +44,6 @@ class DietControllerTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper mapper;
     @MockBean DietService dietService;
-    @MockBean MealSuggestionService suggestions;
     @MockBean NutritionEstimateClient estimates;
     @MockBean JwtUtil jwtUtil;
     @MockBean UserRepository users;
@@ -71,7 +70,7 @@ class DietControllerTest {
                 .andExpect(jsonPath("$.data.carbsGrams").value(50.0))
                 .andExpect(jsonPath("$.data.fatGrams").value(15.0));
         verify(estimates).estimate(owner, new NutritionEstimateRequest("Dal and rice", "1 bowl", "150g rice, 100g dal"));
-        verifyNoInteractions(dietService, suggestions);
+        verifyNoInteractions(dietService);
     }
 
     @Test
@@ -150,7 +149,7 @@ class DietControllerTest {
                 .andExpect(jsonPath("$.data.calories").value(350));
         verify(dietService).addEntry(owner, manual);
         verify(dietService).updateEntry(owner, entryId, edited);
-        verifyNoInteractions(estimates, suggestions);
+        verifyNoInteractions(estimates);
     }
 
     @Test
@@ -170,17 +169,13 @@ class DietControllerTest {
     }
 
     @Test
-    void bothAiFeaturesReturnQuotaErrorsAndManualLoggingRemainsAvailable() throws Exception {
+    void nutritionEstimateReturnsQuotaErrorsAndManualLoggingRemainsAvailable() throws Exception {
         var reset = java.time.Instant.now().plusSeconds(3600);
         when(estimates.estimate(eq(owner), any())).thenThrow(AiQuotaException.daily(reset));
-        when(suggestions.suggest(eq(owner), any(), any())).thenThrow(AiQuotaException.daily(reset));
         mvc.perform(post("/api/diet/nutrition-estimate").with(authenticated()).contentType("application/json")
                         .content("{\"foodName\":\"Oats\",\"serving\":\"1 bowl\"}"))
                 .andExpect(status().isTooManyRequests()).andExpect(jsonPath("$.error").value("AI_DAILY_LIMIT"))
                 .andExpect(jsonPath("$.data.resetAt").value(reset.toString()));
-        mvc.perform(post("/api/diet/suggestions").with(authenticated()).contentType("application/json")
-                        .content("{\"date\":\"2026-12-08\",\"mealType\":\"LUNCH\"}"))
-                .andExpect(status().isTooManyRequests()).andExpect(jsonPath("$.error").value("AI_DAILY_LIMIT"));
         var manual = new MealEntryRequest(LocalDate.of(2026, 12, 8), MealType.LUNCH, "Oats", "1 bowl", 300,
                 null, null, null, null);
         when(dietService.addEntry(eq(owner), any())).thenReturn(response(UUID.randomUUID(), manual));

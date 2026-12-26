@@ -10,7 +10,7 @@ public final class AiQuotaTestSupport {
         var features=new com.wellfitness.features.ai.AiFeatures();
         features.setEndpoint("https://fixture.openai.azure.com"); features.setDeployment("fixture"); features.setApiKey("fixture-not-a-secret");
         features.setEnabled(true); features.setCoachEnabled(true);
-        features.setNutritionEstimationEnabled(true); features.setMealSuggestionsEnabled(true); features.setPlanEnhancementEnabled(true);
+        features.setNutritionEstimationEnabled(true); features.setPlanEnhancementEnabled(true);
         return features;
     }
     private AiQuotaTestSupport() {}

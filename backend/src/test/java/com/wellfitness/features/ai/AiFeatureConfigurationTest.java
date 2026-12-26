@@ -20,17 +20,16 @@ class AiFeatureConfigurationTest {
                 .map(name -> name+"="+properties.getProperty(name)).toArray(String[]::new);
         var configured=context.withPropertyValues(defaults);
         configured.run(ctx -> assertThat(ctx.getBean(AiFeatures.class).availability())
-                .isEqualTo(new AiFeatures.Availability(true,true,true,true,true)));
-        configured.withPropertyValues("AI_MEAL_SUGGESTIONS_ENABLED=false").run(ctx -> {
+                .isEqualTo(new AiFeatures.Availability(true,true,true,true)));
+        configured.run(ctx -> {
             var availability=ctx.getBean(AiFeatures.class).availability();
-            assertThat(availability.mealSuggestions()).isFalse();
             assertThat(availability.planEnhancement()).isTrue();
             assertThat(availability.coach()).isTrue();
             assertThat(availability.nutritionEstimation()).isTrue();
         });
         configured.withPropertyValues("AZURE_OPENAI_API_KEY=").run(ctx ->
                 assertThat(ctx.getBean(AiFeatures.class).availability())
-                        .isEqualTo(new AiFeatures.Availability(true,false,false,false,false)));
+                        .isEqualTo(new AiFeatures.Availability(true,false,false,false)));
     }
     @Test void deploymentAliasAndExistingFlagsBindWithoutExposingCredentials() {
         context.run(ctx -> {

@@ -2,7 +2,6 @@ package com.wellfitness.common.exception;
 
 import com.wellfitness.common.response.ApiResponse;
 import com.wellfitness.features.ai.quota.AiQuotaException;
-import com.wellfitness.features.diet.MealSuggestionUnavailableException;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -54,12 +53,6 @@ public class GlobalExceptionHandler {
         log.warn("Bad request: {}", ex.getMessage());
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(ApiResponse.error("BAD_REQUEST", ex.getMessage()));
-    }
-
-    @ExceptionHandler(MealSuggestionUnavailableException.class)
-    public ResponseEntity<ApiResponse<Void>> handleMealSuggestionUnavailable(MealSuggestionUnavailableException ex) {
-        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-                .body(ApiResponse.error("AI_UNAVAILABLE", ex.getMessage()));
     }
 
     @ExceptionHandler(BadCredentialsException.class)

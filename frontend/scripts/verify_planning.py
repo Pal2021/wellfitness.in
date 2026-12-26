@@ -50,7 +50,7 @@ def api(route):
         writes.append({'path':path,'body':route.request.post_data_json})
     if path=='/features':
         status=503 if state['features_fail'] else 200
-        data={'enabled':state['ai_enabled'],'coach':state['ai_enabled'],'nutritionEstimation':state['ai_enabled'],'mealSuggestions':state['ai_enabled'],'planEnhancement':state['ai_enabled']}
+        data={'enabled':state['ai_enabled'],'coach':state['ai_enabled'],'nutritionEstimation':state['ai_enabled'],'planEnhancement':state['ai_enabled']}
     elif path=='/profile':
         if method=='PUT': profile.update(route.request.post_data_json)
         data=profile
@@ -383,7 +383,7 @@ with sync_playwright() as runtime:
     continue_to_review(page,'MANUAL')
     expect(page.get_by_label('Set nutrition targets with this plan',exact=True)).not_to_be_checked()
     checks.append('Manual mode does not invent targets')
-    check(not any(write['path'] in ['/coach/ask','/diet/nutrition-estimate','/diet/suggestions','/planning/enhance'] for write in writes),'No AI endpoint is called during Smart or Manual onboarding')
+    check(not any(write['path'] in ['/coach/ask','/diet/nutrition-estimate','/planning/enhance'] for write in writes),'No AI endpoint is called during Smart or Manual onboarding')
     # Manual editing is available immediately; suggestions require explicit application.
     edit_training(page)
     choose(page,'Training template',ALTERNATIVE)

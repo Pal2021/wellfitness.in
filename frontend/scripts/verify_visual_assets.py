@@ -43,7 +43,7 @@ def api(route):
     assert route.request.method == 'GET', 'Visual audit must not mutate account data'
     data = None
     if path == '/profile': data = profile
-    elif path == '/features': data = {'enabled': True, 'coach': True, 'nutritionEstimation': False, 'mealSuggestions': False, 'planEnhancement': False}
+    elif path == '/features': data = {'enabled': True, 'coach': True, 'nutritionEstimation': False, 'planEnhancement': False}
     elif path == '/exercises': data = catalog
     elif path.startswith('/exercises/'): data = next((e for e in catalog if e['id'] == path.split('/')[-1]), None)
     elif path == '/planning/current': data = {}

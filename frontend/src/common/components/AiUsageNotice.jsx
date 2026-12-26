@@ -45,7 +45,7 @@ export default function AiUsageNotice({ className = "" }) {
             <p
               aria-live="polite"
               aria-atomic="true"
-              title="Daily calls are shared across Coach, nutrition estimates, and meal ideas."
+              title="Daily calls are shared across Coach and nutrition estimates."
             >
               <span className="font-medium tabular-nums text-ink">
                 {usage.remainingActions} / {usage.dailyActions}

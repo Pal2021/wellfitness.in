@@ -15,7 +15,6 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
 import java.io.IOException;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.stream.Stream;
 
@@ -28,7 +27,7 @@ class AzureNutritionEstimateTest {
     private final ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
     private final RestClient.Builder builder = RestClient.builder();
     private final MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
-    private final AzureMealIdeaClient client = new AzureMealIdeaClient(
+    private final AzureNutritionEstimateClient client = new AzureNutritionEstimateClient(
             "https://offline.example", "test-deployment", "test-placeholder", mapper, builder.build(), AiQuotaTestSupport.create(), AiQuotaTestSupport.features());
     private final NutritionEstimateRequest input = new NutritionEstimateRequest(
             " Oats ", " 1 bowl ", " 40g oats, 200ml milk ");
@@ -145,23 +144,21 @@ class AzureNutritionEstimateTest {
     @Test
     void missingConfigurationOrInsecureEndpointNeverMakesARequest() {
         for (String endpoint : List.of("", "http://offline.example")) {
-            var unconfigured = new AzureMealIdeaClient(endpoint, "test-deployment", "test-placeholder", mapper, builder.build(), AiQuotaTestSupport.create(), AiQuotaTestSupport.features());
+            var unconfigured = new AzureNutritionEstimateClient(endpoint, "test-deployment", "test-placeholder", mapper, builder.build(), AiQuotaTestSupport.create(), AiQuotaTestSupport.features());
             assertThatThrownBy(() -> unconfigured.estimate(java.util.UUID.randomUUID(), input)).isInstanceOf(NutritionEstimateUnavailableException.class);
         }
-        var missingKey = new AzureMealIdeaClient("https://offline.example", "test-deployment", "", mapper, builder.build(), AiQuotaTestSupport.create(), AiQuotaTestSupport.features());
+        var missingKey = new AzureNutritionEstimateClient("https://offline.example", "test-deployment", "", mapper, builder.build(), AiQuotaTestSupport.create(), AiQuotaTestSupport.features());
         assertThatThrownBy(() -> missingKey.estimate(java.util.UUID.randomUUID(), input)).isInstanceOf(NutritionEstimateUnavailableException.class);
         server.verify();
     }
 
     @Test
-    void sharedRequestPreservesMealIdeasAndExistingV1Endpoint() {
-        var existing = new AzureMealIdeaClient("https://offline.example/openai/v1/", "test-deployment", "test-placeholder", mapper, builder.build(), AiQuotaTestSupport.create(), AiQuotaTestSupport.features());
+    void sharedRequestPreservesNutritionEstimationAndExistingV1Endpoint() {
+        var existing = new AzureNutritionEstimateClient("https://offline.example/openai/v1/", "test-deployment", "test-placeholder", mapper, builder.build(), AiQuotaTestSupport.create(), AiQuotaTestSupport.features());
         server.expect(requestTo("https://offline.example/openai/v1/responses"))
-                .andExpect(jsonPath("$.text.format.name").value("meal_ideas"))
-                .andRespond(withSuccess(response("{\"ideas\":[{\"title\":\"Dal\",\"description\":\"Rice and lentils\"}]}").toString(), MediaType.APPLICATION_JSON));
-        assertThat(existing.suggest(java.util.UUID.randomUUID(), LocalDate.of(2026, 11, 8), MealType.LUNCH, "STAY_FIT", List.of("Oats"),
-                new NutritionValues(300, null, null, null), null, "vegetarian"))
-                .hasSize(1).first().extracting("title").isEqualTo("Dal");
+                .andExpect(jsonPath("$.text.format.name").value("nutrition_estimate"))
+                .andRespond(withSuccess(response(VALID).toString(), MediaType.APPLICATION_JSON));
+        assertThat(existing.estimate(java.util.UUID.randomUUID(), input).calories()).isEqualTo(300);
         server.verify();
     }
 }

@@ -252,7 +252,7 @@ export const getPRs = () => api.get('/prs');
  */
 export const getStreaks = () => api.get('/streaks');
 
-// Diet diary and Azure AI meal ideas
+// Diet diary and Azure AI nutrition estimation
 export const getDietDay = (date) => api.get('/diet/day', { params: { date } });
 export const getRecentMeals = () => api.get('/diet/recent-entries');
 export const addMealEntry = (data) => api.post('/diet/entries', data);
@@ -271,7 +271,6 @@ const refreshAiUsageAfter = (request) => request.finally(() => {
   window.dispatchEvent(new Event('wellfitness:ai-usage-changed'));
 });
 
-export const getMealSuggestions = (data) => refreshAiUsageAfter(api.post('/diet/suggestions', data));
 export const estimateMealNutrition = (data) => refreshAiUsageAfter(api.post('/diet/nutrition-estimate', data, { timeout: 70000 }));
 
 // Personal AI Coach. History is bounded; the backend loads the current user's data.

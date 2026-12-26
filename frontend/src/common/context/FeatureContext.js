@@ -4,6 +4,5 @@ export const FeatureContext = createContext({
   enabled: true,
   coach: false,
   nutritionEstimation: false,
-  mealSuggestions: false,
   planEnhancement: false,
 });

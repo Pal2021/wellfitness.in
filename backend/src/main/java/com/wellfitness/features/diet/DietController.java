@@ -19,7 +19,6 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class DietController {
     private final DietService dietService;
-    private final MealSuggestionService suggestionService;
     private final NutritionEstimateClient nutritionEstimateClient;
 
     @PostMapping("/nutrition-estimate")
@@ -80,10 +79,4 @@ public class DietController {
         return ResponseEntity.ok(ApiResponse.success(dietService.saveTargets(user.getId(), request)));
     }
 
-    @PostMapping("/suggestions")
-    public ResponseEntity<ApiResponse<java.util.List<MealIdea>>> suggestMeals(
-            @AuthenticationPrincipal User user, @Valid @RequestBody MealSuggestionRequest request) {
-        return ResponseEntity.ok(ApiResponse.success(
-                suggestionService.suggest(user.getId(), user.getGoal(), request)));
-    }
 }

@@ -14,7 +14,6 @@ public class AiFeatures {
     private boolean enabled;
     private boolean coachEnabled;
     private boolean nutritionEstimationEnabled;
-    private boolean mealSuggestionsEnabled;
     private boolean planEnhancementEnabled;
     @Value("${AZURE_OPENAI_ENDPOINT:}") private String endpoint = "";
     @Value("${AZURE_OPENAI_DEPLOYMENT:${AZURE_OPENAI_DEPLOYMENT_NAME:}}") private String deployment = "";
@@ -34,12 +33,12 @@ public class AiFeatures {
     public Availability availability() {
         boolean ready=enabled && isProviderConfigured();
         return new Availability(enabled, ready && coachEnabled, ready && nutritionEstimationEnabled,
-                ready && mealSuggestionsEnabled, ready && planEnhancementEnabled);
+                ready && planEnhancementEnabled);
     }
     public void require(boolean feature) {
         if (!enabled || !feature) throw new AiDisabledException();
         if (!isProviderConfigured()) throw new CoachUnavailableException();
     }
     public record Availability(boolean enabled, boolean coach, boolean nutritionEstimation,
-                               boolean mealSuggestions, boolean planEnhancement) {}
+                               boolean planEnhancement) {}
 }
