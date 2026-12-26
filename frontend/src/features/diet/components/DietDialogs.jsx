@@ -29,7 +29,7 @@ function NumberField({ label, value, onChange, required = false, min = '0', max 
   return <Field label={label}><input type="number" inputMode="decimal" min={min} max={max} step={step} required={required} value={value} onChange={(event) => onChange(event.target.value)} className={fieldClass} /></Field>;
 }
 
-export function MealEditor({ entry, template, mealType, initialName = '', date, busy, error, onSave, onDelete, onClose }) {
+export function MealEditor({ entry, template, recentMeals = [], mealType, initialName = '', date, busy, error, onSave, onDelete, onClose }) {
   const features = useFeatures();
   const [form, setForm] = useState(() => ({
     mealType: entry?.mealType || template?.mealType || mealType,
@@ -42,6 +42,8 @@ export function MealEditor({ entry, template, mealType, initialName = '', date, 
     fatGrams: entry?.fatGrams ?? template?.fatGrams ?? '',
   }));
   const [quantity, setQuantity] = useState(1);
+  const [selectedTemplate, setSelectedTemplate] = useState(template);
+  const [showFoodOptions, setShowFoodOptions] = useState(false);
   const templateBase = useRef(template ? { calories: template.calories, proteinGrams: template.proteinGrams, carbsGrams: template.carbsGrams, fatGrams: template.fatGrams } : null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [localError, setLocalError] = useState('');
@@ -56,6 +58,11 @@ export function MealEditor({ entry, template, mealType, initialName = '', date, 
     setLocalError('');
     setEstimateError('');
     setEstimateMessage('');
+    if (key === 'foodName') {
+      setSelectedTemplate(null);
+      templateBase.current = null;
+      setQuantity(1);
+    }
     setForm((current) => ({ ...current, [key]: value }));
   };
   const optionalNumber = (value) => value === '' ? null : Number(Number(value).toFixed(1));
@@ -107,7 +114,7 @@ export function MealEditor({ entry, template, mealType, initialName = '', date, 
     }
     revision.current += 1;
     onSave({ loggedDate: date, mealType: form.mealType, foodName: form.foodName.trim(),
-      serving: template ? `${quantity} × ${template.serving || 'portion'}`.slice(0, 80) : form.serving.trim(), remarks: form.remarks.trim(), calories,
+      serving: selectedTemplate ? `${quantity} × ${selectedTemplate.serving || 'portion'}`.slice(0, 80) : form.serving.trim(), remarks: form.remarks.trim(), calories,
       proteinGrams: optionalNumber(form.proteinGrams),
       carbsGrams: optionalNumber(form.carbsGrams),
       fatGrams: optionalNumber(form.fatGrams) });
@@ -125,12 +132,23 @@ export function MealEditor({ entry, template, mealType, initialName = '', date, 
       fatGrams: templateBase.current.fatGrams == null ? '' : Number((Number(templateBase.current.fatGrams) * next).toFixed(1)),
     }));
   };
-  return <Dialog title={entry ? 'Edit food' : template ? 'Reuse meal' : 'Log food'} description="For the serving you ate. Macros are optional." busy={busy} onClose={close}>
+  const matchingMeals = recentMeals.filter((meal) => meal.foodName?.toLowerCase().includes(form.foodName.trim().toLowerCase()));
+  const chooseSavedMeal = (meal) => {
+    revision.current += 1;
+    setSelectedTemplate(meal);
+    templateBase.current = { calories: meal.calories, proteinGrams: meal.proteinGrams, carbsGrams: meal.carbsGrams, fatGrams: meal.fatGrams };
+    setQuantity(1);
+    setForm((current) => ({ ...current, foodName: meal.foodName, serving: meal.serving || '', remarks: meal.remarks || '', calories: meal.calories ?? '', proteinGrams: meal.proteinGrams ?? '', carbsGrams: meal.carbsGrams ?? '', fatGrams: meal.fatGrams ?? '' }));
+    setShowFoodOptions(false);
+    setEstimateError('');
+    setEstimateMessage('');
+  };
+  return <Dialog title={entry ? 'Edit food' : selectedTemplate ? 'Reuse meal' : 'Log food'} description="For the serving you ate. Macros are optional." busy={busy} onClose={close}>
     <form onSubmit={submit} className="nutrition-form">
       <div className="nutrition-form-group">
         <Field label="Meal"><select value={form.mealType} onChange={(event) => set('mealType', event.target.value)} className={fieldClass}>{['BREAKFAST', 'LUNCH', 'DINNER', 'SNACK'].map((type) => <option key={type} value={type}>{type === 'SNACK' ? 'Snacks' : type[0] + type.slice(1).toLowerCase()}</option>)}</select></Field>
-        <Field label="Food name"><input autoFocus required maxLength={120} placeholder="Oats with milk" value={form.foodName} onChange={(event) => set('foodName', event.target.value)} className={fieldClass} /></Field>
-        {template ? <Field label="Quantity"><input type="number" inputMode="decimal" min="0.25" max="10" step="0.25" value={quantity} onChange={(event) => updateQuantity(event.target.value)} className={fieldClass} /></Field> : <Field label="Serving (optional)"><input maxLength={80} placeholder="1 bowl, 250 g" value={form.serving} onChange={(event) => set('serving', event.target.value)} className={fieldClass} /></Field>}
+        <Field label="Food name"><div className="nutrition-food-search"><input autoFocus required maxLength={120} placeholder="Search saved foods or enter a name" value={form.foodName} role="combobox" aria-autocomplete="list" aria-expanded={showFoodOptions && matchingMeals.length > 0} aria-controls="saved-food-options" onFocus={() => setShowFoodOptions(true)} onBlur={(event) => { if (!event.currentTarget.parentElement?.contains(event.relatedTarget)) setShowFoodOptions(false); }} onChange={(event) => { set('foodName', event.target.value); setShowFoodOptions(true); }} className={fieldClass} />{showFoodOptions && matchingMeals.length > 0 && <div id="saved-food-options" role="listbox" className="nutrition-food-options">{matchingMeals.map((meal) => <button key={meal.id} type="button" role="option" aria-selected="false" onMouseDown={(event) => event.preventDefault()} onClick={() => chooseSavedMeal(meal)} className="nutrition-food-option"><strong>{meal.foodName}</strong><small>{meal.serving || 'Serving not specified'} · {meal.calories} kcal · P {meal.proteinGrams ?? '—'} / C {meal.carbsGrams ?? '—'} / F {meal.fatGrams ?? '—'} g</small></button>)}</div>}</div></Field>
+        {selectedTemplate ? <Field label="Quantity"><input type="number" inputMode="decimal" min="0.25" max="10" step="0.25" value={quantity} onChange={(event) => updateQuantity(event.target.value)} className={fieldClass} /></Field> : <Field label="Serving (optional)"><input maxLength={80} placeholder="1 bowl, 250 g" value={form.serving} onChange={(event) => set('serving', event.target.value)} className={fieldClass} /></Field>}
       </div>
       <Field label="Ingredients / remarks (optional)"><textarea maxLength={1000} rows={2} placeholder="Include quantities and cooking method for a better estimate." value={form.remarks} onChange={(event) => set('remarks', event.target.value)} className={fieldClass} /></Field>
       <section className="nutrition-form-values" aria-label="Nutrition values">
