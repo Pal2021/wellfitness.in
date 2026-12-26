@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   ChevronLeft,
@@ -114,15 +114,22 @@ export default function DietScreen() {
     setReloadKey((value) => value + 1);
   };
 
-  const openMeal = (mealType, entry = null, initialName = "", template = null) => {
+  const openMeal = useCallback((mealType, entry = null, initialName = "", template = null) => {
     setActionError("");
     setActiveMeal({ mealType, entry, initialName, template });
-  };
+  }, []);
 
   const openAddFood = (mealType) => {
     const params = new URLSearchParams({ mealType, date });
     navigate(`/diet/add?${params.toString()}`);
   };
+
+  useEffect(() => {
+    const manualFood = location.state?.manualFood;
+    if (!manualFood || !mealTypes.includes(manualFood.mealType)) return;
+    openMeal(manualFood.mealType, null, manualFood.foodName || "");
+    navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+  }, [location.pathname, location.search, location.state, navigate, openMeal]);
 
   const saveMeal = async (payload) => {
     if (busy || mutationPending.current) return;

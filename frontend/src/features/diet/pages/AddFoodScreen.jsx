@@ -148,6 +148,9 @@ export default function AddFoodScreen() {
   }, [scannerOpen]);
 
   const returnToDiary = () => navigate(`/diet?date=${date}`);
+  const enterFoodManually = () => navigate(`/diet?date=${date}`, {
+    state: { manualFood: { mealType, foodName: query.trim() } },
+  });
 
   const lookupBarcode = async (code) => {
     const normalized = String(code || '').replace(/\D/g, '');
@@ -258,7 +261,7 @@ export default function AddFoodScreen() {
           <form onSubmit={(event) => { event.preventDefault(); lookupBarcode(barcode); }} className="nutrition-barcode-form"><input inputMode="numeric" value={barcode} onChange={(event) => setBarcode(event.target.value)} placeholder="Enter barcode manually" aria-label="Enter barcode manually" /><button type="submit" disabled={searching || !barcode.trim()} className="nutrition-secondary">Look up</button></form>
           <button type="button" onClick={() => setScannerOpen(false)} className="nutrition-text-action">Close scanner</button>
         </section>}
-        {searchError && <p role="alert" className="nutrition-error">{searchError}</p>}
+        {searchError && <div role="alert" className="nutrition-error"><p>{searchError}</p>{query.trim() && !searching && products.length === 0 && <button type="button" className="nutrition-text-action" onClick={enterFoodManually}>Enter food manually</button>}</div>}
       </section>
 
       {products.length > 0 && <section className="nutrition-add-list nutrition-surface"><h2>Search results</h2>{products.map((item) => <FoodRow key={item.code} name={item.name} subtitle={[item.brand, item.serving].filter(Boolean).join(' · ') || 'Nutrition values may be incomplete'} image={item.image} onClick={() => selectFood(item)} />)}</section>}
