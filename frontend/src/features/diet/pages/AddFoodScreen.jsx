@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Barcode, Camera, ChevronRight, Leaf, Search, Utensils, X } from 'lucide-react';
+import { ArrowLeft, Barcode, Camera, ChevronRight, Leaf, Search, X } from 'lucide-react';
 import { addMealEntry, getRecentMeals } from '../../../services/apiClient';
-import MealIdeas from '../components/MealIdeas';
 import '../styles/nutrition.css';
 
 const OFF_FIELDS = 'code,product_name,brands,quantity,image_front_url,image_url,serving_size,serving_quantity,nutriments';
@@ -76,10 +75,9 @@ export default function AddFoodScreen() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const mealTypeParam = params.get('mealType');
-  const [mealType, setMealType] = useState(() => MEAL_TYPES.includes(mealTypeParam) ? mealTypeParam : 'SNACK');
+  const mealType = MEAL_TYPES.includes(mealTypeParam) ? mealTypeParam : 'SNACK';
   const date = /^\d{4}-\d{2}-\d{2}$/.test(params.get('date') || '') ? params.get('date') : localDate();
-  const initialQuery = params.get('q') || '';
-  const [query, setQuery] = useState(initialQuery);
+  const [query, setQuery] = useState('');
   const [recentMeals, setRecentMeals] = useState([]);
   const [products, setProducts] = useState([]);
   const [searching, setSearching] = useState(false);
@@ -249,7 +247,7 @@ export default function AddFoodScreen() {
         <h2>What did you eat?</h2>
         <form onSubmit={searchProducts} className="nutrition-search-form">
           <Search size={19} aria-hidden="true" />
-          <input autoFocus={Boolean(initialQuery)} value={query} onChange={(event) => setQuery(event.target.value)} maxLength={120} placeholder="Search foods and products" aria-label="Search foods and products" />
+          <input value={query} onChange={(event) => setQuery(event.target.value)} maxLength={120} placeholder="Search foods and products" aria-label="Search foods and products" />
           {query && <button type="button" onClick={() => { setQuery(''); setProducts([]); setSearchError(''); }} aria-label="Clear search"><X size={17} /></button>}
           <button type="submit" disabled={!query.trim() || searching} className="nutrition-search-submit">{searching ? 'Searching' : 'Search'}</button>
         </form>
@@ -267,7 +265,6 @@ export default function AddFoodScreen() {
 
       {recentMeals.length > 0 && <section className="nutrition-add-list nutrition-surface"><h2>Recently logged</h2><p className="nutrition-caption">Reuse saved nutrition values. No new estimate is made.</p>{recentMeals.slice(0, 8).map((meal) => <FoodRow key={meal.id} name={meal.foodName} subtitle={`${meal.serving || 'Serving not specified'} · ${meal.calories} kcal`} onClick={() => selectSaved(meal)} />)}</section>}
 
-      <section className="nutrition-add-suggestions nutrition-surface"><div><span className="nutrition-suggestion-icon"><Utensils size={18} /></span><span><h2>Food suggestions</h2><p>Ideas for your day. Nutrition is shown only when a product match is available.</p></span></div><MealIdeas date={date} onLogIdea={(title, type) => { setMealType(type); setQuery(title); searchProducts(undefined, title); }} /></section>
     </div> : <section className="nutrition-food-detail">
       <button type="button" className="nutrition-detail-back" onClick={() => setFood(null)}><ArrowLeft size={17} />Back to foods</button>
       <div className="nutrition-detail-hero nutrition-surface">

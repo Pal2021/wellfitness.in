@@ -19,7 +19,6 @@ import NutritionChart from "../components/NutritionChart";
 import "../styles/nutrition.css";
 import { MealEditor, TargetEditor } from "../components/DietDialogs";
 import MealGroup from "../components/MealGroup";
-import MealIdeas from "../components/MealIdeas";
 
 const mealTypes = ["BREAKFAST", "LUNCH", "DINNER", "SNACK"];
 
@@ -120,9 +119,8 @@ export default function DietScreen() {
     setActiveMeal({ mealType, entry, initialName, template });
   };
 
-  const openAddFood = (mealType, initialName = '') => {
+  const openAddFood = (mealType) => {
     const params = new URLSearchParams({ mealType, date });
-    if (initialName) params.set('q', initialName);
     navigate(`/diet/add?${params.toString()}`);
   };
 
@@ -241,7 +239,7 @@ export default function DietScreen() {
                   {entries.length === 0 && <p className="nutrition-empty">Start with one meal. Tap + beside a meal to log what you ate.</p>}
                   <div className="nutrition-meal-groups">{mealTypes.map((type) => <MealGroup key={type} type={type} entries={entries.filter((entry) => entry.mealType === type)} onAdd={() => openAddFood(type)} onEdit={(entry) => openMeal(type, entry)} />)}</div>
                 </section>
-                <div className="nutrition-insights"><NutritionChart entries={entries} /><MealIdeas key={`${date}-${reloadKey}`} date={date} onLogIdea={(title, type) => openAddFood(type, title)} /></div>
+                <div className="nutrition-insights"><NutritionChart entries={entries} /></div>
               </div>
             </>
           )
