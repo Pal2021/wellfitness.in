@@ -4,6 +4,7 @@ import { ArrowRight, Check, ChevronRight, Dumbbell, Info, Pencil, Play, RefreshC
 import Skeleton from "../../../common/components/Skeleton";
 import ActivityRings from "./ActivityRings";
 import CustomizeSummary from "./CustomizeSummary";
+import BodyWeightSection from "../../progress/components/BodyWeightSection";
 import { progressFor, trainingGoal, workoutPresentation } from "../utils/dashboardMetrics";
 
 const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -104,13 +105,7 @@ function WeeklyCard({ data, today }) {
   </section>;
 }
 
-function ProgressCards({ data, extras, measurements }) {
-  const volumes = weekdays.map((day) => {
-    const value = data.dashboard.weeklyVolume?.[day];
-    return value == null || !Number.isFinite(Number(value)) ? null : Math.max(0, Number(value));
-  });
-  const total = volumes.some((value) => value === null) ? null : volumes.reduce((sum, value) => sum + value, 0);
-  const max = Math.max(1, ...volumes.map((value) => value || 0));
+function ProgressCards({ extras }) {
   return <>
     <section className="summary-card summary-card--metric" aria-labelledby="summary-records-title"><CardHeading id="summary-records-title" title="Records" to="/progress" />
       <Trophy className="summary-records__icon" size={26} strokeWidth={1.6} aria-hidden="true" />
@@ -118,13 +113,7 @@ function ProgressCards({ data, extras, measurements }) {
       <p className="summary-card__caption">{extras.loading ? "Loading…" : extras.recordsError ? "Records unavailable" : extras.records?.length ? "Personal bests" : "Your first best is ahead"}</p>
       {extras.records?.length > 0 && <p className="summary-card__caption">{extras.records[0].exerciseName || "Exercise"}</p>}
     </section>
-    <section className="summary-card summary-card--metric" aria-labelledby="summary-volume-title"><CardHeading id="summary-volume-title" title="Volume" to="/progress" /><p className="summary-card__period">Last 7 days</p>
-      <p className="summary-number numeric">{total === null ? "—" : display(measurements.weight(total))}<small> {measurements.unit}</small></p>
-      <div className="summary-volume-chart" role="img" aria-label={`Logged volume: ${weekdays.map((day, i) => `${day} ${volumes[i] === null ? "unavailable" : measurements.format(volumes[i], 0)}`).join(", ")}`}>
-        {weekdays.map((day, index) => <div key={day}><span className="summary-volume-chart__track"><i style={{ height: `${(volumes[index] || 0) / max * 100}%` }} /></span><small>{day.slice(0, 1)}</small></div>)}
-      </div>
-      <p className="summary-card__caption">{total === null ? "Volume unavailable" : total === 0 ? "Log sets to begin" : `${display(data.dashboard.totalWorkouts)} all-time workouts`}</p>
-    </section>
+    <BodyWeightSection />
   </>;
 }
 
@@ -144,12 +133,12 @@ export default function SummaryContent({ data, loading, error, extras, layout, o
   const cards = {
     weekly: data && <WeeklyCard data={data} today={today} />,
     nutrition: <NutritionCard extras={extras} onRetry={onRetryNutrition} />,
-    progress: data && <ProgressCards data={data} extras={extras} measurements={measurements} />,
+    progress: data && <ProgressCards extras={extras} />,
     recent: data && <RecentCard sessions={data.sessions} measurements={measurements} />,
     coach: <section className="summary-card summary-card--coach"><Link to="/ai-coach"><Sparkles size={21} aria-hidden="true" /><span><strong>Ask your AI Coach</strong><small>Make sense of your training.</small></span><ChevronRight size={17} aria-hidden="true" /></Link></section>,
   };
   const visible = layout.filter((item) => item.visible && (item.id !== "coach" || coachAvailable));
-  const renderCard = ({ id }) => id === "progress" ? <ProgressCards key={id} data={data} extras={extras} measurements={measurements} /> : <div className={`summary-grid__item summary-grid__item--${id}`} key={id}>{cards[id]}</div>;
+  const renderCard = ({ id }) => id === "progress" ? <ProgressCards key={id} extras={extras} /> : <div className={`summary-grid__item summary-grid__item--${id}`} key={id}>{cards[id]}</div>;
   // Keep the essential training card after the leading compact cards, even when optional cards are hidden.
   const leadingCount = visible[0] && ["nutrition", "weekly"].includes(visible[0].id) ? (visible[1] && ["nutrition", "weekly"].includes(visible[1].id) ? 2 : 1) : 0;
   return <main className="summary-page text-ink">

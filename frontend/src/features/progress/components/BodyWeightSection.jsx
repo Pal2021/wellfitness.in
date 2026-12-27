@@ -3,6 +3,7 @@ import { Pencil, Trash2, Weight } from 'lucide-react';
 import { addWeightEntry, deleteWeightEntry, getCurrentPlan, getWeightEntries, updateWeightEntry } from '../../../services/apiClient';
 import useMeasurements from '../../../common/hooks/useMeasurements';
 import { useAuth } from '../../../common/context/AuthContext';
+import '../styles/bodyWeight.css';
 
 const today = () => {
   const value = new Date();
@@ -74,16 +75,16 @@ export default function BodyWeightSection() {
     finally { setBusy(false); }
   };
 
-  return <section className="insights-surface weight-section" aria-labelledby="weight-title">
-    <header className="insights-heading"><h2 id="weight-title"><Weight size={19} aria-hidden="true" />Body weight</h2></header>
-    {loading ? <p className="insights-caption">Loading weight history…</p> : <>
+  return <section className="weight-section" aria-labelledby="weight-title">
+    <header className="weight-heading"><h2 id="weight-title"><Weight size={19} aria-hidden="true" />Body weight</h2></header>
+    {loading ? <p className="weight-caption">Loading weight history…</p> : <>
       <div className="weight-metrics">
         <div><small>Starting</small><strong>{display(first?.weightKg)}</strong></div>
         <div><small>Current</small><strong>{display(currentKg)}</strong></div>
         <div><small>Target</small><strong>{display(target)}</strong></div>
         <div><small>Total change</small><strong>{changeKg == null ? '—' : `${changeKg > 0 ? '+' : ''}${Number(measurements.weight(changeKg).toFixed(1))} ${measurements.unit}`}</strong></div>
       </div>
-      {points.length > 0 ? <div className="weight-chart"><svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label={`Body weight from ${dateLabel(first.loggedDate)} to ${dateLabel(last.loggedDate)}`}><polyline points={chart} fill="none" stroke="var(--color-protein)" strokeWidth="2" vectorEffect="non-scaling-stroke" strokeLinecap="round" strokeLinejoin="round" />{points.length === 1 && <circle cx="50" cy="50" r="2" fill="var(--color-protein)" />}</svg><div><span>{dateLabel(first.loggedDate)}</span><span>{dateLabel(last.loggedDate)}</span></div></div> : <p className="insights-caption">Record a weight to see your trend.</p>}
+      {points.length > 0 ? <div className="weight-chart"><svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label={`Body weight from ${dateLabel(first.loggedDate)} to ${dateLabel(last.loggedDate)}`}><polyline points={chart} fill="none" stroke="var(--color-protein)" strokeWidth="2" vectorEffect="non-scaling-stroke" strokeLinecap="round" strokeLinejoin="round" />{points.length === 1 && <circle cx="50" cy="50" r="2" fill="var(--color-protein)" />}</svg><div><span>{dateLabel(first.loggedDate)}</span><span>{dateLabel(last.loggedDate)}</span></div></div> : <p className="weight-caption">Record a weight to see your trend.</p>}
       {points.length > 0 && <details className="weight-history"><summary>Weight entries ({points.length})</summary><ul>{[...points].reverse().map((item) => <li key={item.id}><span>{dateLabel(item.loggedDate)} · {display(item.weightKg)}</span><button type="button" aria-label={`Edit weight on ${dateLabel(item.loggedDate)}`} onClick={() => { setEditing(item.id); setDate(item.loggedDate); setWeight(String(Number(measurements.weight(item.weightKg).toFixed(2)))); }}><Pencil size={16} /></button><button type="button" aria-label={`Delete weight on ${dateLabel(item.loggedDate)}`} onClick={() => setConfirmDelete(item.id)}><Trash2 size={16} /></button></li>)}</ul></details>}
       {confirmDelete && <div className="weight-confirm" role="group" aria-label="Confirm weight deletion"><span>Delete this weight entry?</span><button type="button" disabled={busy} onClick={() => remove(confirmDelete)}>Delete</button><button type="button" onClick={() => setConfirmDelete(null)}>Cancel</button></div>}
       <form onSubmit={save} className="weight-form"><label>Date<input required type="date" max={today()} value={date} onChange={(event) => setDate(event.target.value)} /></label><label>Weight ({measurements.unit})<input required type="number" min={measurements.unit === 'lb' ? '44' : '20'} max={measurements.unit === 'lb' ? '1102' : '500'} step="0.01" inputMode="decimal" value={weight} onChange={(event) => setWeight(event.target.value)} /></label><button type="submit" disabled={busy}>{busy ? 'Saving…' : editing ? 'Save changes' : 'Record weight'}</button>{editing && <button type="button" onClick={reset}>Cancel edit</button>}</form>

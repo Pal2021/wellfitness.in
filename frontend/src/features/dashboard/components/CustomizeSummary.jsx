@@ -7,7 +7,7 @@ import { moveSummaryCard, normalizeSummaryLayout } from "../utils/dashboardMetri
 const labels = {
   nutrition: "Nutrition overview",
   weekly: "Weekly training activity",
-  progress: "Records and progress",
+  progress: "Records and body weight",
   recent: "Recent activity",
   coach: "AI Coach shortcut",
 };

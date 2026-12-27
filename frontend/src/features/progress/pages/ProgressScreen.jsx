@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Activity, ArrowRight, ChevronRight, Dumbbell, Flame, RefreshCw, Trophy } from 'lucide-react';
+import { Activity, ArrowRight, ChevronDown, ChevronRight, Dumbbell, Flame, RefreshCw, Trophy } from 'lucide-react';
 import Skeleton from '../../../common/components/Skeleton';
 import WeeklyProgressChart from '../components/WeeklyProgressChart';
 import ExerciseProgress from '../components/ExerciseProgress';
 import PersonalRecordCard from '../components/PersonalRecordCard';
-import BodyWeightSection from '../components/BodyWeightSection';
 import { getProgressData } from '../services/progressService';
 import { buildWeeklyProgress } from '../utils/progressMetrics';
 import useMeasurements from '../../../common/hooks/useMeasurements';
@@ -74,9 +73,9 @@ export default function ProgressScreen() {
         <div className="insights-stat-pair"><article className="insights-surface insights-stat"><h2><Dumbbell size={18} aria-hidden="true" />Workouts</h2><strong>{numberFormatter.format(data.dashboard.totalWorkouts || 0)}</strong><p className="insights-caption">All time</p></article><article className="insights-surface insights-stat insights-streak"><h2><Flame size={18} aria-hidden="true" />Streak</h2><strong>{data.dashboard.streak?.current || 0}<small>days</small></strong><p className="insights-caption">Current{data.dashboard.streak?.longest != null ? ` / best ${data.dashboard.streak.longest} days` : ''}</p></article></div>
         <section className="insights-surface insights-recent" aria-labelledby="recent-title"><header className="insights-heading"><h2 id="recent-title">Recent workouts</h2><Link className="insights-text-action" to="/workout/history">History<ChevronRight size={16} /></Link></header>{data.sessions.length === 0 ? <p className="insights-caption">No completed sessions in the last four weeks.</p> : data.sessions.slice(0,5).map((session) => <Link to="/workout/history" className="insights-recent-row" key={session.id}><span className="insights-workout-icon"><Dumbbell size={20} aria-hidden="true" /></span><span><strong>{session.splitDayLabel || 'Freestyle Workout'}</strong><small>{formatDate(session.startTime)} / {session.sets?.length || 0} sets</small></span><span className="insights-recent-volume">{measurements.format(Number(session.totalVolumeKg) || 0,0)}</span><ChevronRight size={16} aria-hidden="true" /></Link>)}</section>
       </>}
-      </div><div className="insights-column"><BodyWeightSection /><ExerciseProgress />
+      </div><div className="insights-column"><ExerciseProgress />
         {!loading && !error && data && <>
-        <section aria-labelledby="records-title"><header className="insights-section-heading"><h2 id="records-title">Personal records</h2><span>{data.records.length} records</span></header>{data.records.length === 0 ? <div className="insights-state insights-surface"><Trophy size={28} aria-hidden="true" /><h3>Your next best starts here.</h3><p>Log a set to begin tracking personal records.</p></div> : <div className="insights-record-grid">{data.records.map((record) => <PersonalRecordCard key={record.id} record={record} />)}</div>}</section>
+        <details className="insights-records-dropdown insights-surface"><summary><span className="insights-records-dropdown__icon"><Trophy size={21} aria-hidden="true" /></span><span><strong>Personal records</strong><small>{data.records.length} personal bests · Tap to view</small></span><ChevronDown size={19} aria-hidden="true" /></summary><div className="insights-records-dropdown__content">{data.records.length === 0 ? <div className="insights-state"><h3>Your next best starts here.</h3><p>Log a set to begin tracking personal records.</p></div> : <div className="insights-record-grid">{data.records.map((record) => <PersonalRecordCard key={record.id} record={record} />)}</div>}</div></details>
       </>}</div>
     </div>
   </main>;
