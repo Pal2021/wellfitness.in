@@ -133,8 +133,9 @@
 .nutrition-search-submit { min-height: 42px; padding: 0 15px; border-radius: 12px; background: var(--color-primary); color: var(--color-on-primary); font-size: 14px; font-weight: 600; }
 .nutrition-search-form:focus-within { outline: 2px solid var(--color-primary); outline-offset: 2px; }
 .nutrition-search-submit:disabled { opacity: .45; }
-.nutrition-scan-trigger { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 50px; margin-top: 12px; padding: 0 4px; color: var(--color-text-primary); font-size: 15px; font-weight: 600; text-align: left; }
-.nutrition-scan-trigger > svg:last-child { margin-left: auto; color: var(--color-text-secondary); }
+.nutrition-entry-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+.nutrition-entry-action { display: flex; align-items: center; justify-content: center; gap: 7px; min-width: 0; min-height: 50px; padding: 8px; border-radius: 14px; background: var(--color-bg-elevated); color: var(--color-text-primary); font-size: 14px; font-weight: 600; }
+.nutrition-entry-action > svg { flex: 0 0 auto; }
 .nutrition-scanner { display: grid; gap: 10px; margin-top: 12px; padding: 12px; border-radius: 16px; background: var(--color-bg-elevated); }
 .nutrition-scanner-frame { position: relative; min-height: 170px; display: grid; place-items: center; overflow: hidden; border-radius: 12px; background: #101012; color: #fff; }
 .nutrition-scanner-frame video { width: 100%; max-height: 280px; object-fit: cover; }

@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Barcode, Camera, ChevronRight, Leaf, Search, X } from 'lucide-react';
+import { ArrowLeft, Barcode, Camera, ChevronRight, Leaf, PencilLine, Search, X } from 'lucide-react';
 import { addMealEntry, getRecentMeals } from '../../../services/apiClient';
 import '../styles/nutrition.css';
 
@@ -38,7 +38,8 @@ function productFromOff(product) {
   };
   return {
     source: 'openfoodfacts', code: product.code, name: product.product_name || 'Unnamed product',
-    brand: product.brands || '', image: product.image_front_url || product.image_url || '',
+    brand: Array.isArray(product.brands) ? product.brands.map((brand) => brand.replace(/^[a-z]{2}:/i, '')).join(', ') : product.brands || '',
+    image: product.image_front_url || product.image_url || '',
     serving: product.serving_size || `${servingGrams} g`, servingGrams, nutrients, per100,
   };
 }
@@ -71,6 +72,60 @@ function FoodRow({ name, subtitle, image, onClick }) {
   </button>;
 }
 
+function BarcodeScanner({ barcode, onBarcodeChange, onLookup, onDetected, searching, onClose }) {
+  const videoRef = useRef(null);
+  const [message, setMessage] = useState('Requesting camera access…');
+  const [cameraReady, setCameraReady] = useState(false);
+
+  useEffect(() => {
+    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+      setMessage('Camera scanning needs a supported HTTPS browser. Enter the barcode below.');
+      return undefined;
+    }
+    let stopped = false;
+    let controls;
+    const video = videoRef.current;
+    const start = async () => {
+      try {
+        const { BrowserMultiFormatReader } = await import('@zxing/browser');
+        if (stopped) return;
+        const reader = new BrowserMultiFormatReader(undefined, { delayBetweenScanAttempts: 250 });
+        controls = await reader.decodeFromConstraints(
+          { video: { facingMode: { ideal: 'environment' } }, audio: false }, video,
+          (result, _error, scannerControls) => {
+            if (stopped || !result) return;
+            const code = result.getText();
+            if (!/^\d{8,14}$/.test(code)) return;
+            stopped = true;
+            scannerControls.stop();
+            onDetected(code);
+          },
+        );
+        if (stopped) controls.stop();
+        else { setCameraReady(true); setMessage('Hold the barcode inside the camera frame.'); }
+      } catch (error) {
+        if (stopped) return;
+        const denied = error?.name === 'NotAllowedError' || error?.name === 'SecurityError';
+        setMessage(denied ? 'Camera access was blocked. Allow access or enter the barcode below.' : 'Could not start the camera. Enter the barcode below.');
+      }
+    };
+    start();
+    return () => {
+      stopped = true;
+      controls?.stop();
+      video?.srcObject?.getTracks().forEach((track) => track.stop());
+      if (video) video.srcObject = null;
+    };
+  }, [onDetected]);
+
+  return <section className="nutrition-scanner" aria-label="Barcode scanner">
+    <div className="nutrition-scanner-frame"><video ref={videoRef} playsInline muted aria-label="Camera barcode view" />{!cameraReady && <Camera size={28} aria-hidden="true" />}</div>
+    <p role="status" className="nutrition-caption">{message}</p>
+    <form onSubmit={(event) => { event.preventDefault(); onLookup(barcode); }} className="nutrition-barcode-form"><input inputMode="numeric" value={barcode} onChange={(event) => onBarcodeChange(event.target.value)} placeholder="Enter barcode manually" aria-label="Enter barcode manually" /><button type="submit" disabled={searching || !barcode.trim()} className="nutrition-secondary">Look up</button></form>
+    <button type="button" onClick={onClose} className="nutrition-text-action">Close scanner</button>
+  </section>;
+}
+
 export default function AddFoodScreen() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -89,8 +144,6 @@ export default function AddFoodScreen() {
   const [saveError, setSaveError] = useState('');
   const [scannerOpen, setScannerOpen] = useState(false);
   const [barcode, setBarcode] = useState('');
-  const [scanMessage, setScanMessage] = useState('');
-  const videoRef = useRef(null);
   const values = useMemo(() => food ? scaledValues(food, quantity) : null, [food, quantity]);
   const availableMacros = food ? ['proteinGrams', 'carbsGrams', 'fatGrams'].filter((key) => values[key] != null) : [];
   const macroEnergy = values ? availableMacros.reduce((total, key) => total + values[key] * (key === 'fatGrams' ? 9 : 4), 0) : 0;
@@ -101,100 +154,57 @@ export default function AddFoodScreen() {
     return () => { active = false; };
   }, []);
 
-  useEffect(() => {
-    if (!scannerOpen) return undefined;
-    if (!('BarcodeDetector' in window) || !navigator.mediaDevices?.getUserMedia) {
-      setScanMessage('Live scanning is unavailable in this browser. Enter the barcode below.');
-      return undefined;
-    }
-    let stream;
-    let timer;
-    let stopped = false;
-    const videoElement = videoRef.current;
-    const start = async () => {
-      try {
-        const detector = new window.BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e'] });
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
-        if (stopped || !videoElement) { stream.getTracks().forEach((track) => track.stop()); return; }
-        videoElement.srcObject = stream;
-        await videoElement.play();
-        setScanMessage('Hold the barcode inside the camera frame.');
-        const scan = async () => {
-          if (stopped || !videoElement) return;
-          try {
-            const found = await detector.detect(videoElement);
-            if (found[0]?.rawValue) {
-              setBarcode(found[0].rawValue);
-              setScannerOpen(false);
-              await lookupBarcode(found[0].rawValue);
-              return;
-            }
-          } catch { /* Keep scanning; unsupported frames can be skipped. */ }
-          timer = window.setTimeout(scan, 300);
-        };
-        scan();
-      } catch (error) {
-        const denied = error?.name === 'NotAllowedError' || error?.name === 'SecurityError';
-        setScanMessage(denied ? 'Camera access was blocked. Allow camera access or enter the barcode below.' : 'Could not start the camera. Enter the barcode below.');
-      }
-    };
-    start();
-    return () => {
-      stopped = true;
-      window.clearTimeout(timer);
-      stream?.getTracks().forEach((track) => track.stop());
-      if (videoElement) videoElement.srcObject = null;
-    };
-  }, [scannerOpen]);
-
   const returnToDiary = () => navigate(`/diet?date=${date}`);
-  const enterFoodManually = () => navigate(`/diet?date=${date}`, {
-    state: { manualFood: { mealType, foodName: query.trim() } },
+  const enterFoodManually = (name = query) => navigate(`/diet?date=${date}`, {
+    state: { manualFood: { mealType, foodName: name.trim() } },
   });
 
-  const lookupBarcode = async (code) => {
+  const lookupBarcode = useCallback(async (code) => {
     const normalized = String(code || '').replace(/\D/g, '');
-    if (!normalized) { setScanMessage('Enter a valid barcode.'); return; }
+    if (!normalized) { setSearchError('Enter a valid barcode.'); return; }
     setSearching(true);
     setSearchError('');
-    setScanMessage('Looking up product…');
     try {
       const response = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(normalized)}.json?fields=${OFF_FIELDS}`);
       if (!response.ok) throw new Error('The food database is temporarily unavailable.');
       const data = await response.json();
-      if (data.status !== 1 || !data.product) throw new Error('No product was found for this barcode. Try another barcode or search by name.');
+      if (data.status !== 1 || !data.product) throw new Error('No product was found for this barcode. Try another barcode or enter the food manually.');
       const found = productFromOff(data.product);
       setFood(found);
       setQuantity(1);
       setServingText(found.serving);
       setProducts([]);
       setSearchError('');
-      setScanMessage('Product found. Review the available nutrition values.');
     } catch (error) {
       setSearchError(error.message || 'Could not look up this barcode.');
-      setScanMessage('');
     } finally {
       setSearching(false);
     }
-  };
+  }, []);
 
-  const searchProducts = async (event, termOverride = query) => {
-    event?.preventDefault();
-    const term = termOverride.trim();
+  const handleDetectedBarcode = useCallback((code) => {
+    setBarcode(code);
+    setScannerOpen(false);
+    lookupBarcode(code);
+  }, [lookupBarcode]);
+
+  const searchProducts = async (event) => {
+    event.preventDefault();
+    const term = query.trim();
     if (!term || searching) return;
     setSearching(true);
     setSearchError('');
     setProducts([]);
     try {
-      const search = new URLSearchParams({ search_terms: term, search_simple: '1', action: 'process', json: '1', page_size: '12', fields: OFF_FIELDS });
-      const response = await fetch(`https://world.openfoodfacts.org/cgi/search.pl?${search.toString()}`);
+      const search = new URLSearchParams({ q: term, page_size: '12', fields: OFF_FIELDS });
+      const response = await fetch(`https://search.openfoodfacts.org/search?${search.toString()}`);
       if (!response.ok) throw new Error('The food database is temporarily unavailable.');
       const data = await response.json();
-      const found = (data.products || []).filter((item) => item.product_name).map(productFromOff);
+      const found = (data.hits || []).filter((item) => item.code && item.product_name).map(productFromOff);
       setProducts(found);
-      if (!found.length) setSearchError('No matching products found. Try another name or use a saved food.');
-    } catch (error) {
-      setSearchError(error.message || 'Could not search the food database.');
+      if (!found.length) setSearchError('No matching products found. Try another name or enter the food manually.');
+    } catch {
+      setSearchError('Could not search the food database. Try again or enter the food manually.');
     } finally {
       setSearching(false);
     }
@@ -254,14 +264,9 @@ export default function AddFoodScreen() {
           {query && <button type="button" onClick={() => { setQuery(''); setProducts([]); setSearchError(''); }} aria-label="Clear search"><X size={17} /></button>}
           <button type="submit" disabled={!query.trim() || searching} className="nutrition-search-submit">{searching ? 'Searching' : 'Search'}</button>
         </form>
-        <button type="button" className="nutrition-scan-trigger" onClick={() => { setScanMessage(''); setScannerOpen(true); }}><Barcode size={19} />Scan barcode<ChevronRight size={17} /></button>
-        {scannerOpen && <section className="nutrition-scanner" aria-label="Barcode scanner">
-          <div className="nutrition-scanner-frame"><video ref={videoRef} playsInline muted aria-label="Camera barcode view" />{!videoRef.current?.srcObject && <Camera size={28} aria-hidden="true" />}</div>
-          <p role="status" className="nutrition-caption">{scanMessage || 'Requesting camera access…'}</p>
-          <form onSubmit={(event) => { event.preventDefault(); lookupBarcode(barcode); }} className="nutrition-barcode-form"><input inputMode="numeric" value={barcode} onChange={(event) => setBarcode(event.target.value)} placeholder="Enter barcode manually" aria-label="Enter barcode manually" /><button type="submit" disabled={searching || !barcode.trim()} className="nutrition-secondary">Look up</button></form>
-          <button type="button" onClick={() => setScannerOpen(false)} className="nutrition-text-action">Close scanner</button>
-        </section>}
-        {searchError && <div role="alert" className="nutrition-error"><p>{searchError}</p>{query.trim() && !searching && products.length === 0 && <button type="button" className="nutrition-text-action" onClick={enterFoodManually}>Enter food manually</button>}</div>}
+        <div className="nutrition-entry-actions"><button type="button" className="nutrition-entry-action" onClick={() => setScannerOpen(true)}><Barcode size={19} />Scan barcode</button><button type="button" className="nutrition-entry-action" onClick={() => enterFoodManually()}><PencilLine size={19} />Enter manually</button></div>
+        {scannerOpen && <BarcodeScanner barcode={barcode} onBarcodeChange={setBarcode} onLookup={lookupBarcode} onDetected={handleDetectedBarcode} searching={searching} onClose={() => setScannerOpen(false)} />}
+        {searchError && <p role="alert" className="nutrition-error">{searchError}</p>}
       </section>
 
       {products.length > 0 && <section className="nutrition-add-list nutrition-surface"><h2>Search results</h2>{products.map((item) => <FoodRow key={item.code} name={item.name} subtitle={[item.brand, item.serving].filter(Boolean).join(' · ') || 'Nutrition values may be incomplete'} image={item.image} onClick={() => selectFood(item)} />)}</section>}
@@ -285,6 +290,7 @@ export default function AddFoodScreen() {
       })}</section>
       {food.source === 'openfoodfacts' && <section className="nutrition-detail-micros nutrition-surface"><h2>Other nutrients</h2>{MICRO_FIELDS.filter(([key]) => finite(food.nutrients[key])).length ? <dl>{MICRO_FIELDS.filter(([key]) => finite(food.nutrients[key])).map(([key, label]) => { const unitKey = key.replace(/_100g$/, '_unit'); const raw = Number(food.nutrients[key]) * (Number(food.servingGrams) || 100) * quantity / 100; return <div key={key}><dt>{label}</dt><dd>{round(raw, 3)} {food.nutrients[unitKey] || 'unit not listed'}</dd></div>; })}</dl> : <p className="nutrition-caption">No additional nutrient values were provided for this product.</p>}<p className="nutrition-caption">Product information from Open Food Facts. Values may be incomplete.</p></section>}
       {saveError && <p role="alert" className="nutrition-error">{saveError}</p>}
+      {values.calories == null && <button type="button" onClick={() => enterFoodManually(food.name)} className="nutrition-secondary">Enter nutrition manually</button>}
       <button type="button" onClick={saveFood} disabled={busy} className="nutrition-detail-add app-button app-button--primary">{busy ? 'Adding…' : 'Add food'}</button>
     </section>}
   </main>;
