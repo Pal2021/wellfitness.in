@@ -4,6 +4,11 @@
 .summary-refresh:disabled { opacity: .45; }
 .summary-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: stretch; }
 .summary-grid__item { min-width: 0; }
+.summary-progress-pair { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; min-width: 0; }
+.summary-card--weight { display: block; color: var(--color-text-primary); text-decoration: none; }
+.summary-weight__icon { display: block; color: var(--color-protein); margin-top: 18px; margin-bottom: 6px; }
+.summary-card--weight:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; }
+@media (min-width:1280px) { .summary-progress-pair { grid-column: span 2; } }
 .summary-grid__item > .summary-card { height: 100%; }
 .summary-card { min-width: 0; padding: 16px; border: 0; border-radius: var(--radius-card); background: var(--color-surface); color: var(--color-text-primary); }
 .summary-card__heading { display: flex; align-items: center; justify-content: space-between; gap: 4px; min-height: 24px; margin-bottom: 6px; }

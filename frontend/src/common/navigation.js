@@ -11,6 +11,7 @@ export const trainingLinks = [
   { label: "Progress", path: "/progress", icon: "progress" },
 ];
 export function isSectionActive(pathname, path) {
+  if (path === "/dashboard" && pathname === "/weight") return true;
   if (path === "/workout")
     return ["/workout", "/exercises", "/splits", "/progress"].some(
       (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),

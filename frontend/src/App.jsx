@@ -25,6 +25,7 @@ import ExerciseDetailScreen from "./features/exercise/pages/ExerciseDetailScreen
 import SplitScreen from "./features/split/pages/SplitScreen";
 import ProfileScreen from "./features/profile/pages/ProfileScreen";
 import ProgressScreen from "./features/progress/pages/ProgressScreen";
+import BodyWeightScreen from "./features/progress/pages/BodyWeightScreen";
 import AiCoachScreen from "./features/ai/pages/AiCoachScreen";
 import DietScreen from "./features/diet/pages/DietScreen";
 import AddFoodScreen from "./features/diet/pages/AddFoodScreen";
@@ -218,6 +219,7 @@ function AppRoutes() {
           </FeaturePage>
         }
       />
+      <Route path="/weight" element={<ProtectedRoute><BodyWeightScreen /></ProtectedRoute>} />
       <Route
         path="/diet"
         element={

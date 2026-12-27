@@ -25,6 +25,7 @@ const pageTitles = {
   "/splits": "Training plan",
   "/workout/history": "Workout history",
   "/progress": "Progress",
+  "/weight": "Body weight",
   "/profile": "Profile",
 };
 const primaryPages = new Set(["/dashboard", "/workout", "/diet", "/ai-coach"]);

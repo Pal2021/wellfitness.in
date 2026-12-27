@@ -34,6 +34,10 @@ test("all training routes belong to the workout section", () => {
   ])
     assert.equal(isSectionActive(path, "/workout"), false, path);
 });
+test("weight details stay in Summary", () => {
+  assert.equal(isSectionActive('/weight', '/dashboard'), true);
+  assert.equal(isSectionActive('/weight', '/workout'), false);
+});
 test("active workout takes priority over rest day or a completed session", () => {
   assert.equal(
     trainingState({

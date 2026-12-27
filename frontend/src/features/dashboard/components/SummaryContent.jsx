@@ -4,7 +4,7 @@ import { ArrowRight, Check, ChevronRight, Dumbbell, Info, Pencil, Play, RefreshC
 import Skeleton from "../../../common/components/Skeleton";
 import ActivityRings from "./ActivityRings";
 import CustomizeSummary from "./CustomizeSummary";
-import BodyWeightSection from "../../progress/components/BodyWeightSection";
+import BodyWeightCard from "./BodyWeightCard";
 import { progressFor, trainingGoal, workoutPresentation } from "../utils/dashboardMetrics";
 
 const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -106,15 +106,15 @@ function WeeklyCard({ data, today }) {
 }
 
 function ProgressCards({ extras }) {
-  return <>
+  return <div className="summary-progress-pair">
     <section className="summary-card summary-card--metric" aria-labelledby="summary-records-title"><CardHeading id="summary-records-title" title="Records" to="/progress" />
       <Trophy className="summary-records__icon" size={26} strokeWidth={1.6} aria-hidden="true" />
       <p className="summary-number numeric">{extras.loading || extras.recordsError ? "—" : display(extras.records?.length)}</p>
       <p className="summary-card__caption">{extras.loading ? "Loading…" : extras.recordsError ? "Records unavailable" : extras.records?.length ? "Personal bests" : "Your first best is ahead"}</p>
       {extras.records?.length > 0 && <p className="summary-card__caption">{extras.records[0].exerciseName || "Exercise"}</p>}
     </section>
-    <BodyWeightSection />
-  </>;
+    <BodyWeightCard />
+  </div>;
 }
 
 function RecentCard({ sessions, measurements }) {
