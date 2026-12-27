@@ -110,6 +110,11 @@ class HistoricalPerformanceIntegrationTest {
         row(owner, bar, "Bar", "40", 8, WeightConvention.BARBELL_PLATES_ONLY, "bar");
         assertThat(historical.baseline(owner, db.getId(), false)).get().satisfies(r -> assertThat(r.getWeightKg()).isEqualByComparingTo("25"));
         assertThat(historical.baseline(owner, bar.getId(), false)).isEmpty();
+        assertThat(historical.compatibleForExercise(owner, db.getId())).extracting(HistoricalExercisePerformance::getSourceKey)
+                .containsExactly("a-best", "z-later-import");
+        assertThat(historical.compatibleForExercise(owner, bar.getId())).isEmpty();
+        assertThat(historical.compatibleForExercise(other, db.getId())).extracting(HistoricalExercisePerformance::getSourceKey)
+                .containsExactly("other");
         assertThat(historical.baseline(other, bar.getId(), false)).isEmpty();
         assertThat(historical.baseline(owner, UUID.randomUUID(), false)).isEmpty();
     }

@@ -106,6 +106,8 @@ export const addSet = (sessionId, data) => api.post(`/workouts/${sessionId}/sets
  */
 export const getExerciseHistory = (exerciseId) =>
   api.get(`/workouts/exercise-history/${exerciseId}`);
+export const getImportedExerciseHistory = (exerciseId) =>
+  api.get(`/workouts/exercise-history/${exerciseId}/imported`);
 
 /** Exercises with at least one completed workout session. */
 export const getExerciseProgress = () => api.get('/workouts/exercise-progress');
@@ -198,6 +200,10 @@ export const deleteProfile = (confirmation) => api.delete('/profile', { data: { 
  * @returns {Promise<import('axios').AxiosResponse>} Updated profile
  */
 export const updateProfile = (data) => api.put('/profile', data);
+export const getWeightEntries = () => api.get('/profile/weight-entries');
+export const addWeightEntry = (data) => api.post('/profile/weight-entries', data);
+export const updateWeightEntry = (id, data) => api.put(`/profile/weight-entries/${id}`, data);
+export const deleteWeightEntry = (id) => api.delete(`/profile/weight-entries/${id}`);
 
 /**
  * Submit onboarding questionnaire answers.

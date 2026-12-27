@@ -6,6 +6,8 @@ import com.wellfitness.features.diet.MealType;
 import com.wellfitness.features.diet.NutritionTargetRepository;
 import com.wellfitness.features.diet.entity.MealEntry;
 import com.wellfitness.features.profile.BodyMeasurementRepository;
+import com.wellfitness.features.pr.PersonalRecordQueryService;
+import com.wellfitness.features.workout.history.HistoricalPerformanceService;
 import com.wellfitness.features.workout.WorkoutSessionRepository;
 import com.wellfitness.features.workout.WorkoutSetRepository;
 import com.wellfitness.features.workout.entity.WorkoutSession;
@@ -13,6 +15,7 @@ import com.wellfitness.features.workout.entity.WorkoutSet;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.context.annotation.Import;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -23,6 +26,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @DataJpaTest
+@Import({PersonalRecordQueryService.class, HistoricalPerformanceService.class})
 class CoachDataToolsTest {
     @Autowired MealEntryRepository meals;
     @Autowired NutritionTargetRepository targets;
@@ -30,6 +34,7 @@ class CoachDataToolsTest {
     @Autowired WorkoutSetRepository sets;
     @Autowired BodyMeasurementRepository measurements;
     @Autowired com.wellfitness.features.planning.PersonalizedPlanRepository plans;
+    @Autowired PersonalRecordQueryService personalRecords;
 
     @Test
     void toolsReturnOnlyAuthenticatedUsersMealsAndExerciseSets() {
@@ -44,7 +49,7 @@ class CoachDataToolsTest {
         saveSet(stranger, "Lat Pulldown", new BigDecimal("100"));
         sessions.flush();
 
-        CoachDataTools tools = new CoachDataTools(meals, targets, sessions, sets, measurements, plans);
+        CoachDataTools tools = new CoachDataTools(meals, targets, sessions, sets, measurements, plans, personalRecords);
         var dietArgs = new ObjectMapper().createObjectNode()
                 .put("startDate", today.toString()).put("endDate", today.toString());
         Map<String, Object> diet = tools.run(owner, "get_diet_history", dietArgs);

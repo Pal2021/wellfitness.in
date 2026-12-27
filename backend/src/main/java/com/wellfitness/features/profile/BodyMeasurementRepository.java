@@ -13,4 +13,6 @@ public interface BodyMeasurementRepository extends JpaRepository<BodyMeasurement
     List<BodyMeasurement> findByUserIdAndLoggedDateBetweenOrderByLoggedDateAsc(
             UUID userId, LocalDate startDate, LocalDate endDate);
     boolean existsByUserId(UUID userId);
+    List<BodyMeasurement> findByUserIdAndWeightKgIsNotNullOrderByLoggedDateAsc(UUID userId);
+    Optional<BodyMeasurement> findByIdAndUserId(UUID id, UUID userId);
 }

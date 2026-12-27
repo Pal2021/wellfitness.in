@@ -38,6 +38,18 @@ public class HistoricalPerformanceService {
                         .max(bestComparator()));
     }
 
+    public List<HistoricalExercisePerformance> compatibleForExercise(UUID userId, UUID exerciseId) {
+        return exercises.findById(exerciseId)
+                .filter(e -> e.getUserId() == null || e.getUserId().equals(userId))
+                .map(e -> performances.findByUserIdAndExerciseIdOrderBySourceKeyAsc(userId, exerciseId).stream()
+                        .filter(HistoricalPerformanceService::valid)
+                        .filter(r -> r.getWeightConvention() == WeightConvention.forLoggedExercise(e.getEquipment(), false)
+                                || ("BODYWEIGHT".equalsIgnoreCase(e.getEquipment())
+                                    && r.getWeightConvention() == WeightConvention.BODYWEIGHT))
+                        .toList())
+                .orElseGet(List::of);
+    }
+
     public List<HistoricalExercisePerformance> bests(UUID userId) {
         Map<String, HistoricalExercisePerformance> best = new LinkedHashMap<>();
         for (var row : performances.findByUserIdOrderBySourceKeyAsc(userId)) {

@@ -7,6 +7,7 @@ import com.wellfitness.features.diet.NutritionTargetRepository;
 import com.wellfitness.features.diet.entity.MealEntry;
 import com.wellfitness.features.profile.BodyMeasurementRepository;
 import com.wellfitness.features.profile.entity.BodyMeasurement;
+import com.wellfitness.features.pr.PersonalRecordQueryService;
 import com.wellfitness.features.workout.WorkoutSessionRepository;
 import com.wellfitness.features.workout.WorkoutSetRepository;
 import com.wellfitness.features.workout.entity.WorkoutSession;
@@ -36,6 +37,7 @@ public class CoachDataTools {
     private final WorkoutSetRepository sets;
     private final BodyMeasurementRepository measurements;
     private final com.wellfitness.features.planning.PersonalizedPlanRepository plans;
+    private final PersonalRecordQueryService personalRecords;
 
     @Transactional(readOnly = true)
     public Map<String, Object> overview(User user) {
@@ -67,6 +69,16 @@ public class CoachDataTools {
         });
         context.put("recentDiet", dietHistory(user.getId(), today.minusDays(6), today));
         context.put("recentWorkouts", workoutHistory(user.getId(), today.minusDays(30), today, 5));
+        context.put("personalRecords", personalRecords.getAll(user.getId()).stream().limit(8).map(record -> {
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("exercise", record.exerciseName());
+            item.put("weightKg", record.weightKg());
+            item.put("reps", record.reps());
+            item.put("achievedAt", record.achievedAt());
+            item.put("source", record.source());
+            item.put("weightConvention", record.weightConvention());
+            return item;
+        }).toList());
         return context;
     }
 

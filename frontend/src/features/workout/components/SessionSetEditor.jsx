@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, Plus, Trash2, Trophy } from 'lucide-react';
-import { getExerciseHistory } from '../../../services/apiClient';
+import { getExerciseSessionHistory, getImportedExerciseHistory } from '../../../services/apiClient';
 import { readStored, store, validateSetDraft } from '../utils/sessionMetrics';
 
 export default function SessionSetEditor({ sessionId, exercise, loggedSets, onLog, onRemove, saving, suggestion, measurements, onDraftChange }) {
@@ -12,16 +12,24 @@ export default function SessionSetEditor({ sessionId, exercise, loggedSets, onLo
   const [showDraft, setShowDraft] = useState(true);
   const [validationError, setValidationError] = useState('');
   const [saveMessage, setSaveMessage] = useState('');
-  const [previousSets, setPreviousSets] = useState([]);
+  const [history, setHistory] = useState([]);
+  const [imported, setImported] = useState([]);
+  const [historyError, setHistoryError] = useState(false);
   const pending = useRef(false);
   const weightRef = useRef(null);
   const nextSetNumber = Math.max(0, ...loggedSets.map((set) => set.setNumber)) + 1;
+  const previousSets = history[0]?.sets || [];
   const previous = previousSets.find((set) => set.setNumber === nextSetNumber);
   useEffect(() => { store(draftKey, { weight, reps, rpe }); onDraftChange(exercise.id, weight !== '' || rpe !== ''); }, [draftKey, exercise.id, weight, reps, rpe, onDraftChange]);
   useEffect(() => {
     let cancelled = false;
-    getExerciseHistory(exercise.id).then((response) => { if (!cancelled) setPreviousSets(response.data?.data || []); })
-      .catch(() => { if (!cancelled) setPreviousSets([]); });
+    Promise.allSettled([getExerciseSessionHistory(exercise.id), getImportedExerciseHistory(exercise.id)])
+      .then(([sessionsResult, importedResult]) => {
+        if (cancelled) return;
+        setHistory(sessionsResult.status === 'fulfilled' ? sessionsResult.value.data?.data || [] : []);
+        setImported(importedResult.status === 'fulfilled' ? importedResult.value.data?.data || [] : []);
+        setHistoryError(sessionsResult.status === 'rejected' || importedResult.status === 'rejected');
+      });
     return () => { cancelled = true; };
   }, [exercise.id]);
   const applyPrevious = (source) => {
@@ -47,8 +55,13 @@ export default function SessionSetEditor({ sessionId, exercise, loggedSets, onLo
     const set = previousSets.find((item) => item.setNumber === setNumber);
     return set ? `${Number(measurements.weight(set.weightKg).toFixed(2))} × ${set.reps}` : '—';
   };
+  const setLabel = (set) => `${measurements.format(set.weightKg)} × ${set.reps} reps`;
   return <section className="session-sets" aria-label={`${exercise.name} set logging`}>
     <div className="session-sets__heading"><h2>Sets</h2><span>{exercise.defaultSets ? `${loggedSets.length} saved / ${exercise.defaultSets} planned` : 'Add sets as you go'}</span></div>
+    {previousSets.length > 0 && <div className="session-previous-session"><strong>Last completed session · {new Date(history[0].startTime).toLocaleDateString()}</strong><ol>{previousSets.map((set) => <li key={set.setNumber}>Set {set.setNumber}: {setLabel(set)}</li>)}</ol></div>}
+    {history.length > 1 && <details className="session-older-history"><summary>Older sessions ({history.length - 1})</summary>{history.slice(1).map((session) => <div key={session.sessionId}><strong>{new Date(session.startTime).toLocaleDateString()}</strong><ol>{session.sets.map((set) => <li key={set.setNumber}>Set {set.setNumber}: {setLabel(set)}</li>)}</ol></div>)}</details>}
+    {imported.length > 0 && <details className="session-older-history"><summary>Imported performances ({imported.length})</summary><p>Undated records; load conventions matched to this exercise.</p><ol>{imported.map((set) => <li key={set.id}>Undated · {set.bodyweight ? 'Bodyweight' : measurements.format(set.weightKg)} × {set.reps} reps</li>)}</ol></details>}
+    {historyError && <p className="session-history-error">Some previous performances could not be loaded.</p>}
     <p className="sr-only" role="status">{saveMessage}</p>
     <div className="session-set-columns" aria-hidden="true"><span>Set</span><span>Previous</span><span>{measurements.unit}</span><span>Reps</span><span>Done</span></div>
     <ol className="session-saved-sets" aria-label="Saved sets">{loggedSets.map((set) => <li key={set.id} className="session-set-row is-complete" aria-label={`Set ${set.setNumber}: ${measurements.format(set.weightKg)}, ${set.reps} repetitions, saved${set.isPr ? ', personal record' : ''}`}>

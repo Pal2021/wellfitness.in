@@ -10,6 +10,8 @@ import com.wellfitness.features.auth.entity.User;
 import com.wellfitness.features.workout.entity.WorkoutSession;
 import com.wellfitness.features.workout.entity.WorkoutSet;
 import com.wellfitness.features.workout.WorkoutService;
+import com.wellfitness.features.workout.history.HistoricalExercisePerformance;
+import com.wellfitness.features.workout.history.HistoricalPerformanceService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -28,6 +30,7 @@ import java.util.UUID;
 public class WorkoutController {
 
     private final WorkoutService workoutService;
+    private final HistoricalPerformanceService historicalPerformances;
 
     @PostMapping("/start")
     public ResponseEntity<ApiResponse<WorkoutSession>> startSession(
@@ -99,6 +102,13 @@ public class WorkoutController {
             @PathVariable UUID exerciseId) {
         List<WorkoutSet> sets = workoutService.getExerciseHistory(user.getId(), exerciseId);
         return ResponseEntity.ok(ApiResponse.success(sets));
+    }
+
+    @GetMapping("/exercise-history/{exerciseId}/imported")
+    public ResponseEntity<ApiResponse<List<HistoricalExercisePerformance>>> importedExerciseHistory(
+            @AuthenticationPrincipal User user, @PathVariable UUID exerciseId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                historicalPerformances.compatibleForExercise(user.getId(), exerciseId)));
     }
 
     @GetMapping("/exercise-progress")
