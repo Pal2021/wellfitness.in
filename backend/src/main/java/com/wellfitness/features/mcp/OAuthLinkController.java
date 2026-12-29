@@ -86,7 +86,9 @@ class OAuthLinkController {
         var user = users.findById(java.util.UUID.fromString(authentication.getName()))
                 .filter(u -> Boolean.TRUE.equals(u.getEmailVerified())).orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
         response.setHeader("Cache-Control", "no-store");
-        response.setHeader("Referrer-Policy", "no-referrer");
+        // no-referrer makes browser form POSTs send Origin:null, which CORS must reject.
+        // Keep the same-origin consent POST identifiable without leaking OAuth URLs externally.
+        response.setHeader("Referrer-Policy", "same-origin");
         Set<String> requested = Set.copyOf(Arrays.asList(scope.split(" ")));
         StringBuilder controls = new StringBuilder();
         Map<String, String> labels = Map.of("profile:read", "Fitness profile and goals",

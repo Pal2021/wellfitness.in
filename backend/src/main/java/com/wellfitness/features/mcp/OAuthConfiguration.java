@@ -123,7 +123,23 @@ class OAuthConfiguration {
                         claims.put("revocation_endpoint_auth_methods_supported", List.of("client_secret_basic"));
                     });
                 }));
-        http.securityMatcher(server.getEndpointsMatcher())
+        http.securityMatcher(new OrRequestMatcher(server.getEndpointsMatcher(),
+                        new AntPathRequestMatcher("/oauth2/authorize")))
+                // Do not inherit the broader REST origin patterns for OAuth endpoints.
+                .cors(cors -> cors.configurationSource(request -> {
+                    var config = new CorsConfiguration();
+                    String path = request.getRequestURI().substring(request.getContextPath().length());
+                    if ("/oauth2/authorize".equals(path)
+                            || "/.well-known/oauth-authorization-server".equals(path)) {
+                        config.setAllowedOrigins(List.of(settings.frontend(), settings.issuer()));
+                        config.setAllowedMethods("/oauth2/authorize".equals(path)
+                                ? List.of("GET", "POST", "OPTIONS") : List.of("GET", "OPTIONS"));
+                        config.setAllowedHeaders(List.of("Content-Type", "X-CSRF-TOKEN"));
+                        config.setAllowCredentials(true);
+                    }
+                    // Token/revocation exchanges are server-to-server, not browser CORS APIs.
+                    return config;
+                }))
                 .authorizeHttpRequests(auth -> auth.anyRequest().authenticated())
                 .csrf(csrf -> csrf.ignoringRequestMatchers(new AntPathRequestMatcher("/oauth2/token"),
                         new AntPathRequestMatcher("/oauth2/revoke"), new AntPathRequestMatcher("/oauth2/introspect")))

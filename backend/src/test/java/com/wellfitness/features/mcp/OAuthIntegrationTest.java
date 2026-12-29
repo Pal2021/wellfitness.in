@@ -55,7 +55,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "app.mcp.enabled=true", "app.mcp.oauth.enabled=true", "server.address=127.0.0.1",
-        "app.mcp.oauth.issuer=https://auth.wellfitness.test", "app.mcp.oauth.frontend=http://localhost:5173",
+        "app.mcp.oauth.issuer=https://auth.wellfitness.test", "app.mcp.oauth.frontend=https://www.wellfitness.test",
         "app.mcp.oauth.client-id=chatgpt-test", "app.mcp.oauth.client-secret=local-test-secret-not-production-0123456789",
         "app.mcp.oauth.redirect-uris=https://chatgpt.example/callback",
         "spring.datasource.url=jdbc:h2:mem:oauthphase2;MODE=MySQL;DB_CLOSE_DELAY=-1",
@@ -70,6 +70,7 @@ class OAuthIntegrationTest {
     private static final String CALLBACK = "https://chatgpt.example/callback";
     private static final String VERIFIER = "abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGH";
     @Autowired MockMvc mvc;
+    @Autowired org.springframework.web.context.WebApplicationContext webContext;
     @Autowired ObjectMapper mapper;
     @Autowired UserRepository users;
     @Autowired JwtUtil jwt;
@@ -114,11 +115,11 @@ class OAuthIntegrationTest {
     }
 
     @Test void linkingCorsAllowsOnlyConfiguredFrontendWithCredentials() throws Exception {
-        mvc.perform(options("/oauth2/link/session").header("Origin", "http://localhost:5173")
+        mvc.perform(options("/oauth2/link/session").header("Origin", "https://www.wellfitness.test")
                         .header("Access-Control-Request-Method", "POST")
                         .header("Access-Control-Request-Headers", "authorization,x-csrf-token"))
                 .andExpect(status().isOk())
-                .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:5173"))
+                .andExpect(header().string("Access-Control-Allow-Origin", "https://www.wellfitness.test"))
                 .andExpect(header().string("Access-Control-Allow-Credentials", "true"));
         mvc.perform(options("/oauth2/link/session").header("Origin", "https://foreign.example")
                         .header("Access-Control-Request-Method", "POST"))
@@ -153,6 +154,79 @@ class OAuthIntegrationTest {
                 .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store"))).andReturn();
         java.nio.file.Files.writeString(java.nio.file.Path.of(System.getProperty("java.io.tmpdir"),
                 "wellfitness-oauth-consent.html"), rendered.getResponse().getContentAsString());
+    }
+
+    @Test void authorizationCorsIsRestrictedToRequiredOriginsMethodsAndHeaders() throws Exception {
+        mvc.perform(options("/oauth2/authorize").header("Origin", "https://www.wellfitness.test")
+                        .header("Access-Control-Request-Method", "POST")
+                        .header("Access-Control-Request-Headers", "content-type,x-csrf-token"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", "https://www.wellfitness.test"));
+        mvc.perform(options("/oauth2/authorize").header("Origin", "https://www.wellfitness.test")
+                        .header("Access-Control-Request-Method", "DELETE"))
+                .andExpect(status().isForbidden());
+        mvc.perform(options("/oauth2/authorize").header("Origin", "https://www.wellfitness.test")
+                        .header("Access-Control-Request-Method", "POST")
+                        .header("Access-Control-Request-Headers", "authorization"))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/oauth2/token").header("Origin", "https://www.wellfitness.test"))
+                .andExpect(status().isForbidden()).andExpect(content().string("Invalid CORS request"));
+    }
+
+    @Test void proxiedCrossOriginLoginResumeAndConsentPreserveOriginCsrfAndPkce() throws Exception {
+        // Test-only forwarding filter models HTTPS terminated at the trusted ingress.
+        // Production uses Tomcat native forwarding and must trust only that ingress.
+        var browser = org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup(webContext)
+                .addFilters(new org.springframework.web.filter.ForwardedHeaderFilter())
+                .apply(org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity()).build();
+        var forwarded = new org.springframework.http.HttpHeaders();
+        forwarded.set("X-Forwarded-Proto", "https");
+        forwarded.set("X-Forwarded-Host", "auth.wellfitness.test");
+        forwarded.set("X-Forwarded-Port", "443");
+        var start = browser.perform(get("/oauth2/authorize").headers(forwarded)
+                        .queryParam("response_type", "code").queryParam("client_id", CLIENT)
+                        .queryParam("redirect_uri", CALLBACK).queryParam("scope", "profile:read")
+                        .queryParam("state", "proxied-consent-regression").queryParam("resource", RESOURCE)
+                        .queryParam("code_challenge", challenge()).queryParam("code_challenge_method", "S256"))
+                .andExpect(status().is3xxRedirection()).andReturn();
+        assertThat(start.getResponse().getRedirectedUrl()).isEqualTo("https://auth.wellfitness.test/oauth2/link");
+        var session = (MockHttpSession) start.getRequest().getSession(false);
+        var context = browser.perform(get("/oauth2/link/context").headers(forwarded).session(session)
+                        .header("Origin", "https://www.wellfitness.test"))
+                .andExpect(status().isOk()).andExpect(header().string("Access-Control-Allow-Credentials", "true")).andReturn();
+        String csrf = mapper.readTree(context.getResponse().getContentAsString()).path("csrf").asText();
+        var linked = browser.perform(post("/oauth2/link/session").headers(forwarded).session(session)
+                        .header("Origin", "https://www.wellfitness.test").header("Authorization", bearer(owner)).header("X-CSRF-TOKEN", csrf))
+                .andExpect(status().isOk()).andReturn();
+        String redirect = mapper.readTree(linked.getResponse().getContentAsString()).path("redirect").asText();
+        assertThat(redirect).startsWith("https://auth.wellfitness.test/oauth2/authorize?");
+        var resumed = browser.perform(get(URI.create("/oauth2/authorize?" + URI.create(redirect).getRawQuery()))
+                        .headers(forwarded).session(session)).andExpect(status().is3xxRedirection()).andReturn();
+        String consentUrl = resumed.getResponse().getRedirectedUrl();
+        assertThat(consentUrl).startsWith("https://auth.wellfitness.test/oauth2/consent?");
+        var consent = browser.perform(get(URI.create("/oauth2/consent?" + URI.create(consentUrl).getRawQuery())).headers(forwarded).session(session))
+                .andExpect(status().isOk()).andExpect(header().string("Referrer-Policy", "same-origin")).andReturn();
+        String html = consent.getResponse().getContentAsString();
+        assertThat(html).contains("method=\"post\" action=\"/oauth2/authorize\"");
+        var csrfField = java.util.regex.Pattern.compile("name=\"_csrf\" value=\"([^\"]+)\"").matcher(html);
+        assertThat(csrfField.find()).isTrue();
+        String formCsrf = csrfField.group(1), state = query(consentUrl, "state");
+        for (String origin : new String[]{"null", "https://foreign.example", "https://untrusted.vercel.app"}) {
+            browser.perform(post("/oauth2/authorize").headers(forwarded).session(session)
+                            .header("Origin", origin).header("Sec-Fetch-Mode", "navigate").header("Sec-Fetch-Dest", "document")
+                            .param("client_id", CLIENT).param("state", state).param("scope", "profile:read").param("_csrf", formCsrf))
+                    .andExpect(status().isForbidden()).andExpect(content().string("Invalid CORS request"));
+        }
+        browser.perform(post("/oauth2/authorize").headers(forwarded).session(session)
+                        .header("Origin", "https://auth.wellfitness.test").param("client_id", CLIENT).param("state", state))
+                .andExpect(status().isForbidden()); // Trusted origin cannot bypass missing CSRF.
+        var accepted = browser.perform(post("/oauth2/authorize").headers(forwarded).session(session)
+                        .header("Origin", "https://auth.wellfitness.test").contentType("application/x-www-form-urlencoded")
+                        .param("client_id", CLIENT).param("state", state).param("scope", "profile:read").param("_csrf", formCsrf))
+                .andExpect(status().is3xxRedirection()).andReturn();
+        String code = query(accepted.getResponse().getRedirectedUrl(), "code");
+        assertThat(code).isNotBlank();
+        token(code, VERIFIER, RESOURCE).andExpect(status().isOk()).andExpect(jsonPath("$.scope").value("profile:read"));
     }
 
     @Test void consentDenialIssuesNoTokensAndRequiresCsrf() throws Exception {
