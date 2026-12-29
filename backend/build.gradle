@@ -7,6 +7,10 @@ plugins {
 group = 'com.wellfitness'
 version = '1.0.0'
 
+// Compatible patch lines required by Authorization Server 1.3.7; retain Boot 3.3.
+ext['spring-security.version'] = '6.3.10'
+ext['spring-framework.version'] = '6.1.21'
+
 java {
     toolchain {
         languageVersion = JavaLanguageVersion.of(17)
@@ -51,6 +55,12 @@ dependencies {
     testImplementation 'org.springframework.security:spring-security-test'
 
     implementation 'org.springframework.boot:spring-boot-starter-webflux'
+
+    // Direct SDK integration preserves the existing Spring Boot version and web stack.
+    implementation 'io.modelcontextprotocol.sdk:mcp-core:2.2.1'
+    implementation 'io.modelcontextprotocol.sdk:mcp-json-jackson2:2.2.1'
+    implementation 'org.springframework.security:spring-security-oauth2-authorization-server:1.3.7'
+    implementation 'org.springframework.security:spring-security-oauth2-resource-server'
 
     implementation 'com.resend:resend-java:+'
 }

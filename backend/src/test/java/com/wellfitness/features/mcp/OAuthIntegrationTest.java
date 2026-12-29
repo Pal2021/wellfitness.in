@@ -1,0 +1,671 @@
+package com.wellfitness.features.mcp;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.wellfitness.common.security.JwtUtil;
+import com.wellfitness.features.auth.*;
+import com.wellfitness.features.auth.entity.User;
+import com.wellfitness.features.exercise.ExerciseRepository;
+import com.wellfitness.features.exercise.entity.Exercise;
+import com.wellfitness.features.workout.*;
+import com.wellfitness.features.workout.entity.*;
+import com.wellfitness.features.workout.history.*;
+import com.wellfitness.features.diet.*;
+import com.wellfitness.features.diet.entity.*;
+import com.wellfitness.features.profile.BodyMeasurementRepository;
+import com.wellfitness.features.profile.entity.BodyMeasurement;
+import com.wellfitness.features.split.UserSplitRepository;
+import com.wellfitness.features.split.entity.*;
+import com.wellfitness.features.pr.PersonalRecordRepository;
+import com.wellfitness.features.pr.entity.PersonalRecord;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.oauth2.core.OAuth2AccessToken;
+import org.springframework.security.oauth2.server.authorization.OAuth2Authorization;
+import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationService;
+import org.springframework.security.oauth2.server.authorization.OAuth2TokenType;
+import org.springframework.security.oauth2.server.resource.introspection.BadOpaqueTokenException;
+import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.web.util.UriComponentsBuilder;
+
+import java.net.URI;
+import java.net.http.*;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.math.BigDecimal;
+import java.util.*;
+import java.util.concurrent.Executors;
+
+import static org.assertj.core.api.Assertions.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
+        "app.mcp.enabled=true", "app.mcp.oauth.enabled=true", "server.address=127.0.0.1",
+        "app.mcp.oauth.issuer=https://auth.wellfitness.test", "app.mcp.oauth.frontend=http://localhost:5173",
+        "app.mcp.oauth.client-id=chatgpt-test", "app.mcp.oauth.client-secret=local-test-secret-not-production-0123456789",
+        "app.mcp.oauth.redirect-uris=https://chatgpt.example/callback",
+        "spring.datasource.url=jdbc:h2:mem:oauthphase2;MODE=MySQL;DB_CLOSE_DELAY=-1",
+        "spring.sql.init.mode=always", "spring.sql.init.schema-locations=file:sql/mcp_oauth_schema.sql",
+        "logging.level.root=WARN", "logging.level.org.springframework=WARN", "logging.level.org.hibernate=WARN"
+})
+@AutoConfigureMockMvc
+class OAuthIntegrationTest {
+    private static final String RESOURCE = "https://auth.wellfitness.test/mcp";
+    private static final String CLIENT = "chatgpt-test";
+    private static final String SECRET = "local-test-secret-not-production-0123456789";
+    private static final String CALLBACK = "https://chatgpt.example/callback";
+    private static final String VERIFIER = "abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGH";
+    @Autowired MockMvc mvc;
+    @Autowired ObjectMapper mapper;
+    @Autowired UserRepository users;
+    @Autowired JwtUtil jwt;
+    @Autowired JdbcTemplate jdbc;
+    @Autowired OAuthGrantService grants;
+    @Autowired OAuth2AuthorizationService authorizations;
+    @Autowired com.wellfitness.features.profile.AccountDeletionService accounts;
+    @Autowired ExerciseRepository exercises;
+    @Autowired WorkoutSessionRepository workouts;
+    @Autowired WorkoutSetRepository workoutSets;
+    @Autowired HistoricalExercisePerformanceRepository imports;
+    @Autowired MealEntryRepository meals;
+    @Autowired NutritionTargetRepository targets;
+    @Autowired BodyMeasurementRepository measurements;
+    @Autowired UserSplitRepository splits;
+    @Autowired PersonalRecordRepository personalRecords;
+    @Autowired com.wellfitness.features.planning.PersonalizedPlanRepository personalizedPlans;
+    @LocalServerPort int port;
+    @MockBean EmailService emails;
+    @MockBean EmailOtpService otps;
+    @MockBean GoogleTokenVerifierService google;
+    private User owner;
+    private User other;
+
+    @BeforeEach void setup() {
+        jdbc.update("DELETE FROM oauth2_authorization");
+        jdbc.update("DELETE FROM oauth2_authorization_consent");
+        owner = createUser(true); other = createUser(true);
+    }
+
+    @Test void discoveryAndAnonymousChallenge() throws Exception {
+        mvc.perform(get("/.well-known/oauth-protected-resource"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.resource").value(RESOURCE))
+                .andExpect(jsonPath("$.scopes_supported.length()").value(4));
+        mvc.perform(get("/.well-known/oauth-authorization-server"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.issuer").value("https://auth.wellfitness.test"))
+                .andExpect(jsonPath("$.code_challenge_methods_supported[0]").value("S256"))
+                .andExpect(jsonPath("$.authorization_response_iss_parameter_supported").doesNotExist())
+                .andExpect(jsonPath("$.registration_endpoint").doesNotExist());
+        mvc.perform(post("/mcp")).andExpect(status().isUnauthorized())
+                .andExpect(header().string("WWW-Authenticate", org.hamcrest.Matchers.containsString("resource_metadata=")));
+    }
+
+    @Test void linkingCorsAllowsOnlyConfiguredFrontendWithCredentials() throws Exception {
+        mvc.perform(options("/oauth2/link/session").header("Origin", "http://localhost:5173")
+                        .header("Access-Control-Request-Method", "POST")
+                        .header("Access-Control-Request-Headers", "authorization,x-csrf-token"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:5173"))
+                .andExpect(header().string("Access-Control-Allow-Credentials", "true"));
+        mvc.perform(options("/oauth2/link/session").header("Origin", "https://foreign.example")
+                        .header("Access-Control-Request-Method", "POST"))
+                .andExpect(status().isForbidden())
+                .andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
+    }
+
+    @Test void existingVerifiedLoginBridgesToIsolatedSessionWithCsrf() throws Exception {
+        var start = authorize(null, "S256", RESOURCE, CALLBACK);
+        assertThat(start.getResponse().getRedirectedUrl()).endsWith("/oauth2/link");
+        var session = (MockHttpSession) start.getRequest().getSession(false);
+        var context = mvc.perform(get("/oauth2/link/context").session(session)).andExpect(status().isOk()).andReturn();
+        String csrf = mapper.readTree(context.getResponse().getContentAsString()).path("csrf").asText();
+        mvc.perform(post("/oauth2/link/session").session(session).header("Authorization", bearer(owner)))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/oauth2/link/session").session(session).header("X-CSRF-TOKEN", csrf)
+                        .header("Authorization", bearer(createUser(false))))
+                .andExpect(status().isForbidden());
+        var linked = mvc.perform(post("/oauth2/link/session").session(session).header("X-CSRF-TOKEN", csrf)
+                        .header("Authorization", bearer(owner))).andExpect(status().isOk()).andReturn();
+        String redirect = mapper.readTree(linked.getResponse().getContentAsString()).path("redirect").asText();
+        assertThat(redirect).startsWith("https://auth.wellfitness.test/oauth2/authorize?");
+        mvc.perform(get("/api/profile").session(session)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/profile").header("Authorization", bearer(owner))).andExpect(status().isOk());
+        var consent = mvc.perform(get(URI.create(redirect)).session(session)).andExpect(status().is3xxRedirection()).andReturn();
+        var rendered = mvc.perform(get(URI.create(consent.getResponse().getRedirectedUrl())).session(session))
+                .andExpect(status().isOk()).andExpect(content().string(org.hamcrest.Matchers.containsString("Connect ChatGPT")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Read only")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("send your selected fitness, nutrition and body weight data to OpenAI")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("does not delete information already shared")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Profile &rarr; Connected Apps")))
+                .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store"))).andReturn();
+        java.nio.file.Files.writeString(java.nio.file.Path.of(System.getProperty("java.io.tmpdir"),
+                "wellfitness-oauth-consent.html"), rendered.getResponse().getContentAsString());
+    }
+
+    @Test void consentDenialIssuesNoTokensAndRequiresCsrf() throws Exception {
+        var start = authorize(owner, "S256", RESOURCE, CALLBACK);
+        String state = query(start.getResponse().getRedirectedUrl(), "state");
+        mvc.perform(post("/oauth2/authorize").with(user(owner.getId().toString())).param("client_id", CLIENT).param("state", state))
+                .andExpect(status().isForbidden());
+        var denied = mvc.perform(post("/oauth2/authorize").with(user(owner.getId().toString())).with(csrf())
+                        .param("client_id", CLIENT).param("state", state))
+                .andExpect(status().is3xxRedirection()).andReturn();
+        assertThat(query(denied.getResponse().getRedirectedUrl(), "error")).isEqualTo("access_denied");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM oauth2_authorization WHERE access_token_value IS NOT NULL", Integer.class)).isZero();
+    }
+
+    @Test void consentCannotBeTransferredToAnotherAccount() throws Exception {
+        var start = authorize(owner, "S256", RESOURCE, CALLBACK);
+        mvc.perform(post("/oauth2/authorize").with(user(other.getId().toString())).with(csrf())
+                        .param("client_id", CLIENT).param("state", query(start.getResponse().getRedirectedUrl(), "state"))
+                        .param("scope", OAuthSettings.SCOPES.toArray(String[]::new)))
+                .andExpect(status().isBadRequest());
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM oauth2_authorization WHERE access_token_value IS NOT NULL", Integer.class)).isZero();
+    }
+
+    @Test void accountDeletionCleansUpOnlyItsAuthorizationsAndConsents() throws Exception {
+        var a = tokens(owner); var b = tokens(other);
+        accounts.delete(owner.getId(), "DELETE");
+        assertThat(users.findById(owner.getId())).isEmpty();
+        assertThatThrownBy(() -> grants.introspect(a.path("access_token").asText())).isInstanceOf(BadOpaqueTokenException.class);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM oauth2_authorization_consent WHERE principal_name=?",
+                Integer.class, owner.getId().toString())).isZero();
+        assertThat(grants.introspect(b.path("access_token").asText()).getName()).isEqualTo(other.getId().toString());
+    }
+
+    @Test void tokenEndpointRequiresClientSecretAndExactResourceOnRefresh() throws Exception {
+        var tokens = tokens(owner);
+        mvc.perform(post("/oauth2/token").with(httpBasic(CLIENT, "wrong"))
+                        .param("grant_type", "refresh_token").param("refresh_token", tokens.path("refresh_token").asText())
+                        .param("resource", RESOURCE)).andExpect(status().isUnauthorized());
+        mvc.perform(post("/oauth2/token").with(httpBasic(CLIENT, SECRET))
+                        .param("grant_type", "refresh_token").param("refresh_token", tokens.path("refresh_token").asText())
+                        .param("resource", "https://evil.example/mcp")).andExpect(status().isBadRequest());
+        refresh(tokens.path("refresh_token").asText()).andExpect(status().isOk());
+    }
+
+    @Test void pkceResourceRedirectAndScopeValidation() throws Exception {
+        for (String method : List.of("plain", "")) {
+            var result = authorize(owner, method, RESOURCE, CALLBACK);
+            assertThat(result.getResponse().getStatus()).isBetween(400, 499);
+        }
+        assertThat(authorize(owner, "S256", "https://evil.example/mcp", CALLBACK).getResponse().getStatus()).isBetween(400, 499);
+        assertThat(authorize(owner, "S256", RESOURCE, "https://evil.example/callback").getResponse().getStatus()).isEqualTo(400);
+        mvc.perform(get("/oauth2/authorize").with(user(owner.getId().toString()))
+                        .queryParam("response_type", "code").queryParam("client_id", CLIENT).queryParam("redirect_uri", CALLBACK)
+                        .queryParam("scope", "write:everything").queryParam("state", "state").queryParam("resource", RESOURCE)
+                        .queryParam("code_challenge", challenge()).queryParam("code_challenge_method", "S256"))
+                .andExpect(status().is3xxRedirection()).andExpect(redirectedUrlPattern(CALLBACK + "?error=invalid_scope*"));
+        String code = code(owner);
+        token(code, "incorrect-verifier", RESOURCE).andExpect(status().isBadRequest());
+        token(code, VERIFIER, "https://evil.example/mcp").andExpect(status().isBadRequest());
+    }
+
+    @Test void codeIsSingleUseAndRefreshRotatesAndRejectsReuse() throws Exception {
+        String code = code(owner);
+        var tokens = json(token(code, VERIFIER, RESOURCE).andExpect(status().isOk()).andReturn());
+        assertThat(tokens.path("expires_in").asInt()).isBetween(298, 300);
+        var principal = grants.introspect(tokens.path("access_token").asText());
+        assertThat(principal.getName()).isEqualTo(owner.getId().toString());
+        assertThat(principal.getAttributes()).doesNotContainKeys("email", "passwordHash");
+        var rotated = json(refresh(tokens.path("refresh_token").asText()).andExpect(status().isOk()).andReturn());
+        assertThat(rotated.path("refresh_token").asText()).isNotEqualTo(tokens.path("refresh_token").asText());
+        refresh(tokens.path("refresh_token").asText()).andExpect(status().isBadRequest());
+        assertThatThrownBy(() -> grants.introspect(tokens.path("access_token").asText())).isInstanceOf(BadOpaqueTokenException.class);
+        assertThat(grants.introspect(rotated.path("access_token").asText()).getName()).isEqualTo(owner.getId().toString());
+        token(code, VERIFIER, RESOURCE).andExpect(status().isBadRequest());
+    }
+
+    @Test void refreshRaceOnlyOneRequestSucceeds() throws Exception {
+        var tokens = tokens(owner);
+        var pool = Executors.newFixedThreadPool(2);
+        try {
+            var tasks = List.<java.util.concurrent.Callable<Integer>>of(
+                    () -> refresh(tokens.path("refresh_token").asText()).andReturn().getResponse().getStatus(),
+                    () -> refresh(tokens.path("refresh_token").asText()).andReturn().getResponse().getStatus());
+            var results = pool.invokeAll(tasks);
+            assertThat(List.of(results.get(0).get(), results.get(1).get())).containsExactlyInAnyOrder(200, 400);
+        } finally { pool.shutdownNow(); }
+    }
+
+    @Test void revocationInvalidatesAccessAndRefreshAndDisconnectIsAccountScoped() throws Exception {
+        var a = tokens(owner); var b = tokens(other);
+        mvc.perform(get("/api/profile/connected-apps").header("Authorization", bearer(owner)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.apps[0].name").value("ChatGPT"));
+        mvc.perform(delete("/api/profile/connected-apps/chatgpt").header("Authorization", bearer(owner))
+                        .param("userId", other.getId().toString())).andExpect(status().isOk());
+        assertThatThrownBy(() -> grants.introspect(a.path("access_token").asText())).isInstanceOf(BadOpaqueTokenException.class);
+        refresh(a.path("refresh_token").asText()).andExpect(status().isBadRequest());
+        assertThat(grants.introspect(b.path("access_token").asText()).getName()).isEqualTo(other.getId().toString());
+        mvc.perform(post("/oauth2/revoke").with(httpBasic(CLIENT, SECRET)).param("token", b.path("access_token").asText()))
+                .andExpect(status().isOk());
+        assertThatThrownBy(() -> grants.introspect(b.path("access_token").asText())).isInstanceOf(BadOpaqueTokenException.class);
+        refresh(b.path("refresh_token").asText()).andExpect(status().isBadRequest());
+    }
+
+    @Test void invalidIssuerAudienceExpiryAndTokenFamiliesAreRejected() throws Exception {
+        var tokens = tokens(owner);
+        String token = tokens.path("access_token").asText();
+        var original = authorizations.findByToken(token, OAuth2TokenType.ACCESS_TOKEN);
+        for (String claim : List.of("iss", "aud", "sub")) {
+            var claims = new HashMap<String, Object>(original.getAccessToken().getClaims());
+            claims.put(claim, claim.equals("aud") ? Collections.singletonList("https://evil.example") : "wrong");
+            authorizations.save(OAuth2Authorization.from(original).token(original.getAccessToken().getToken(),
+                    metadata -> metadata.put(OAuth2Authorization.Token.CLAIMS_METADATA_NAME, claims)).build());
+            assertThatThrownBy(() -> grants.introspect(token)).isInstanceOf(BadOpaqueTokenException.class);
+        }
+        var expired = new OAuth2AccessToken(OAuth2AccessToken.TokenType.BEARER, token,
+                Instant.now().minusSeconds(600), Instant.now().minusSeconds(300), Set.of("profile:read"));
+        authorizations.save(OAuth2Authorization.from(original).token(expired, metadata -> metadata.putAll(original.getAccessToken().getMetadata())).build());
+        mvc.perform(post("/mcp").header("Authorization", "Bearer " + token)).andExpect(status().isUnauthorized());
+        mvc.perform(post("/mcp").header("Authorization", bearer(owner))).andExpect(status().isUnauthorized());
+        mvc.perform(post("/mcp").header("Authorization", "Bearer random")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/profile").header("Authorization", "Bearer " + tokens.path("refresh_token").asText())).andExpect(status().isForbidden());
+        mvc.perform(get("/api/profile").header("Authorization", "Bearer " + token)).andExpect(status().isForbidden());
+    }
+
+    @Test void refreshCannotEscalateScopes() throws Exception {
+        var tokens = tokens(owner);
+        mvc.perform(post("/oauth2/token").with(httpBasic(CLIENT, SECRET)).param("grant_type", "refresh_token")
+                        .param("refresh_token", tokens.path("refresh_token").asText()).param("resource", RESOURCE)
+                        .param("scope", "admin:write"))
+                .andExpect(status().isBadRequest());
+        var limited = json(mvc.perform(post("/oauth2/token").with(httpBasic(CLIENT, SECRET)).param("grant_type", "refresh_token")
+                        .param("refresh_token", tokens.path("refresh_token").asText()).param("resource", RESOURCE)
+                        .param("scope", "weight:read")).andExpect(status().isOk()).andReturn());
+        assertThat(grants.introspect(limited.path("access_token").asText()).getAuthorities())
+                .extracting("authority").containsExactly("SCOPE_weight:read");
+        mvc.perform(post("/mcp").header("Authorization", "Bearer " + limited.path("access_token").asText()))
+                .andExpect(status().isNotFound()); // MockMvc does not dispatch the SDK servlet; real HTTP coverage below.
+    }
+
+    @Test void authenticatedRealMcpRoundTripAndSessionIsolation() throws Exception {
+        var a = tokens(owner); var b = tokens(other);
+        var client = HttpClient.newHttpClient();
+        String init = mapper.writeValueAsString(Map.of("jsonrpc", "2.0", "id", 1, "method", "initialize", "params",
+                Map.of("protocolVersion", "2025-11-25", "capabilities", Map.of(), "clientInfo", Map.of("name", "oauth-test", "version", "1"))));
+        var initialized = send(client, a, null, init);
+        assertThat(initialized.statusCode()).isEqualTo(200);
+        String session = initialized.headers().firstValue("Mcp-Session-Id").orElseThrow();
+        assertThat(send(client, b, session, "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}").statusCode()).isEqualTo(404);
+        assertThat(send(client, a, session, "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}").statusCode()).isEqualTo(202);
+        var tools = send(client, a, session, "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/list\"}");
+        assertThat(tools.statusCode()).isEqualTo(200);
+        assertThat(tools.body()).contains("wellfitness_connection_test", "securitySchemes", "profile:read");
+        String toolJson = !tools.body().stripLeading().startsWith("{")
+                ? tools.body().lines().filter(line -> line.startsWith("data:")).findFirst().orElseThrow().substring(5).trim()
+                : tools.body();
+        assertThat(mapper.readTree(toolJson).at("/result/tools/0/securitySchemes/0/type").asText()).isEqualTo("oauth2");
+        var result = send(client, a, session, "{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"tools/call\",\"params\":{\"name\":\"wellfitness_connection_test\",\"arguments\":{}}}");
+        assertThat(result.statusCode()).isEqualTo(200);
+        assertThat(result.body()).contains("WellFitness MCP connection OK.");
+        grants.disconnect(owner.getId());
+        assertThat(send(client, a, session, "{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"tools/list\"}").statusCode()).isEqualTo(401);
+    }
+
+    @Test void discoversAndExecutesAllNineReadToolsWithAccurateStructuredData() throws Exception {
+        var fixture = fitnessFixture(owner);
+        fitnessFixture(other);
+        var rpc = new FitnessRpc(tokens(owner));
+        var discovery = rpc.request("tools/list", Map.of()).path("result").path("tools");
+        assertThat(discovery.size()).isEqualTo(10); // Nine production reads plus the retained connectivity probe.
+        for (JsonNode tool : discovery) {
+            assertThat(tool.at("/annotations/readOnlyHint").asBoolean()).isTrue();
+            assertThat(tool.at("/annotations/destructiveHint").asBoolean()).isFalse();
+            assertThat(tool.at("/securitySchemes/0/type").asText()).isEqualTo("oauth2");
+        }
+        var profile = rpc.data("get_fitness_profile", Map.of());
+        assertThat(profile.path("goal").asText()).isEqualTo("BUILD_MUSCLE");
+        assertThat(profile.toString()).doesNotContain(owner.getEmail(), owner.getName(), "bodyweight", "user_id", "password");
+        var plan = rpc.data("get_training_plan", Map.of());
+        assertThat(plan.at("/schedule/items/0/label").asText()).isEqualTo("Custom Push");
+        assertThat(plan.at("/schedule/items/0/exercise_id").asText()).isEqualTo(fixture.exercise().getId().toString());
+        var history = rpc.data("get_workout_history", Map.of());
+        assertThat(history.at("/sessions/items").size()).isEqualTo(1);
+        assertThat(history.at("/sessions/items/0/volume_kg").decimalValue()).isEqualByComparingTo("200");
+        assertThat(history.at("/sessions/items/0/started_at").isTextual()).isTrue();
+        var session = rpc.data("get_workout_history", Map.of("session_id", fixture.session().getId().toString()));
+        assertThat(session.at("/sets/items/0/reps").asInt()).isEqualTo(10);
+        var performance = rpc.data("get_exercise_performance", Map.of("exercise_id", fixture.exercise().getId().toString()));
+        assertThat(performance.at("/workout_sets/items").size()).isEqualTo(1);
+        assertThat(performance.at("/historical_performances/items").size()).isEqualTo(2);
+        assertThat(performance.at("/historical_performances/items/0/performed_at").isNull()).isTrue();
+        assertThat(performance.at("/historical_performances/items/0/weight_convention").asText()).isEqualTo("DUMBBELL_PER_HAND");
+        assertThat(performance.at("/historical_performances/items/0/reps").asInt()).isEqualTo(12);
+        var prs = rpc.data("get_personal_records", Map.of());
+        assertThat(prs.at("/records/items").size()).isEqualTo(2); // Incompatible conventions stay separate.
+        for (JsonNode row : prs.at("/records/items")) {
+            assertThat(row.path("source").asText()).isEqualTo("HISTORICAL");
+            assertThat(row.path("achieved_at").isNull()).isTrue();
+        }
+        var overload = rpc.data("get_progressive_overload", Map.of("exercise_id", fixture.exercise().getId().toString(),
+                "set_number", 1, "current_weight_kg", 20, "current_reps", 12));
+        assertThat(overload.at("/suggestion/suggestedWeight").decimalValue()).isEqualByComparingTo("22.5");
+        var diet = rpc.data("get_diet_history", Map.of());
+        assertThat(diet.at("/range_totals/calories").asInt()).isEqualTo(300);
+        assertThat(diet.at("/current_daily_targets/calories").asInt()).isEqualTo(2000);
+        var weight = rpc.data("get_body_weight_history", Map.of());
+        assertThat(weight.path("starting_weight_kg").decimalValue()).isEqualByComparingTo("80");
+        assertThat(weight.path("latest_weight_kg").decimalValue()).isEqualByComparingTo("78");
+        assertThat(weight.path("total_change_kg").decimalValue()).isEqualByComparingTo("-2");
+        assertThat(weight.path("preferred_weight_unit").asText()).isEqualTo("LB");
+        assertThat(weight.path("target_weight_kg").decimalValue()).isEqualByComparingTo("75");
+        var summary = rpc.data("get_fitness_summary", Map.of());
+        assertThat(summary.at("/workouts/completed_sessions").asInt()).isEqualTo(1);
+        assertThat(summary.at("/nutrition/calories").asInt()).isEqualTo(300);
+        assertThat(workouts.countByUserIdAndStatus(owner.getId(), "COMPLETED")).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ai_daily_usage WHERE user_id=?", Integer.class, owner.getId().toString())).isZero();
+    }
+
+    @Test void publicationReviewerSqlAndAllNineRealisticQueriesWorkWithoutPersonalData() throws Exception {
+        var root = java.nio.file.Path.of("../mcp-publication");
+        String source = java.nio.file.Files.readString(root.resolve("reviewer-fixtures.sql"));
+        assertThat(source.stripTrailing()).endsWith("ROLLBACK;");
+        assertThat(source).doesNotContain("ON DUPLICATE KEY");
+        String passwordA = UUID.randomUUID().toString(), passwordB = UUID.randomUUID().toString();
+        var encoder = new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder(12);
+        String sql = source.replace("BCRYPT_HASH_A_PENDING", encoder.encode(passwordA))
+                .replace("BCRYPT_HASH_B_PENDING", encoder.encode(passwordB))
+                .replace("START TRANSACTION;", "").replace("ROLLBACK;", "");
+        // This test context is hardwired to isolated H2. Never connects to application MySQL.
+        try (var connection = Objects.requireNonNull(jdbc.getDataSource()).getConnection()) {
+            connection.setAutoCommit(false);
+            org.springframework.jdbc.datasource.init.ScriptUtils.executeSqlScript(connection,
+                    new org.springframework.core.io.ByteArrayResource(sql.getBytes(StandardCharsets.UTF_8)));
+            connection.commit();
+        }
+        var reviewer = users.findByEmail("wf-review-a@example.test").orElseThrow();
+        var isolated = users.findByEmail("wf-review-b@example.test").orElseThrow();
+        try {
+            mvc.perform(post("/api/auth/login").contentType("application/json")
+                            .content(mapper.writeValueAsString(Map.of("email", reviewer.getEmail(), "password", passwordA))))
+                    .andExpect(status().isOk());
+            mvc.perform(post("/api/auth/login").contentType("application/json")
+                            .content(mapper.writeValueAsString(Map.of("email", isolated.getEmail(), "password", passwordB))))
+                    .andExpect(status().isOk());
+            var rpc = new FitnessRpc(tokens(reviewer));
+            var queries = mapper.readTree(java.nio.file.Files.readString(root.resolve("review-cases.json")));
+            var actual = new LinkedHashMap<String, JsonNode>();
+            for (var query : queries.path("positive")) {
+                Map<String, Object> args = mapper.convertValue(query.path("arguments"),
+                        new com.fasterxml.jackson.core.type.TypeReference<Map<String, Object>>() {});
+                var result = rpc.data(query.path("tool").asText(), args);
+                assertThat(result.toString()).doesNotContain(reviewer.getEmail(), isolated.getEmail(),
+                        "Synthetic Reviewer", "Private B", "password_hash", "access_token", "refresh_token");
+                actual.put(query.path("tool").asText(), result);
+            }
+            assertThat(actual).hasSize(9);
+            assertThat(actual.get("get_training_plan").at("/schedule/items/0/label").asText()).isEqualTo("Custom Push");
+            assertThat(actual.get("get_workout_history").at("/sessions/items").size()).isEqualTo(1);
+            assertThat(actual.get("get_exercise_performance").at("/historical_performances/items").size()).isEqualTo(2);
+            assertThat(actual.get("get_personal_records").at("/records/items/0/achieved_at").isNull()).isTrue();
+            assertThat(actual.get("get_progressive_overload").at("/suggestion/suggestedWeight").decimalValue()).isEqualByComparingTo("22.5");
+            assertThat(actual.get("get_diet_history").at("/range_totals/calories").asInt()).isEqualTo(300);
+            assertThat(actual.get("get_body_weight_history").path("total_change_kg").decimalValue()).isEqualByComparingTo("-2");
+            assertThat(actual.get("get_body_weight_history").path("target_weight_kg").isNull()).isTrue();
+            assertThat(actual.get("get_fitness_summary").at("/workouts/completed_sessions").asInt()).isEqualTo(1);
+            var otherRpc = new FitnessRpc(tokens(isolated));
+            assertThat(otherRpc.data("get_diet_history", Map.of()).at("/range_totals/calories").asInt()).isEqualTo(500);
+            assertThat(otherRpc.request("tools/call", Map.of("name", "get_exercise_performance", "arguments",
+                    Map.of("exercise_id", "a4100000-0000-4000-8000-000000000001")))
+                    .at("/result/isError").asBoolean()).isTrue();
+        } finally {
+            accounts.delete(reviewer.getId(), "DELETE");
+            accounts.delete(isolated.getId(), "DELETE");
+        }
+    }
+
+    @Test void paginationDateBoundsAndUndatedOptOutAreApplied() throws Exception {
+        var fixture = fitnessFixture(owner);
+        var rpc = new FitnessRpc(tokens(owner));
+        var a = rpc.data("get_diet_history", Map.of("limit", 1));
+        var b = rpc.data("get_diet_history", Map.of("limit", 1, "page", 1));
+        assertThat(a.at("/meals/has_more").asBoolean()).isTrue();
+        assertThat(a.at("/meals/next_page").asInt()).isEqualTo(1);
+        assertThat(a.at("/meals/items/0/food").asText()).isNotEqualTo(b.at("/meals/items/0/food").asText());
+        assertThat(b.at("/meals/has_more").asBoolean()).isFalse();
+        var historical = rpc.data("get_exercise_performance", Map.of("exercise_id", fixture.exercise().getId().toString(), "limit", 1));
+        var next = rpc.data("get_exercise_performance", Map.of("exercise_id", fixture.exercise().getId().toString(), "limit", 1, "historical_page", 1));
+        assertThat(historical.at("/historical_performances/has_more").asBoolean()).isTrue();
+        assertThat(historical.at("/historical_performances/items/0/performance_id").asText())
+                .isNotEqualTo(next.at("/historical_performances/items/0/performance_id").asText());
+        var noImports = rpc.data("get_exercise_performance", Map.of("exercise_id", fixture.exercise().getId().toString(), "include_undated", false));
+        assertThat(noImports.at("/historical_performances/items").size()).isZero();
+        var empty = rpc.data("get_diet_history", Map.of("start_date", LocalDate.now().toString(), "end_date", LocalDate.now().toString()));
+        assertThat(empty.at("/meals/items").size()).isZero();
+        assertThat(empty.at("/range_totals/meal_count").asInt()).isZero();
+        for (Map<String, Object> bad : List.<Map<String, Object>>of(Map.of("limit", 26), Map.of("page", -1),
+                Map.of("start_date", "2020-01-01"), Map.of("start_date", "2026-02-30"), Map.of("user_id", other.getId().toString()))) {
+            var response = rpc.request("tools/call", Map.of("name", "get_diet_history", "arguments", bad));
+            assertThat(response.has("error") || response.at("/result/isError").asBoolean()).isTrue();
+        }
+    }
+
+    @Test void fitnessReadsAreAccountIsolatedAndPrivateExercisesCannotBeEnumerated() throws Exception {
+        var fixture = fitnessFixture(other);
+        var rpc = new FitnessRpc(tokens(owner));
+        assertThat(rpc.data("get_diet_history", Map.of()).at("/meals/items").size()).isZero();
+        assertThat(rpc.data("get_body_weight_history", Map.of()).path("latest_weight_kg").isNull()).isTrue();
+        assertThat(rpc.data("get_training_plan", Map.of()).path("plan").isNull()).isTrue();
+        assertThat(rpc.data("get_workout_history", Map.of("session_id", fixture.session().getId().toString())).at("/sets/items").size()).isZero();
+        assertThat(rpc.data("get_personal_records", Map.of()).at("/records/items").size()).isZero();
+        var denied = rpc.request("tools/call", Map.of("name", "get_exercise_performance", "arguments",
+                Map.of("exercise_id", fixture.exercise().getId().toString())));
+        assertThat(denied.at("/result/isError").asBoolean()).isTrue();
+        assertThat(denied.toString()).doesNotContain(fixture.exercise().getName(), other.getEmail());
+    }
+
+    @Test void eachToolScopeAndSummaryAllScopesAreEnforced() throws Exception {
+        var fixture = fitnessFixture(owner);
+        for (String scope : OAuthSettings.SCOPES) {
+            var full = tokens(owner);
+            var narrowed = json(mvc.perform(post("/oauth2/token").with(httpBasic(CLIENT, SECRET)).param("grant_type", "refresh_token")
+                    .param("refresh_token", full.path("refresh_token").asText()).param("resource", RESOURCE).param("scope", scope))
+                    .andExpect(status().isOk()).andReturn());
+            var rpc = new FitnessRpc(narrowed);
+            var allowed = switch (scope) {
+                case "profile:read" -> "get_fitness_profile";
+                case "workouts:read" -> "get_workout_history";
+                case "nutrition:read" -> "get_diet_history";
+                default -> "get_body_weight_history";
+            };
+            rpc.data(allowed, Map.of());
+            var denied = rpc.request("tools/call", Map.of("name", "get_fitness_summary", "arguments", Map.of()));
+            assertThat(denied.at("/result/structuredContent/error").asText()).isEqualTo("insufficient_scope");
+            assertThat(denied.at("/result/_meta/mcp~1www_authenticate").isArray()).isTrue();
+            if (!scope.equals("profile:read")) {
+                var profile = rpc.request("tools/call", Map.of("name", "get_fitness_profile", "arguments", Map.of()));
+                assertThat(profile.at("/result/isError").asBoolean()).isTrue();
+            }
+            for (String tool : List.of("get_fitness_profile", "get_training_plan", "get_workout_history", "get_exercise_performance",
+                    "get_personal_records", "get_progressive_overload", "get_diet_history", "get_body_weight_history", "get_fitness_summary")) {
+                String needed = tool.equals("get_fitness_profile") ? "profile:read" : tool.equals("get_diet_history")
+                        ? "nutrition:read" : tool.equals("get_body_weight_history") ? "weight:read" : "workouts:read";
+                Map<String, Object> arguments = tool.equals("get_exercise_performance") ? Map.of("exercise_id", fixture.exercise().getId().toString())
+                        : tool.equals("get_progressive_overload") ? Map.of("exercise_id", fixture.exercise().getId().toString(),
+                            "set_number", 1, "current_weight_kg", 20, "current_reps", 10) : Map.of();
+                var response = rpc.request("tools/call", Map.of("name", tool, "arguments", arguments));
+                if (scope.equals(needed) && !tool.equals("get_fitness_summary"))
+                    assertThat(response.at("/result/isError").asBoolean()).as(tool).isFalse();
+                else assertThat(response.at("/result/structuredContent/error").asText()).as(tool).isEqualTo("insufficient_scope");
+            }
+        }
+    }
+
+    @Test void importedProgressionUsesOnlyCompatibleLoadsAndMissingBaselinesStayNull() throws Exception {
+        var dumbbell = exercises.save(Exercise.builder().name("Imported curl").userId(owner.getId()).equipment("DUMBBELL")
+                .muscleGroup("BICEPS").difficulty("BEGINNER").build());
+        var barbell = exercises.save(Exercise.builder().name("Imported barbell").userId(owner.getId()).equipment("BARBELL")
+                .muscleGroup("CHEST").difficulty("BEGINNER").build());
+        imports.save(HistoricalExercisePerformance.builder().userId(owner.getId()).exerciseId(dumbbell.getId())
+                .originalExerciseName("Curl").weightKg(new BigDecimal("12.5")).reps(7)
+                .weightConvention(WeightConvention.DUMBBELL_PER_HAND).sourceKey(UUID.randomUUID().toString()).build());
+        imports.save(HistoricalExercisePerformance.builder().userId(owner.getId()).exerciseId(barbell.getId())
+                .originalExerciseName("Bench plates only").weightKg(new BigDecimal("30")).reps(10)
+                .weightConvention(WeightConvention.BARBELL_PLATES_ONLY).sourceKey(UUID.randomUUID().toString()).build());
+        var rpc = new FitnessRpc(tokens(owner));
+        var baseline = rpc.data("get_progressive_overload", Map.of("exercise_id", dumbbell.getId().toString(),
+                "set_number", 1, "current_weight_kg", 12.5, "current_reps", 7));
+        assertThat(baseline.at("/suggestion/source").asText()).isEqualTo("HISTORICAL");
+        assertThat(baseline.at("/suggestion/suggestedWeight").decimalValue()).isEqualByComparingTo("15");
+        var incompatible = rpc.data("get_progressive_overload", Map.of("exercise_id", barbell.getId().toString(),
+                "set_number", 1, "current_weight_kg", 30, "current_reps", 10));
+        assertThat(incompatible.path("suggestion").isNull()).isTrue();
+        assertThat(rpc.data("get_exercise_performance", Map.of("exercise_id", barbell.getId().toString()))
+                .at("/historical_performances/items").size()).isZero();
+        var empty = rpc.data("get_fitness_summary", Map.of());
+        assertThat(empty.path("current_daily_targets").isNull()).isTrue();
+        assertThat(empty.path("latest_weight").isNull()).isTrue();
+        assertThat(empty.at("/workouts/completed_sessions").asInt()).isZero();
+        assertThat(workouts.countByUserIdAndStatus(owner.getId(), "ACTIVE")).isZero();
+    }
+
+    @Test void fitnessCallsRejectRevokedAndExpiredTokens() throws Exception {
+        var active = tokens(owner);
+        var rpc = new FitnessRpc(active);
+        rpc.data("get_fitness_profile", Map.of());
+        grants.disconnect(owner.getId());
+        var revoked = send(HttpClient.newHttpClient(), active, rpc.session,
+                "{\"jsonrpc\":\"2.0\",\"id\":20,\"method\":\"tools/call\",\"params\":{\"name\":\"get_fitness_profile\",\"arguments\":{}}}");
+        assertThat(revoked.statusCode()).isEqualTo(401);
+        var next = tokens(owner);
+        var grant = authorizations.findByToken(next.path("access_token").asText(), OAuth2TokenType.ACCESS_TOKEN);
+        var expired = new OAuth2AccessToken(OAuth2AccessToken.TokenType.BEARER, next.path("access_token").asText(),
+                Instant.now().minusSeconds(600), Instant.now().minusSeconds(10), Set.copyOf(OAuthSettings.SCOPES));
+        authorizations.save(OAuth2Authorization.from(grant).token(expired,
+                metadata -> metadata.putAll(grant.getAccessToken().getMetadata())).build());
+        assertThat(send(HttpClient.newHttpClient(), next, null,
+                "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}").statusCode()).isEqualTo(401);
+    }
+
+    private record FitnessFixture(Exercise exercise, WorkoutSession session) {}
+    private FitnessFixture fitnessFixture(User user) {
+        user.setGoal("BUILD_MUSCLE"); user.setUnitsWeight("LB"); users.save(user);
+        var exercise = exercises.save(Exercise.builder().name("Private dumbbell press " + user.getId()).userId(user.getId())
+                .equipment("DUMBBELL").muscleGroup("CHEST").difficulty("BEGINNER").build());
+        var date = LocalDate.now().minusDays(2);
+        var session = workouts.save(WorkoutSession.builder().userId(user.getId()).status("COMPLETED")
+                .startTime(date.atTime(10, 0)).endTime(date.atTime(11, 0)).splitDayLabel("Custom Push")
+                .totalVolumeKg(new BigDecimal("200")).build());
+        workoutSets.save(WorkoutSet.builder().session(session).exerciseId(exercise.getId()).exerciseName(exercise.getName())
+                .setNumber(1).weightKg(new BigDecimal("20")).reps(10).completed(true).loggedAt(date.atTime(10, 5)).build());
+        for (int index = 0; index < 2; index++) imports.save(HistoricalExercisePerformance.builder().userId(user.getId())
+                .exerciseId(exercise.getId()).originalExerciseName("Dumbbell press").weightKg(new BigDecimal("20"))
+                .reps(12).weightConvention(WeightConvention.DUMBBELL_PER_HAND).sourceKey("test:" + UUID.randomUUID()).build());
+        imports.save(HistoricalExercisePerformance.builder().userId(user.getId()).exerciseId(exercise.getId())
+                .originalExerciseName("Unconfirmed load").weightKg(new BigDecimal("99")).reps(10)
+                .weightConvention(WeightConvention.BARBELL_PLATES_ONLY).sourceKey("test:" + UUID.randomUUID()).build());
+        personalRecords.save(PersonalRecord.builder().userId(user.getId()).exerciseId(exercise.getId()).exerciseName(exercise.getName())
+                .weightKg(new BigDecimal("20")).reps(10).estimated1rm(HistoricalPerformanceService.estimated1rm(new BigDecimal("20"), 10))
+                .achievedAt(date.atTime(10, 5)).sessionId(session.getId()).build());
+        for (int index = 1; index <= 2; index++) meals.save(MealEntry.builder().userId(user.getId()).loggedDate(date)
+                .mealType(MealType.BREAKFAST).foodName("Saved meal " + index).calories(index * 100).proteinGrams(new BigDecimal("10"))
+                .carbsGrams(new BigDecimal("20")).fatGrams(new BigDecimal("5")).build());
+        targets.save(NutritionTarget.builder().userId(user.getId()).calories(2000).proteinGrams(new BigDecimal("100"))
+                .carbsGrams(new BigDecimal("250")).fatGrams(new BigDecimal("60")).build());
+        for (int index = 0; index < 2; index++) {
+            var weight = new BodyMeasurement(); weight.setUserId(user.getId()); weight.setLoggedDate(date.minusDays(index == 0 ? 8 : 0));
+            weight.setWeightKg(new BigDecimal(index == 0 ? "80" : "78")); measurements.save(weight);
+        }
+        var split = UserSplit.builder().userId(user.getId()).name("Personal split").build();
+        var day = SplitDay.builder().split(split).dayOfWeek("MON").label("Custom Push").displayOrder(1).build();
+        day.getExercises().add(SplitDayExercise.builder().splitDay(day).exerciseId(exercise.getId()).exerciseName(exercise.getName())
+                .displayOrder(1).defaultSets(3).defaultReps(10).build());
+        split.getDays().add(day); splits.save(split);
+        var plan = new com.wellfitness.features.planning.PersonalizedPlan();
+        plan.setId(UUID.randomUUID()); plan.setUserId(user.getId()); plan.setActive(true);
+        plan.setRequestHash("0".repeat(64)); plan.setRulesVersion("test"); plan.setActivatedAt(Instant.now());
+        plan.setPreferencesJson("{\"targetWeightKg\":75,\"physicalLimitations\":\"private test note\"}");
+        plan.setApprovedJson("{}"); personalizedPlans.save(plan);
+        return new FitnessFixture(exercise, session);
+    }
+
+    private final class FitnessRpc {
+        private final JsonNode tokens;
+        private final HttpClient client = HttpClient.newHttpClient();
+        private final String session;
+        private int id = 2;
+        FitnessRpc(JsonNode tokens) throws Exception {
+            this.tokens = tokens;
+            var init = send(client, tokens, null, mapper.writeValueAsString(Map.of("jsonrpc", "2.0", "id", 1, "method", "initialize",
+                    "params", Map.of("protocolVersion", "2025-11-25", "capabilities", Map.of(), "clientInfo", Map.of("name", "fitness-test", "version", "1")))));
+            assertThat(init.statusCode()).isEqualTo(200);
+            session = init.headers().firstValue("Mcp-Session-Id").orElseThrow();
+            assertThat(send(client, tokens, session, "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}").statusCode()).isEqualTo(202);
+        }
+        JsonNode request(String method, Map<String, Object> params) throws Exception {
+            var response = send(client, tokens, session, mapper.writeValueAsString(Map.of("jsonrpc", "2.0", "id", id++, "method", method, "params", params)));
+            assertThat(response.statusCode()).isEqualTo(200);
+            String data = response.body().stripLeading().startsWith("{") ? response.body()
+                    : response.body().lines().filter(line -> line.startsWith("data:")).findFirst().orElseThrow().substring(5).trim();
+            return mapper.readTree(data);
+        }
+        JsonNode data(String tool, Map<String, Object> args) throws Exception {
+            var result = request("tools/call", Map.of("name", tool, "arguments", args));
+            assertThat(result.has("error")).as(result.toString()).isFalse();
+            assertThat(result.at("/result/isError").asBoolean()).as(result.toString()).isFalse();
+            return result.at("/result/structuredContent");
+        }
+    }
+
+    private HttpResponse<String> send(HttpClient client, JsonNode tokens, String session, String body) throws Exception {
+        var builder = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/mcp"))
+                .timeout(Duration.ofSeconds(10)).header("Authorization", "Bearer " + tokens.path("access_token").asText())
+                .header("Content-Type", "application/json").header("Accept", "application/json, text/event-stream")
+                .header("MCP-Protocol-Version", "2025-11-25");
+        if (session != null) builder.header("Mcp-Session-Id", session);
+        return client.send(builder.POST(HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    private User createUser(boolean verified) {
+        return users.save(User.builder().name("OAuth test").email(UUID.randomUUID() + "@example.test").emailVerified(verified).build());
+    }
+    private String bearer(User user) { return "Bearer " + jwt.generateToken(user.getId(), user.getEmail()); }
+    private String challenge() throws Exception { return Base64.getUrlEncoder().withoutPadding().encodeToString(MessageDigest.getInstance("SHA-256").digest(VERIFIER.getBytes(StandardCharsets.US_ASCII))); }
+    private MvcResult authorize(User user, String method, String resource, String callback) throws Exception {
+        var request = get("/oauth2/authorize").queryParam("response_type", "code").queryParam("client_id", CLIENT)
+                .queryParam("redirect_uri", callback).queryParam("scope", String.join(" ", OAuthSettings.SCOPES))
+                .queryParam("state", UUID.randomUUID().toString()).queryParam("resource", resource)
+                .queryParam("code_challenge", challenge()).queryParam("code_challenge_method", method);
+        if (user != null) request.with(user(user.getId().toString()));
+        return mvc.perform(request).andReturn();
+    }
+    private String code(User user) throws Exception {
+        // Clear only this user's remembered consent to exercise consent on each fresh grant.
+        jdbc.update("DELETE FROM oauth2_authorization_consent WHERE principal_name=?", user.getId().toString());
+        var start = authorize(user, "S256", RESOURCE, CALLBACK);
+        assertThat(start.getResponse().getStatus()).isEqualTo(302);
+        String state = query(start.getResponse().getRedirectedUrl(), "state");
+        var accepted = mvc.perform(post("/oauth2/authorize").with(user(user.getId().toString())).with(csrf())
+                .param("client_id", CLIENT).param("state", state).param("scope", OAuthSettings.SCOPES.toArray(String[]::new)))
+                .andExpect(status().is3xxRedirection()).andReturn();
+        return Objects.requireNonNull(query(accepted.getResponse().getRedirectedUrl(), "code"));
+    }
+    private org.springframework.test.web.servlet.ResultActions token(String code, String verifier, String resource) throws Exception {
+        return mvc.perform(post("/oauth2/token").with(httpBasic(CLIENT, SECRET)).param("grant_type", "authorization_code")
+                .param("code", code).param("redirect_uri", CALLBACK).param("code_verifier", verifier).param("resource", resource));
+    }
+    private org.springframework.test.web.servlet.ResultActions refresh(String token) throws Exception {
+        return mvc.perform(post("/oauth2/token").with(httpBasic(CLIENT, SECRET)).param("grant_type", "refresh_token")
+                .param("refresh_token", token).param("resource", RESOURCE));
+    }
+    private JsonNode tokens(User user) throws Exception { return json(token(code(user), VERIFIER, RESOURCE).andExpect(status().isOk()).andReturn()); }
+    private JsonNode json(MvcResult result) throws Exception { return mapper.readTree(result.getResponse().getContentAsString()); }
+    private String query(String url, String key) {
+        String value = UriComponentsBuilder.fromUriString(url).build().getQueryParams().getFirst(key);
+        return value == null ? null : java.net.URLDecoder.decode(value, StandardCharsets.UTF_8);
+    }
+}

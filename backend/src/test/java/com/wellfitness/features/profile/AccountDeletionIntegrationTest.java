@@ -100,7 +100,10 @@ class AccountDeletionIntegrationTest {
         var owner = user("confirm@example.test"); entities.flush();
         for (String value : Arrays.asList(null, "", "delete", "DELETE ")) {
             // A direct instance avoids marking this test's surrounding transaction rollback-only.
-            assertThatThrownBy(() -> new AccountDeletionService(entities).delete(owner.getId(), value)).isInstanceOf(BadRequestException.class);
+            assertThatThrownBy(() -> new AccountDeletionService(entities,
+                    new org.springframework.beans.factory.support.DefaultListableBeanFactory()
+                            .getBeanProvider(com.wellfitness.features.mcp.OAuthGrantService.class))
+                    .delete(owner.getId(), value)).isInstanceOf(BadRequestException.class);
         }
         assertThat(entities.find(User.class, owner.getId())).isNotNull();
     }

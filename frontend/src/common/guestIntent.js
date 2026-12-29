@@ -27,6 +27,11 @@ export function takeGuestAction() {
 }
 
 export function finishAuthentication(navigate, user) {
+  if (sessionStorage.getItem('wellfitness_oauth_resume') === '1') {
+    sessionStorage.removeItem('wellfitness_oauth_resume');
+    navigate('/connect/chatgpt', { replace: true });
+    return;
+  }
   if (user.onboardingComplete === false) {
     navigate('/onboarding', { replace: true });
     return;

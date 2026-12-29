@@ -15,6 +15,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class AccountDeletionService {
     private final EntityManager entities;
+    private final org.springframework.beans.factory.ObjectProvider<com.wellfitness.features.mcp.OAuthGrantService> oauth;
 
     @Transactional
     public void delete(UUID userId, String confirmation) {
@@ -22,6 +23,7 @@ public class AccountDeletionService {
         // Serialize with AI quota reservations and remove children before their parents.
         var user = entities.find(User.class, userId, LockModeType.PESSIMISTIC_WRITE);
         if (user == null) throw new ResourceNotFoundException("Account not found");
+        oauth.ifAvailable(grants -> grants.deleteAccount(userId));
         deleteRows("delete from WorkoutSet s where s.session.id in (select w.id from WorkoutSession w where w.userId = :userId)", userId);
         deleteRows("delete from PersonalRecord r where r.userId = :userId", userId);
         deleteRows("delete from HistoricalExercisePerformance r where r.userId = :userId", userId);

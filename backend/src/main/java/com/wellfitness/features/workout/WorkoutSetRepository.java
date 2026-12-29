@@ -15,6 +15,23 @@ import java.util.UUID;
 @Repository
 public interface WorkoutSetRepository extends JpaRepository<WorkoutSet, UUID> {
 
+    interface McpSet {
+        UUID getId(); UUID getSessionId(); UUID getExerciseId(); String getExerciseName();
+        java.time.LocalDateTime getPerformedAt(); Integer getSetNumber(); java.math.BigDecimal getWeightKg();
+        Integer getReps(); Integer getRpe(); String getEquipment();
+    }
+
+    @Query("SELECT w.id AS id, s.id AS sessionId, w.exerciseId AS exerciseId, w.exerciseName AS exerciseName, " +
+            "s.startTime AS performedAt, w.setNumber AS setNumber, w.weightKg AS weightKg, " +
+            "w.reps AS reps, w.rpe AS rpe, e.equipment AS equipment FROM WorkoutSet w JOIN w.session s " +
+            "JOIN Exercise e ON e.id=w.exerciseId WHERE s.userId=:user AND s.status='COMPLETED' " +
+            "AND w.completed=true AND (e.userId IS NULL OR e.userId=:user) " +
+            "AND s.startTime>=:start AND s.startTime<:end AND (:exercise IS NULL OR w.exerciseId=:exercise) " +
+            "AND (:session IS NULL OR s.id=:session) ORDER BY s.startTime DESC, s.id DESC, w.setNumber ASC, w.id ASC")
+    org.springframework.data.domain.Slice<McpSet> findMcpSets(@Param("user") UUID user,
+            @Param("exercise") UUID exercise, @Param("session") UUID session,
+            @Param("start") java.time.LocalDateTime start, @Param("end") java.time.LocalDateTime end, Pageable page);
+
     List<WorkoutSet> findBySessionIdOrderByLoggedAtAsc(UUID sessionId);
 
     List<WorkoutSet> findBySessionIdAndExerciseIdOrderBySetNumber(UUID sessionId, UUID exerciseId);

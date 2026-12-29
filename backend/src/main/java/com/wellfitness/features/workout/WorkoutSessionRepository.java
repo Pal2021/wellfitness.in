@@ -18,6 +18,23 @@ import java.util.UUID;
 @Repository
 public interface WorkoutSessionRepository extends JpaRepository<WorkoutSession, UUID> {
 
+    interface McpSession {
+        UUID getId(); String getSplitDayLabel(); LocalDateTime getStartTime(); LocalDateTime getEndTime();
+        java.math.BigDecimal getTotalVolumeKg();
+    }
+
+    @Query("SELECT s.id AS id, s.splitDayLabel AS splitDayLabel, s.startTime AS startTime, " +
+            "s.endTime AS endTime, s.totalVolumeKg AS totalVolumeKg FROM WorkoutSession s " +
+            "WHERE s.userId=:user AND s.status='COMPLETED' AND s.startTime>=:start AND s.startTime<:end " +
+            "ORDER BY s.startTime DESC, s.id DESC")
+    org.springframework.data.domain.Slice<McpSession> findMcpHistory(@Param("user") UUID user,
+            @Param("start") LocalDateTime start, @Param("end") LocalDateTime end, Pageable page);
+
+    @Query("SELECT COUNT(s), SUM(s.totalVolumeKg) FROM WorkoutSession s WHERE s.userId=:user " +
+            "AND s.status='COMPLETED' AND s.startTime>=:start AND s.startTime<:end")
+    List<Object[]> mcpSummary(@Param("user") UUID user, @Param("start") LocalDateTime start,
+            @Param("end") LocalDateTime end);
+
     Optional<WorkoutSession> findByUserIdAndStatus(UUID userId, String status);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

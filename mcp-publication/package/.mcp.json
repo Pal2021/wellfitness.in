@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "wellfitness": {
+      "url": "https://api.wellfitness.in/mcp",
+      "extensions": {"com.openai": {"auth": {
+        "type": "oauth",
+        "authorizationUrl": "https://api.wellfitness.in/oauth2/authorize",
+        "tokenUrl": "https://api.wellfitness.in/oauth2/token",
+        "baseScopes": ["profile:read", "workouts:read", "nutrition:read", "weight:read"],
+        "client": {"mode": "provided", "clientId": "CLIENT_ID_PENDING", "tokenEndpointAuthMethod": "client_secret_basic"}
+      }}}
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "name": "wellfitness",
+  "version": "0.1.0",
+  "description": "Read your saved WellFitness training, nutrition and body weight records in ChatGPT.",
+  "author": {"name": "PUBLISHER_PENDING", "url": "https://wellfitness.in"},
+  "homepage": "https://wellfitness.in",
+  "keywords": ["fitness", "workouts", "nutrition", "body weight"],
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "WellFitness",
+    "shortDescription": "Read your fitness history",
+    "longDescription": "Connect your WellFitness account to read saved goals, training plans, workout history, exercise performance, personal records, progression suggestions, nutrition and body weight. Access is limited to your approved read permissions. Missing data and unknown dates are not estimated. This connection cannot change your records. General fitness use only; not medical care or a connection for clinical records.",
+    "developerName": "PUBLISHER_PENDING",
+    "category": "Health & Fitness",
+    "capabilities": ["Read training history", "Read nutrition", "Read body weight"],
+    "websiteURL": "https://wellfitness.in",
+    "supportURL": "https://wellfitness.in/support",
+    "privacyPolicyURL": "https://wellfitness.in/privacy",
+    "termsOfServiceURL": "https://wellfitness.in/terms",
+    "defaultPrompt": ["Summarize my last month of training.", "Compare my logged nutrition with my targets.", "Show my recorded body weight progress."],
+    "brandColor": "#487800",
+    "brandColorDark": "#A8FF04",
+    "composerIcon": "./assets/wellfitness.svg",
+    "logo": "./assets/wellfitness.svg"
+  },
+  "extensions": {"com.openai": {"review": {"commerce": false, "commerce_description": "No purchases or subscription promotions are provided by this connection."}}}
+}
