@@ -29,4 +29,10 @@ class OAuthSettingsTest {
         env.setActiveProfiles("production");
         assertThatThrownBy(() -> OAuthSettings.from(env)).isInstanceOf(IllegalStateException.class);
     }
+    @Test void consentFormActionAllowsOnlyConfiguredCallbackOrigins() {
+        var settings = OAuthSettings.from(valid().withProperty("app.mcp.oauth.redirect-uris",
+                "https://chatgpt.example/callback,https://chatgpt.example/another?next=ignored,https://other.example:8443/callback"));
+        assertThat(settings.consentFormAction()).isEqualTo(
+                "form-action 'self' https://chatgpt.example https://other.example:8443");
+    }
 }

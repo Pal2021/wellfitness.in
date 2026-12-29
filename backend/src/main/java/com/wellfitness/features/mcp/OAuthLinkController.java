@@ -92,7 +92,7 @@ class OAuthLinkController {
         String nonce = java.util.Base64.getEncoder().encodeToString(
                 org.springframework.security.crypto.keygen.KeyGenerators.secureRandom(24).generateKey());
         response.setHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-"
-                + nonce + "'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
+                + nonce + "'; " + settings.consentFormAction() + "; frame-ancestors 'none'; base-uri 'none'");
         Set<String> requested = Set.copyOf(Arrays.asList(scope.split(" ")));
         StringBuilder controls = new StringBuilder();
         Map<String, String> labels = Map.of("profile:read", "Fitness profile and goals",

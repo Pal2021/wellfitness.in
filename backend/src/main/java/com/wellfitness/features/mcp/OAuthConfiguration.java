@@ -167,7 +167,8 @@ class OAuthConfiguration {
                     return config;
                 }))
                 .headers(headers -> headers.contentSecurityPolicy(csp -> csp.policyDirectives(
-                        "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")))
+                        "default-src 'none'; style-src 'unsafe-inline'; " + settings.consentFormAction()
+                                + "; frame-ancestors 'none'; base-uri 'none'")))
                 .build();
     }
 

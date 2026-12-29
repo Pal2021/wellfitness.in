@@ -500,3 +500,20 @@ Validation on 2026-12-30:
 - Historical SQL diffs retain their prior sizes (1/1 and 6/5 lines respectively).
   Existing uncommitted application changes were preserved. No commit, push, deploy,
   production SQL execution, live reviewer provisioning or submission performed.
+
+### Consent callback CSP correction (2026-12-30)
+
+- Chromium applies `form-action` to redirects after consent. A self-only policy
+  blocked the registered ChatGPT callback after the server issued a code; retrying
+  consumed consent state could then produce HTTP 400.
+- Both consent page policies now allow `'self'` and only callback origins derived
+  from configured redirect URIs. Exact OAuth callback validation, CSRF, PKCE,
+  nonce-protected scripts and submit-once protection remain enforced.
+- Regression coverage checks every returned CSP header, configured callback
+  origins and the real HTTP consent response. Local headless Chromium reproduced
+  the original block and reached a synthetic cross-origin callback for Allow and
+  Cancel with the corrected policy and rendered consent HTML.
+- Validation: 41 targeted MCP tests passed; local Chromium checks and
+  `git diff --check` passed.
+- Deploy the backend fix and start a fresh connection from ChatGPT. Previously
+  issued codes/consent tabs cannot be reused. No environment or SQL changes needed.

@@ -45,6 +45,13 @@ record OAuthSettings(String issuer, String frontend, String clientId, String cli
     }
 
     String resource() { return issuer + "/mcp"; }
+    // Chromium applies form-action to the authorization response's cross-origin redirect too.
+    // Only configured callback origins are permitted; SAS still validates exact redirect URIs.
+    String consentFormAction() {
+        return "form-action 'self' " + redirects.stream().map(URI::create)
+                .map(uri -> uri.getScheme() + "://" + uri.getRawAuthority()).distinct()
+                .collect(java.util.stream.Collectors.joining(" "));
+    }
     String challenge() {
         return "Bearer resource_metadata=\"" + issuer + "/.well-known/oauth-protected-resource\", scope=\"profile:read\"";
     }

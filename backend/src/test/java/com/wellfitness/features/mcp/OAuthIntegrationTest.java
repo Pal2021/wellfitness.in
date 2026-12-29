@@ -259,6 +259,13 @@ class OAuthIntegrationTest {
         assertThat(nonce.find()).isTrue();
         assertThat(consent.headers().firstValue("Content-Security-Policy").orElseThrow())
                 .contains("script-src 'nonce-" + nonce.group(1) + "'").doesNotContain("script-src 'unsafe-inline'");
+        // Browsers apply every returned policy to the complete form redirect chain, not only the POST.
+        // A successful backend 302 alone cannot detect the production Chromium CSP failure.
+        for (String policy : consent.headers().allValues("Content-Security-Policy")) {
+            String formAction = Arrays.stream(policy.split(";")).map(String::trim)
+                    .filter(directive -> directive.startsWith("form-action ")).findFirst().orElseThrow();
+            assertThat(formAction).isEqualTo("form-action 'self' https://chatgpt.example");
+        }
         java.nio.file.Files.writeString(java.nio.file.Path.of(System.getProperty("java.io.tmpdir"),
                 "wellfitness-consent-submit-guard.html"), consent.body());
         String form = consent.body().split("<form", 2)[1].split("</form>", 2)[0];
@@ -272,6 +279,7 @@ class OAuthIntegrationTest {
                 .POST(HttpRequest.BodyPublishers.ofString(String.join("&", encoded))).build();
         var accepted = client.send(submission, HttpResponse.BodyHandlers.ofString());
         assertThat(accepted.statusCode()).isEqualTo(302);
+        assertThat(accepted.headers().firstValue("Location").orElseThrow()).startsWith(CALLBACK + "?");
         assertThat(query(accepted.headers().firstValue("Location").orElseThrow(), "code")).isNotBlank();
         // Reproduces the production symptom: a second POST cannot reuse consumed consent state.
         var duplicate = client.send(submission, HttpResponse.BodyHandlers.ofString());
