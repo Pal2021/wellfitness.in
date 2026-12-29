@@ -229,6 +229,59 @@ class OAuthIntegrationTest {
         token(code, VERIFIER, RESOURCE).andExpect(status().isOk()).andExpect(jsonPath("$.scope").value("profile:read"));
     }
 
+    @Test void browserEncodedConsentOverRealHttpKeepsSessionAndIssuesCode() throws Exception {
+        var client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).build();
+        String startQuery = "response_type=code&client_id=" + CLIENT + "&redirect_uri=" + enc(CALLBACK)
+                + "&scope=" + enc(String.join(" ", OAuthSettings.SCOPES)) + "&state=http-browser-regression&resource="
+                + enc(RESOURCE) + "&code_challenge=" + challenge() + "&code_challenge_method=S256";
+        var start = client.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/oauth2/authorize?" + startQuery))
+                .GET().build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(start.statusCode()).isEqualTo(302);
+        String cookie = start.headers().firstValue("Set-Cookie").orElseThrow().split(";", 2)[0];
+        var context = client.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/oauth2/link/context"))
+                .header("Cookie", cookie).header("Origin", "https://www.wellfitness.test").GET().build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(context.statusCode()).isEqualTo(200);
+        var linked = client.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/oauth2/link/session"))
+                .header("Cookie", cookie).header("Origin", "https://www.wellfitness.test").header("Authorization", bearer(owner))
+                .header("X-CSRF-TOKEN", mapper.readTree(context.body()).path("csrf").asText())
+                .POST(HttpRequest.BodyPublishers.noBody()).build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(linked.statusCode()).isEqualTo(200);
+        cookie = linked.headers().firstValue("Set-Cookie").orElseThrow().split(";", 2)[0];
+        String resume = mapper.readTree(linked.body()).path("redirect").asText();
+        var resumed = client.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/oauth2/authorize?" + URI.create(resume).getRawQuery()))
+                .header("Cookie", cookie).GET().build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(resumed.statusCode()).isEqualTo(302);
+        URI consentUri = URI.create(resumed.headers().firstValue("Location").orElseThrow());
+        var consent = client.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + consentUri.getRawPath() + "?" + consentUri.getRawQuery()))
+                .header("Cookie", cookie).GET().build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(consent.statusCode()).isEqualTo(200);
+        var nonce = java.util.regex.Pattern.compile("<script nonce=\"([^\"]+)\"").matcher(consent.body());
+        assertThat(nonce.find()).isTrue();
+        assertThat(consent.headers().firstValue("Content-Security-Policy").orElseThrow())
+                .contains("script-src 'nonce-" + nonce.group(1) + "'").doesNotContain("script-src 'unsafe-inline'");
+        java.nio.file.Files.writeString(java.nio.file.Path.of(System.getProperty("java.io.tmpdir"),
+                "wellfitness-consent-submit-guard.html"), consent.body());
+        String form = consent.body().split("<form", 2)[1].split("</form>", 2)[0];
+        var fields = java.util.regex.Pattern.compile("name=\"([^\"]+)\" value=\"([^\"]*)\"").matcher(form);
+        var encoded = new ArrayList<String>();
+        while (fields.find()) encoded.add(enc(fields.group(1)) + "=" + enc(fields.group(2)));
+        assertThat(encoded.stream().filter(value -> value.startsWith("scope=")).count()).isEqualTo(4);
+        var submission = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/oauth2/authorize"))
+                .header("Cookie", cookie).header("Origin", "https://auth.wellfitness.test")
+                .header("Content-Type", "application/x-www-form-urlencoded")
+                .POST(HttpRequest.BodyPublishers.ofString(String.join("&", encoded))).build();
+        var accepted = client.send(submission, HttpResponse.BodyHandlers.ofString());
+        assertThat(accepted.statusCode()).isEqualTo(302);
+        assertThat(query(accepted.headers().firstValue("Location").orElseThrow(), "code")).isNotBlank();
+        // Reproduces the production symptom: a second POST cannot reuse consumed consent state.
+        var duplicate = client.send(submission, HttpResponse.BodyHandlers.ofString());
+        assertThat(duplicate.statusCode()).isEqualTo(400);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM oauth2_authorization WHERE principal_name=? AND authorization_code_value IS NOT NULL",
+                Integer.class, owner.getId().toString())).isEqualTo(1);
+    }
+
+    private static String enc(String value) { return java.net.URLEncoder.encode(value, StandardCharsets.UTF_8); }
+
     @Test void consentDenialIssuesNoTokensAndRequiresCsrf() throws Exception {
         var start = authorize(owner, "S256", RESOURCE, CALLBACK);
         String state = query(start.getResponse().getRedirectedUrl(), "state");

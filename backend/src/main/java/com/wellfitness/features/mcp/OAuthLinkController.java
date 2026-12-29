@@ -89,6 +89,10 @@ class OAuthLinkController {
         // no-referrer makes browser form POSTs send Origin:null, which CORS must reject.
         // Keep the same-origin consent POST identifiable without leaking OAuth URLs externally.
         response.setHeader("Referrer-Policy", "same-origin");
+        String nonce = java.util.Base64.getEncoder().encodeToString(
+                org.springframework.security.crypto.keygen.KeyGenerators.secureRandom(24).generateKey());
+        response.setHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-"
+                + nonce + "'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
         Set<String> requested = Set.copyOf(Arrays.asList(scope.split(" ")));
         StringBuilder controls = new StringBuilder();
         Map<String, String> labels = Map.of("profile:read", "Fitness profile and goals",
@@ -125,9 +129,23 @@ class OAuthLinkController {
                 <form method="post" action="/oauth2/authorize"><input type="hidden" name="client_id" value="%s">
                 <input type="hidden" name="state" value="%s"><input type="hidden" name="%s" value="%s">
                 <button class="secondary" type="submit">Cancel</button></form>
-                <p>This connection cannot change your workouts, meals or body weight.</p></main></body></html>
+                <p>This connection cannot change your workouts, meals or body weight.</p></main>
+                <script nonce="%s">
+                (() => {
+                  let submitting = false;
+                  document.querySelectorAll('form').forEach(form => form.addEventListener('submit', event => {
+                    if (submitting) { event.preventDefault(); return; }
+                    submitting = true;
+                    document.querySelectorAll('button[type="submit"]').forEach(button => { button.disabled = true; });
+                    const button = form.querySelector('button[type="submit"]');
+                    if (button) button.textContent = 'Connecting...';
+                    form.setAttribute('aria-busy', 'true');
+                  }));
+                  window.addEventListener('pageshow', event => { if (event.persisted) window.location.reload(); });
+                })();
+                </script></body></html>
                 """.formatted(escape(user.getEmail()), escape(client), escape(state), escape(csrf.getParameterName()),
-                        escape(csrf.getToken()), controls, escape(client), escape(state), escape(csrf.getParameterName()), escape(csrf.getToken()));
+                        escape(csrf.getToken()), controls, escape(client), escape(state), escape(csrf.getParameterName()), escape(csrf.getToken()), nonce);
     }
 
     private static String escape(String text) { return HtmlUtils.htmlEscape(text); }
