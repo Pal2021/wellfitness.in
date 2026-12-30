@@ -1,98 +1,36 @@
-import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { getCurrentPlan } from "../../../services/apiClient";
-import { label } from "../../onboarding/planningForm";
+import { useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Activity, CalendarDays, Clock3, Utensils } from 'lucide-react';
+import { getCurrentPlan } from '../../../services/apiClient';
+import { label } from '../../onboarding/planningForm';
+import AppButton from '../../../common/components/AppButton';
+import SettingsGroup from './SettingsGroup';
+import SettingsItem from './SettingsItem';
 
 export default function PersonalPlanSummary() {
   const navigate = useNavigate();
   const [plan, setPlan] = useState(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
-  const [retry, setRetry] = useState(0);
-  useEffect(() => {
-    let alive = true;
-    getCurrentPlan()
-      .then((response) => {
-        if (alive) {
-          setPlan(response.data?.data);
-          setFailed(false);
-          setLoading(false);
-        }
-      })
-      .catch(() => {
-        if (alive) {
-          setFailed(true);
-          setLoading(false);
-        }
-      });
-    return () => {
-      alive = false;
-    };
-  }, [retry]);
+  const load = useCallback(async () => {
+    setLoading(true); setFailed(false);
+    try { const response = await getCurrentPlan(); setPlan(response.data?.data || null); }
+    catch { setFailed(true); }
+    finally { setLoading(false); }
+  }, []);
+  useEffect(() => { load(); }, [load]);
   const preferences = plan?.preferences;
-  return (
-    <section
-      className="mt-6 rounded-xl border border-line bg-panel p-4 sm:p-6"
-      aria-labelledby="personal-plan-title"
-    >
-      <h2 id="personal-plan-title" className="text-lg font-semibold">
-        Personal plan
-      </h2>
-      {loading ? (
-        <p role="status" className="mt-2 text-sm text-muted">
-          Loading your plan…
-        </p>
-      ) : failed ? (
-        <>
-          <p className="mt-2 text-sm text-muted">
-            Your plan details could not load.
-          </p>
-          <button
-            className="app-button app-button--ghost mt-2"
-            onClick={() => setRetry(retry + 1)}
-          >
-            Retry plan details
-          </button>
-        </>
-      ) : (
-        <>
-          <p className="mt-2 text-sm text-muted">
-            {preferences
-              ? `${preferences.sessionMinutes} min · ${preferences.weekdays.join(", ")} · ${label(preferences.activityLevel)}`
-              : "Build a Smart Plan or enter your own training and nutrition targets."}
-          </p>
-          {preferences?.dietaryPreferences && (
-            <p className="mt-2 text-sm text-muted">
-              Food preferences: {preferences.dietaryPreferences}
-            </p>
-          )}
-          {preferences?.physicalLimitations && (
-            <p className="mt-2 text-sm text-muted">
-              Physical limitations: {preferences.physicalLimitations}
-            </p>
-          )}
-          <div className="mt-4 flex flex-wrap gap-2">
-            <button
-              className="app-button app-button--secondary"
-              onClick={() => navigate("/onboarding")}
-            >
-              {preferences ? "Edit personal plan" : "Create personal plan"}
-            </button>
-            {preferences && (
-              <button
-                className="app-button app-button--ghost"
-                onClick={() => navigate("/onboarding?recalculate=true")}
-              >
-                Recalculate recommended targets
-              </button>
-            )}
-          </div>
-          <p className="mt-3 text-xs text-muted">
-            Recalculation is a preview. Your targets stay unchanged until you
-            approve and activate.
-          </p>
-        </>
-      )}
-    </section>
-  );
+  return <SettingsGroup title="Personal plan" action={!loading && !failed && <AppButton variant="text" onClick={() => navigate('/onboarding')}>{preferences ? 'Edit personal plan' : 'Create plan'}</AppButton>}
+    footer={preferences ? 'Recalculation creates a preview. Nothing changes until you approve and activate.' : undefined}>
+    {loading ? <div role="status" aria-label="Loading personal plan" className="profile-section-padding"><span className="skeleton profile-skeleton-line" /><span className="skeleton profile-skeleton-line" /></div>
+      : failed ? <div className="profile-section-padding"><p role="alert" className="profile-error">Your plan details could not load.</p><AppButton variant="text" onClick={load}>Retry plan details</AppButton></div>
+      : preferences ? <>
+        <SettingsItem icon={Activity} label="Activity level" value={preferences.activityLevel ? label(preferences.activityLevel) : 'Not set'} />
+        <SettingsItem icon={Clock3} label="Session length" value={preferences.sessionMinutes ? `${preferences.sessionMinutes} min` : 'Not set'} />
+        <SettingsItem icon={CalendarDays} label="Training days" value={Array.isArray(preferences.weekdays) && preferences.weekdays.length ? preferences.weekdays.map(day => day.charAt(0) + day.slice(1).toLowerCase()).join(', ') : 'Not set'} />
+        <SettingsItem icon={Utensils} label="Food preferences" value={preferences.dietaryPreferences || 'Not specified'} />
+        {preferences.physicalLimitations && <div className="profile-section-padding"><p className="profile-help">Physical limitations: {preferences.physicalLimitations}</p></div>}
+        <div className="profile-section-padding"><AppButton variant="secondary" onClick={() => navigate('/onboarding?recalculate=true')}>Recalculate recommended targets</AppButton></div>
+      </> : <div className="profile-empty"><CalendarDays size={25} aria-hidden="true" /><h3>No personal plan yet</h3><p>Choose a Smart Plan or set your own training and nutrition preferences.</p></div>}
+  </SettingsGroup>;
 }

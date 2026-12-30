@@ -159,3 +159,36 @@ Changed files: `frontend/src/features/ai/pages/AiCoachScreen.jsx`, new `AiCoachS
 Validation: frontend lint passed; production build passed (1883 modules); all 40 Node-compatible frontend tests passed; `git diff --check` passed. The existing JSX smoke suite still requires absent Vitest/Testing Library dependencies and was not run. Browser checks used the actual Coach screen with mocked profile/quota/answer API responses on an isolated local origin: empty state, loading, retry after failure, unavailable feature, repeated Enter-to-send conversation, dark and light themes, 390x390 and 390x844 mobile, and 1440x900 desktop. No real account data or AI provider was used. Checked mobile/desktop document widths showed no horizontal overflow. A short-height composer overlap and initial empty-state auto-scroll were found and corrected during visual review.
 
 Remaining limits: real authenticated backend/provider behavior, physical mobile keyboards, screen readers and exhaustive viewport coverage remain unverified. Existing guest preview behavior was preserved and the authenticated Coach path was exercised only through the isolated fixture.
+
+## Phase 9 — Profile, Settings & Supporting Screens (2026-12-30)
+
+Implemented on `redesign/apple-fitness-ui`, awaiting user visual approval. Phase 8 code/status was reviewed; no blocking lint/build issue was found. Four isolated Coach conversation checks cover dark/light mobile/desktop. Existing uncommitted publication, historical SQL, cleanup and interview documentation remain preserved. `backup/pre-apple-fitness-ui` remains at `e5cd01c`. No backend, database, API contract, authentication, MCP tools/scopes/OAuth, dependency, commit, push, merge or deployment changes were made in Phase 9.
+
+### Delivered
+
+- Removed the duplicate Profile heading and excessive lime styling. Added a compact identity surface and grouped Health details, Training, Personal plan, Nutrition, Appearance & units, Connected applications, Account and Help sections in the existing `/profile` route.
+- Preserved name/photo URL, goal, experience/training days, height, current weight, preferred time and unit editing. Activity level and saved dietary preferences remain plan-backed, editable through the existing onboarding/plan flow. Weight history uses the existing route. Supported daily nutrition targets reuse the existing target sheet, including target removal and failed-save recovery.
+- Added shared profile sheets and grouped rows, keyboard focus/return, pending-action guards, retained drafts, precise validation, skeletons, independent errors/retries and success feedback. Replaced browser confirm boxes in this feature with styled confirmations. Logout, feature-gated deletion and account cleanup keep existing behavior.
+- Connected Apps uses actual enabled/connected/error states, permissions/privacy disclosure, cancellation and retryable disconnect. It does not invent exact grant scopes or a public plugin listing URL. Added links to existing help/privacy/terms pages without rewriting their pending publication content.
+- Reviewed before/after renders and corrected light-mode Connected text contrast (4.22:1 on elevated gray → 5.30:1 on white). Profile text/accent pairings checked in both themes meet 4.75:1 or better. Eight-width checks include 44px targets, one page heading, sheet overflow and reduced-motion behavior.
+
+### Changed files
+
+Under `frontend/src/features/profile/`:
+
+- Updated `pages/ProfileScreen.jsx` and `components/{ProfileEditor,SettingsItem,PersonalPlanSummary,ConnectedApps,DeleteAccountDialog}.jsx`.
+- Added `components/{ProfileDialog,SettingsGroup,NutritionSettings}.jsx`, `styles/profile.css`, and `utils/{profileForm.js,profileForm.test.js}`.
+- Added `frontend/scripts/verify_profile.py`; updated `DESIGN_SYSTEM.md` and this document. Existing unused profile helpers were retained.
+
+### Validation and screenshots
+
+- Frontend lint: passed with no warnings. Production build: passed, Vite 8.0.8, 2125 modules. Node tests: **55 passed**, including five new metric-conversion, payload-isolation, validation and missing-data tests. `git diff --check`: passed.
+- Backend `gradlew.bat test --console=plain`: successful, **UP-TO-DATE**; existing cached reports contain 214 passing tests, zero failures/errors/skips. No backend sources changed. This is not a fresh backend test execution.
+- **60 isolated Chromium checks** passed with zero page exceptions/unexpected API requests: dark/light at 320, 360, 390, 430, 768, 1024, 1440 and 1920px; profile/target edits and units, refresh persistence, goal recalculation guard, time clearing, focus/keyboard/visible indicators, reduced motion, pending-request loading, empty states, independent failures/retries, Browser Back, support navigation, disconnect, feature-gated deletion and sign-out. The four Phase 8 checks are included in 60. Existing account-deletion browser suite: **9 passed** separately. All mutations use synthetic browser fixtures, not a real account.
+- Artifacts: `%TEMP%\wellfitness-phase9\index.html`; `before-{390,1440}-{dark,light}.png`, `profile-{320,360,390,430,768,1024,1440,1920}-{dark,light}.png`, and edit/loading/empty/error captures. Main captures are full-page: fixed navigation appears at its original viewport position. Modal captures use viewport dimensions for accurate overlay review. Official Health reference is stored beside them, outside the repository.
+
+### Limits and next approval
+
+- No APIs support additional body circumferences, email/password changes, device notification scheduling, system-theme sync or exact connected-app grant display in this screen. No nonfunctional controls were added. Profile photos use existing links; there is no upload API. Updating profile fields does not automatically rebuild an approved plan.
+- Browser checks prove frontend orchestration with fixtures, not live MySQL/provider persistence or a real OAuth reconnection/revocation flow. Hardware phone keyboards, VoiceOver/TalkBack and a full assistive-technology audit remain unverified. The legacy JSX smoke suite still lacks Vitest/Testing Library dependencies; none were installed.
+- Pending: user visual approval of mobile/desktop in both themes and previous outstanding visual approvals. Phase 10 recommendation only: cross-feature polish, accessibility/device checks and production integration validation after approval. Phase 10 has not started.

@@ -1,15 +1,12 @@
 import { createElement } from 'react';
 import { ChevronRight } from 'lucide-react';
 
-export default function SettingsItem({ icon: Icon, label, value, onClick, first = false }) {
-  return (
-    <button type="button" onClick={onClick} className={`group flex min-h-18 w-full items-center gap-3 px-4 py-4 text-left transition hover:bg-brand/5 focus-visible:outline-2 focus-visible:outline-brand sm:px-5 ${first ? '' : 'border-t'}`} style={{ borderColor: 'var(--color-border)' }}>
-      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand/10 text-brand">{createElement(Icon, { size: 20, 'aria-hidden': true })}</span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-sm font-bold" style={{ color: 'var(--color-text-primary)' }}>{label}</span>
-        <span className="mt-0.5 block truncate text-xs" style={{ color: 'var(--color-text-secondary)' }}>{value}</span>
-      </span>
-      <ChevronRight size={18} className="shrink-0 text-brand/70 transition group-hover:translate-x-0.5" aria-hidden="true" />
-    </button>
-  );
+export default function SettingsItem({ icon, label, value, detail, onClick, disabled = false, destructive = false, ariaLabel }) {
+  const content = <>{icon && <span className="profile-row-icon">{createElement(icon, { size: 19, 'aria-hidden': true })}</span>}
+    <span className="profile-row-content"><span className="profile-row-label">{label}</span>{detail && <span className="profile-row-detail">{detail}</span>}</span>
+    {value && <span className="profile-row-value">{value}</span>}
+    {onClick && <ChevronRight size={17} aria-hidden="true" className="profile-row-chevron" />}</>;
+  const className = `profile-setting-row${destructive ? ' is-destructive' : ''}`;
+  return onClick ? <button type="button" className={className} onClick={onClick} disabled={disabled} aria-label={ariaLabel}>{content}</button>
+    : <div className={className}>{content}</div>;
 }

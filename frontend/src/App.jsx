@@ -11,6 +11,7 @@ import { getPrimarySection } from "./common/navigation";
 // ── Feature page imports ───────────────────────────────
 import GuestPreview from "./features/guest/GuestPreview";
 import LandingPage from "./features/landing/pages/LandingPage";
+import PublicInfoPage from "./features/public/PublicInfoPage";
 import { saveGuestAction } from "./common/guestIntent";
 import LoginPage from "./features/auth/pages/LoginPage";
 import ConnectChatGptPage from "./features/auth/pages/ConnectChatGptPage";
@@ -126,6 +127,10 @@ function AppRoutes() {
     <Routes>
       {/* Public routes */}
       <Route path="/" element={<LandingPage />} />
+      <Route path="/chatgpt" element={<PublicInfoPage page="chatgpt" />} />
+      <Route path="/privacy" element={<PublicInfoPage page="privacy" />} />
+      <Route path="/terms" element={<PublicInfoPage page="terms" />} />
+      <Route path="/support" element={<PublicInfoPage page="support" />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/connect/chatgpt" element={<ConnectChatGptPage />} />
       <Route path="/register" element={<RegisterPage />} />
