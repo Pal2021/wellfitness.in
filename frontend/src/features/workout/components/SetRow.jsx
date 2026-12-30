@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Trophy, Check, Circle } from "lucide-react";
 import { colors, typography } from "../../../theme";
 
 export default function SetRow({
@@ -145,11 +146,15 @@ export default function SetRow({
       />
 
       {/* Complete button */}
-      <div
+      <button
+        type="button"
+        aria-label={`Complete set ${setNumber}`}
+        aria-pressed={done}
+        disabled={done}
         onClick={handleComplete}
         style={{
-          width: 36,
-          height: 36,
+          width: 44,
+          height: 44,
           borderRadius: "50%",
           display: "flex",
           alignItems: "center",
@@ -158,13 +163,13 @@ export default function SetRow({
           fontSize: 14,
           transition: "all 0.2s",
           background: done ? colors.GREEN_DIM : colors.BG_TERTIARY,
-          border: `0.5px solid ${done ? "#34D39933" : colors.BORDER_DEFAULT}`,
+          border: `1px solid ${colors.BORDER_DEFAULT}`,
           color: done ? colors.GREEN : colors.TEXT_TERTIARY,
           animation: done ? "scaleIn 0.3s ease" : "none",
         }}
       >
-        {done ? (isPR ? "★" : "✓") : "○"}
-      </div>
+        {done ? (isPR ? <Trophy size={18} aria-hidden="true" /> : <Check size={18} aria-hidden="true" />) : <Circle size={18} aria-hidden="true" />}
+      </button>
     </div>
   );
 }

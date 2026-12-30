@@ -10,7 +10,7 @@
 .training-overview-grid { display: grid; gap: 0; }
 .training-hero { position: relative; min-width: 0; min-height: 224px; border-radius: 24px; overflow: hidden; background: var(--color-surface); color: var(--color-image-text); }
 .training-hero .training-hero__image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
-.training-hero__content { position: relative; display: flex; flex-direction: column; justify-content: space-between; min-height: 224px; padding: 16px; background: linear-gradient(180deg, rgb(0 0 0 / .52), rgb(0 0 0 / .12) 28%, var(--color-image-scrim) 92%); }
+.training-hero__content { position: relative; display: flex; flex-direction: column; justify-content: space-between; min-height: 224px; padding: 16px; background: linear-gradient(180deg, rgb(0 0 0 / .56), rgb(0 0 0 / .86)); }
 .training-hero__top { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; font-weight: 500; }
 .training-hero__bottom { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-top: 46px; }
 .training-hero__bottom > div { min-width: 0; }

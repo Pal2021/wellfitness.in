@@ -20,6 +20,7 @@ const pageTitles = {
   "/dashboard": "Summary",
   "/workout": "Workout",
   "/diet": "Nutrition",
+  "/diet/add": "Nutrition",
   "/ai-coach": "AI Coach",
   "/exercises": "Exercise library",
   "/splits": "Training plan",
@@ -157,6 +158,7 @@ export default function AppHeader() {
   const closeTimer = useRef(null);
   const isPrimary = primaryPages.has(pathname);
   const title = pathname.startsWith("/exercises/") ? "Exercise" : pageTitles[pathname] || "WellFitness";
+  const TitleTag = !isAuthenticated || pathname === '/diet/add' || pathname === '/workout/log' || pathname.startsWith('/exercises/') ? 'p' : 'h1';
   const close = () => {
     if (closing) return;
     setClosing(true);
@@ -189,7 +191,7 @@ export default function AppHeader() {
       <div className="app-header__title-group">
         {!isPrimary && <button type="button" className="app-header__back icon-button" onClick={goBack} aria-label={`Back from ${title}`}><ArrowLeft size={22} aria-hidden="true" /></button>}
         <div className="app-header__titles">
-          <h1 className="app-header__large-title">{title}</h1>
+          <TitleTag className="app-header__large-title">{title}</TitleTag>
           <span className="app-header__compact-title" aria-hidden="true">{title}</span>
         </div>
       </div>

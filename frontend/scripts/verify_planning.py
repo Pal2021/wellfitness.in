@@ -9,6 +9,7 @@ parser=argparse.ArgumentParser()
 parser.add_argument('--base',default='http://127.0.0.1:5173')
 parser.add_argument('--output',help='Optional artifact directory, outside tracked files for local runs')
 parser.add_argument('--nutrition-only',action='store_true',help='Run the focused onboarding nutrition regression checks')
+parser.add_argument('--ui-matrix',action='store_true',help='Capture all seven steps, both themes and eight widths without activation')
 args=parser.parse_args()
 BASE=args.base
 OUT=Path(args.output) if args.output else Path(__file__).resolve().parents[1]/'artifacts'/'planning'
@@ -51,6 +52,8 @@ def api(route):
     if path=='/features':
         status=503 if state['features_fail'] else 200
         data={'enabled':state['ai_enabled'],'coach':state['ai_enabled'],'nutritionEstimation':state['ai_enabled'],'planEnhancement':state['ai_enabled']}
+    elif path=='/profile/deletion': data={'enabled':False}
+    elif path=='/profile/connected-apps': data={'enabled':True,'apps':[]}
     elif path=='/profile':
         if method=='PUT': profile.update(route.request.post_data_json)
         data=profile
@@ -105,11 +108,23 @@ def responsive(page,label):
 
 def choose(page,title,value):
     control=page.get_by_label(title,exact=True)
-    if control.evaluate("element => element.tagName")=='SELECT':
+    if control.evaluate("element => element.tagName")=='FIELDSET':
+        control.locator('input[value="'+str(value)+'"]').check()
+    elif control.evaluate("element => element.tagName")=='SELECT':
         control.select_option(value)
     else:
         control.click()
         page.get_by_role('listbox').locator('[data-value="'+str(value)+'"]').click()
+
+def advance(page):
+    previous=page.locator('main h1').inner_text()
+    page.get_by_role('button',name='Continue',exact=True).click()
+    try:
+        expect(page.locator('main h1')).not_to_have_text(previous)
+    except AssertionError:
+        page.screenshot(path=str(OUT/'last-step-failure.png'),full_page=True)
+        print(json.dumps({'step':previous,'alerts':page.get_by_role('alert').all_text_contents()}))
+        raise
 
 def edit_training(page):
     page.get_by_role('button',name='Edit preferences',exact=True).click()
@@ -125,14 +140,14 @@ def continue_to_review(page,mode='SMART',expect_review=True,equation='MALE',scre
     page.get_by_role('button',name='Metric (kg, cm)',exact=True).click()
     page.get_by_label('Age (years)',exact=True).fill('30')
     choose(page,'Metabolic equation input (optional)',equation)
-    page.get_by_role('button',name='Continue',exact=True).click()
+    advance(page)
     choose(page,'Fitness goal','LOSE_WEIGHT')
-    page.get_by_role('button',name='Continue',exact=True).click()
-    page.get_by_role('button',name='Continue',exact=True).click()
-    page.get_by_role('button',name='Continue',exact=True).click()
+    advance(page)
+    advance(page)
+    advance(page)
     choose(page,'Specialized guidance (optional)',screening)
     page.get_by_label('Dietary preferences (optional)',exact=True).fill('Vegetarian')
-    page.get_by_role('button',name='Continue',exact=True).click()
+    advance(page)
     expect(page.get_by_role('heading',name='Choose your planning method',exact=True)).to_be_visible()
     page.locator(f'input[name="planningMethod"][value="{mode}"]').check()
     page.get_by_role('button',name='Preview my plan',exact=True).click()
@@ -207,6 +222,31 @@ with sync_playwright() as runtime:
     page.add_init_script("localStorage.setItem('authToken','isolated-planning-fixture');")
     page.on('pageerror',lambda error:errors.append(str(error)))
     page.goto(BASE+'/onboarding',wait_until='networkidle')
+    if args.ui_matrix:
+        for theme in ['dark','light']:
+            page.evaluate('(t)=>localStorage.setItem("wellfitness-theme",t)',theme)
+            page.reload(wait_until='networkidle')
+            page.get_by_label('Age (years)',exact=True).fill('30')
+            choose(page,'Metabolic equation input (optional)','MALE')
+            for step in range(7):
+                if step==4: choose(page,'Specialized guidance (optional)','NONE_REPORTED')
+                for width in [320,360,390,430,768,1024,1440,1920]:
+                    page.set_viewport_size({'width':width,'height':900 if width>=768 else 844})
+                    check(page.evaluate('document.documentElement.scrollWidth<=innerWidth'),f'Step {step+1} {theme} fits {width}px')
+                    check(page.evaluate("document.querySelector('form > fieldset').getBoundingClientRect().bottom<=document.querySelector('footer').getBoundingClientRect().top+1"),f'Step {step+1} {theme} content clear of actions at {width}px')
+                    if width in [390,1440]: page.screenshot(path=str(OUT/f'step-{step+1}-{width}-{theme}.png'),animations='disabled')
+                page.set_viewport_size({'width':844,'height':390})
+                check(page.get_by_role('button',name='Activate my plan' if step==6 else 'Preview my plan' if step==5 else 'Continue',exact=True).is_visible(),f'Step {step+1} {theme} action visible in landscape')
+                page.set_viewport_size({'width':390,'height':844})
+                if step<6:
+                    page.get_by_role('button',name='Preview my plan' if step==5 else 'Continue',exact=True).click()
+                    expect(page.get_by_role('heading',name=['Fitness goals','Training preferences','Schedule and equipment','Lifestyle and nutrition','Choose your planning method','Review your plan'][step],exact=True)).to_be_visible()
+        check(not writes or all(w['path']=='/planning/preview' for w in writes),'Matrix previews never activate or mutate an account')
+        check(not errors,'No JavaScript page errors')
+        browser.close()
+        (OUT/'matrix-results.json').write_text(json.dumps({'passed':len(checks),'checks':checks,'pageErrors':errors},indent=2))
+        print(json.dumps({'passed':len(checks),'pageErrors':errors}))
+        raise SystemExit(0)
     if args.nutrition_only:
         verify_nutrition_autofill(page)
         check(not errors,'No JavaScript page errors')
@@ -351,18 +391,20 @@ with sync_playwright() as runtime:
     check(state['targets']['proteinGrams']==170 and state['preferences']['sessionMinutes']==60,'Activation submits approved custom targets and duration')
     check(state['preferences']['trainingLocation']=='HOME' and 'MACHINE' not in state['preferences']['equipment'],'Approved preferences retain location and compatible equipment')
     nav=page.get_by_role('navigation',name='Main navigation')
-    expect(nav.get_by_role('link',name='Progress',exact=True)).to_be_visible()
-    check(nav.get_by_role('link',name='AI Coach',exact=True).count()==0,'Globally disabled AI replaces the fourth mobile tab with Progress')
+    expect(nav.get_by_role('link',name='AI Coach',exact=True)).to_be_visible()
+    check(nav.get_by_role('link').count()==4,'Four primary destinations remain stable with AI disabled')
     page.goto(BASE+'/diet',wait_until='networkidle')
-    expect(page.get_by_role('progressbar',name='Calories logged against target')).to_have_attribute('aria-valuemax','2100')
-    expect(page.get_by_role('button',name='Log a meal manually',exact=True)).to_be_visible()
+    expect(page.get_by_role('progressbar',name='Calorie intake')).to_have_attribute('aria-valuemax','2100')
+    expect(page.get_by_role('button',name='Add breakfast food',exact=True)).to_be_visible()
     checks.append('Approved targets appear in Nutrition with AI disabled')
     page.goto(BASE+'/workout',wait_until='networkidle')
     expect(page.get_by_text('Fixture approved plan',exact=True).first).to_be_visible()
     checks.append('Approved training appears in Workout')
     page.goto(BASE+'/profile',wait_until='networkidle')
     expect(page.get_by_role('button',name='Edit personal plan',exact=True)).to_be_visible()
+    page.get_by_role('button',name='Fitness goal',exact=False).click()
     choose(page,'Current goal','GET_STRONGER')
+    page.get_by_role('button',name='Save changes',exact=True).click()
     expect(page.get_by_role('button',name='Keep current targets',exact=True)).to_be_visible()
     page.get_by_role('button',name='Keep current targets',exact=True).click()
     check(state['targets']['proteinGrams']==170,'Profile changes offer keeping targets without overwriting them')
@@ -500,8 +542,8 @@ with sync_playwright() as runtime:
     checks.append('Preferred units survive reloading onboarding')
     state['activeWorkout']={'id':'fixture-session','status':'IN_PROGRESS','startTime':datetime.now().isoformat(),'splitDayId':None}
     page.goto(BASE+'/workout/log?exerciseId='+EX2,wait_until='networkidle')
-    page.get_by_label('Weight (lb)',exact=True).fill('100')
-    page.get_by_label('Reps',exact=True).fill('10')
+    page.get_by_label('Set 1 weight in lb',exact=True).fill('100')
+    page.get_by_label('Set 1 repetitions',exact=True).fill('10')
     page.get_by_role('button',name='Complete set 1',exact=True).click()
     expect(page.get_by_role('button',name='Complete set 2',exact=True)).to_be_visible()
     logged=[write['body'] for write in writes if write['path'].endswith('/sets')][-1]
@@ -517,7 +559,7 @@ with sync_playwright() as runtime:
     page.set_viewport_size({'width':390,'height':844})
     page.goto(BASE+'/ai-coach',wait_until='networkidle')
     page.get_by_label('Ask your AI Coach',exact=True).fill('Review my plan')
-    page.get_by_role('button',name='Send question',exact=True).click()
+    page.get_by_role('button',name='Send message',exact=True).click()
     expect(page.get_by_role('alert')).to_contain_text('Fixture temporary outage')
     expect(nav.get_by_role('link',name='AI Coach',exact=True)).to_be_attached()
     checks.append('Temporary AI outage retains AI Coach navigation')

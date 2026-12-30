@@ -1,3 +1,4 @@
+import NavSymbol from '../../../common/components/NavSymbol';
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
@@ -137,7 +138,7 @@ export default function AiCoachScreen() {
       <main className="ai-coach-screen ai-coach-screen--unavailable">
         <section>
           <span className="ai-coach-mark">
-            <Sparkles size={22} aria-hidden="true" />
+            <NavSymbol name="ai" size={24} />
           </span>
           <h2>AI Coach is unavailable</h2>
           <p>
@@ -162,7 +163,7 @@ export default function AiCoachScreen() {
           <section className="ai-coach-empty" aria-label="Suggested questions">
             <div className="ai-coach-empty-title">
               <span className="ai-coach-mark">
-                <Sparkles size={22} aria-hidden="true" />
+                <NavSymbol name="ai" size={24} />
               </span>
               <h2>What would you like to focus on?</h2>
             </div>

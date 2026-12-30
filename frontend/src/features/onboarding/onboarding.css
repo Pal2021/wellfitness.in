@@ -25,3 +25,39 @@
   bottom: 0;
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
+
+/* Phase 10: presentation only; planning calculations and submission stay in the existing flow. */
+.onboarding-page { min-height:100dvh; }
+.onboarding-shell { padding-top:max(16px,env(safe-area-inset-top)); }
+.onboarding-shell > a { min-height:44px; display:flex; align-items:center; align-self:flex-start; }
+.onboarding-shell h1 { font-size:clamp(1.75rem,4vw,2.125rem); line-height:1.2; font-weight:700; letter-spacing:-.035em; }
+.onboarding-intro { color:var(--color-text-secondary); font-size:.9375rem; line-height:1.4; margin-top:10px; max-width:560px; }
+.onboarding-shell form { margin-top:20px; }
+.onboarding-shell form > fieldset { padding:20px 0 28px; }
+.onboarding-shell form > fieldset > section { border-radius:20px; background:var(--color-bg-card); }
+.onboarding-shell form > fieldset > section[aria-label="Planning method"] { background:none; }
+.onboarding-shell input:not([type=radio]):not([type=checkbox]), .onboarding-shell textarea { border-radius:12px; }
+.onboarding-shell :is(button,a,input,textarea):focus-visible { outline:2px solid var(--color-primary); outline-offset:3px; }
+.onboarding-shell [aria-invalid=true] { border-color:var(--color-error); }
+.onboarding-actions { padding-top:12px; background:var(--color-bg-primary); }
+.onboarding-actions > button { border-radius:9999px; min-height:50px; }
+.onboarding-choices legend { font-size:.9375rem; font-weight:600; margin-bottom:12px; }
+.onboarding-choices__grid { display:grid; gap:12px; }
+.onboarding-choice { display:flex; align-items:center; gap:14px; position:relative; min-height:88px; padding:12px; background:var(--color-bg-card); border:2px solid transparent; border-radius:20px; cursor:pointer; }
+.onboarding-choice input { position:absolute; inset:0; opacity:0; width:100%; height:100%; cursor:pointer; }
+.onboarding-choice:has(input:focus-visible) { outline:2px solid var(--color-primary); outline-offset:3px; }
+.onboarding-choice img { width:64px; height:64px; flex-shrink:0; border-radius:12px; }
+.onboarding-choice > span { font-size:1.0625rem; font-weight:600; flex:1; }
+.onboarding-choice__check { flex-shrink:0; opacity:0; color:var(--color-primary); }
+.onboarding-choice.is-selected { border-color:var(--color-primary); }
+.onboarding-choice.is-selected .onboarding-choice__check { opacity:1; }
+.onboarding-method { display:flex; align-items:flex-start; gap:14px; padding:20px; border:2px solid transparent; border-radius:20px; background:var(--color-bg-card); cursor:pointer; }
+.onboarding-method input { width:20px; height:20px; flex-shrink:0; }
+.onboarding-method.is-selected { border-color:var(--color-primary); }
+.onboarding-method:has(input:disabled) { opacity:.6; cursor:not-allowed; }
+.onboarding-method:has(input:focus-visible) { outline:2px solid var(--color-primary); outline-offset:3px; }
+@media(min-width:768px) { .onboarding-shell { padding-inline:24px; } .onboarding-choices__grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-height:600px) { .onboarding-shell > .mt-6 { margin-top:8px; } .onboarding-shell h1 { font-size:1.5rem; } .onboarding-intro { margin-top:6px; font-size:.8125rem; } .onboarding-shell form { margin-top:8px; } }
+
+.onboarding-method:has(input:disabled) > span { opacity:1; }
+@media(min-width:768px) { .onboarding-shell form > fieldset:has(#assessment-title) { display:grid; grid-template-columns:1fr 1fr; gap:20px; align-content:start; } .onboarding-shell form > fieldset:has(#assessment-title) > * { margin:0; } .onboarding-shell form > fieldset:has(#assessment-title) > :is(section[aria-labelledby="nutrition-title"], details, p, div) { grid-column:1/-1; } }

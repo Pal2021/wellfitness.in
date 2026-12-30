@@ -7,5 +7,5 @@ export default function AssetImage({ src, alt = '', width = 800, height = 600, c
   const bundled = src?.startsWith('/assets/exercises/') || src?.startsWith('/assets/photos/');
   const requested = bundled && src.endsWith('.webp') && width <= 80 ? src.replace('.webp', '-thumb.webp') : src;
   const source = !requested || failed === requested ? fallback : requested;
-  return <img {...props} src={source} alt={alt} width={width} height={height} loading={loading} decoding="async" onError={source === fallback ? undefined : () => setFailed(requested)} className={`rounded-[10px] bg-elevated object-cover ${className}`} />;
+  return <img {...props} src={source} alt={alt} width={width} height={height} loading={loading} decoding="async" onError={source === fallback ? undefined : () => setFailed(requested)} className={`rounded-xl bg-elevated object-cover ${className}`} />;
 }

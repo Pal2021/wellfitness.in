@@ -110,6 +110,23 @@ function Field({ title, hint, children, compactTitle, className }) {
   );
 }
 function Select({ title, value, onChange, options, hint, disabled = false }) {
+  const images = optionImages[title];
+  const errors = useContext(ValidationContext);
+  const id = useId();
+  if (images) return (
+    <fieldset aria-label={title} className="onboarding-choices" disabled={disabled} aria-describedby={hint ? `${id}-hint` : undefined}>
+      <legend>{title} <RequiredMark /></legend>
+      <div className="onboarding-choices__grid">
+        {options.map(([key, text]) => <label key={key} className={`onboarding-choice${String(value) === String(key) ? ' is-selected' : ''}`}>
+          <input type="radio" name={id} value={key} checked={String(value) === String(key)} onChange={() => onChange(key)} />
+          <AssetImage src={images[key]} width={64} height={64} alt="" />
+          <span>{text}</span><Check size={18} aria-hidden="true" className="onboarding-choice__check" />
+        </label>)}
+      </div>
+      {hint && <p id={`${id}-hint`} className="mt-2 text-sm text-muted">{hint}</p>}
+      {errors[title] && <p role="alert" className="text-negative text-sm">{errors[title]}</p>}
+    </fieldset>
+  );
   return (
     <Field title={title} hint={hint}>
       <AccessibleSelect
@@ -582,7 +599,7 @@ export default function IntelligentOnboarding() {
   );
 
   return (
-    <main className="bg-canvas text-ink">
+    <main className="onboarding-page bg-canvas text-ink">
       <div
         ref={shellRef}
         className="onboarding-shell mx-auto flex max-w-3xl flex-col px-4 py-4"
@@ -636,6 +653,15 @@ export default function IntelligentOnboarding() {
             </button>
           )}
         </div>
+        <p className="onboarding-intro">{[
+          "Welcome to your plan. Start with the basics; you can edit these later.",
+          "Choose what matters to you. Your plan will reflect your goal.",
+          "Make training fit your experience and the way you like to move.",
+          "Build a week that works for you, with the equipment you have.",
+          "A few details help keep your plan practical and appropriate.",
+          "Choose how your plan is prepared. You review it before saving.",
+          "Your goals, your schedule and your daily targets. Review before you begin.",
+        ][step]}</p>
         {loading ? (
           <Skeleton label="Loading your preferences" />
         ) : loadError ? (
@@ -1181,7 +1207,7 @@ export default function IntelligentOnboarding() {
                     ].map(([mode, title, description]) => (
                       <label
                         key={mode}
-                        className={`flex min-h-12 items-start gap-3 rounded-[10px] border p-3 ${form.mode === mode ? (mode === "AI_ENHANCED" ? "border-[#A78BFA]" : "border-brand bg-[var(--color-selected)]") : "border-line bg-panel"}`}
+                        className={`onboarding-method${form.mode === mode ? " is-selected" : ""}`}
                       >
                         <input
                           type="radio"
@@ -1190,11 +1216,11 @@ export default function IntelligentOnboarding() {
                           checked={form.mode === mode}
                           disabled={mode === "AI_ENHANCED" && !aiAvailable}
                           onChange={() => chooseMode(mode)}
-                          className={`mt-1 ${mode === "AI_ENHANCED" ? "accent-[#A78BFA]" : "accent-brand"}`}
+                          className="mt-1 accent-brand"
                         />
                         <span className="min-w-0">
                           <span
-                            className={`block font-semibold ${mode === "AI_ENHANCED" ? "text-[#A78BFA]" : ""}`}
+                            className="block font-semibold"
                           >
                             {title}
                           </span>
@@ -1244,7 +1270,7 @@ export default function IntelligentOnboarding() {
                     {aiError && (
                       <div
                         role="alert"
-                        className="space-y-3 rounded-[10px] border border-[#A78BFA]/40 p-4 text-sm"
+                        className="space-y-3 rounded-[10px] border border-line p-4 text-sm"
                       >
                         <p>{aiError}</p>
                         <div className="flex flex-wrap gap-2">

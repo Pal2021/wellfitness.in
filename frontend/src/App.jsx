@@ -20,7 +20,7 @@ import VerifyOTPPage from "./features/auth/pages/VerifyOTPPage";
 const OnboardingScreen = lazy(() => import("./features/onboarding/pages/OnboardingScreen"));
 import DashboardScreen from "./features/dashboard/pages/DashboardScreen";
 import WorkoutScreen from "./features/workout/pages/WorkoutScreen";
-import WorkoutLogScreen from "./features/workout/pages/WorkoutLogScreen";
+const WorkoutLogScreen = lazy(() => import("./features/workout/pages/WorkoutLogScreen"));
 import HistoryScreen from "./features/workout/pages/HistoryScreen";
 import ExercisesScreen from "./features/exercise/pages/ExercisesScreen";
 import ExerciseDetailScreen from "./features/exercise/pages/ExerciseDetailScreen";
@@ -30,7 +30,7 @@ import ProgressScreen from "./features/progress/pages/ProgressScreen";
 import BodyWeightScreen from "./features/progress/pages/BodyWeightScreen";
 import AiCoachScreen from "./features/ai/pages/AiCoachScreen";
 import DietScreen from "./features/diet/pages/DietScreen";
-import AddFoodScreen from "./features/diet/pages/AddFoodScreen";
+const AddFoodScreen = lazy(() => import("./features/diet/pages/AddFoodScreen"));
 
 // ──────────────────────────────────────────────
 // ProtectedRoute — redirects to /login if unauthenticated
@@ -113,7 +113,7 @@ function WorkoutLogRoute() {
   const { isAuthenticated, isLoading } = useAuth();
   if (isLoading) return null;
   if (!isAuthenticated) return <GuestWorkoutRedirect />;
-  return <WorkoutLogScreen />;
+  return <Suspense fallback={<div role="status" className="p-6 text-muted">Loading your workout...</div>}><WorkoutLogScreen /></Suspense>;
 }
 
 // Root route (Landing vs Dashboard)
@@ -239,7 +239,7 @@ function AppRoutes() {
         path="/diet/add"
         element={
           <FeaturePage>
-            <AddFoodScreen />
+            <Suspense fallback={<div role="status" className="p-6 text-muted">Loading food logging...</div>}><AddFoodScreen /></Suspense>
           </FeaturePage>
         }
       />

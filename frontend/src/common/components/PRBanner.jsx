@@ -1,3 +1,4 @@
+import { Trophy } from 'lucide-react';
 /**
  * PRBanner — Personal Record celebration banner
  *
@@ -9,7 +10,7 @@
 export default function PRBanner({ exercise, record, className = '' }) {
   return (
     <div className={`pr-banner animate-scale-in ${className}`}>
-      <span>🏆</span>
+      <Trophy size={22} strokeWidth={1.75} aria-hidden="true" />
       <div>
         <p className="font-bold">New PR!</p>
         <p className="text-sm">{exercise} — {record}</p>

@@ -470,3 +470,6 @@
     animation: none;
   }
 }
+
+.ai-coach-send { min-width:44px; min-height:44px; }
+.ai-coach-mark { border:0; border-radius:16px; color:var(--color-text-primary); background:var(--color-surface); }

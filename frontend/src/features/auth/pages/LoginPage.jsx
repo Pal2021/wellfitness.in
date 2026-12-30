@@ -14,6 +14,8 @@ import "./LoginPage.css";
 import { finishAuthentication } from "../../../common/guestIntent";
 import BrandLogo from '../../../common/components/BrandLogo';
 
+import AuthStory from '../components/AuthStory';
+
 export default function LoginPage() {
   const navigate = useNavigate();
   const { login } = useAuth();
@@ -107,15 +109,11 @@ export default function LoginPage() {
         </Link>
       </header>
       <div className="wf-login__layout">
+        <AuthStory />
         <section className="wf-login__card" aria-labelledby="login-title">
           <div className="wf-login__card-heading">
-            <h2 id="login-title">Welcome back.</h2>
+            <h1 id="login-title">Welcome back.</h1>
             <p>Sign in to your Wellfitness account.</p>
-          </div>
-          <div className="wf-login__divider">
-            <span />
-            or log in with email
-            <span />
           </div>
           <div className="wf-login__alternatives">
             <div className="wf-login__google" ref={googleContainer}>
@@ -131,6 +129,11 @@ export default function LoginPage() {
                 />
               )}
             </div>
+          </div>
+          <div className="wf-login__divider">
+            <span />
+            or log in with email
+            <span />
           </div>
           <form
             onSubmit={handleSubmit}

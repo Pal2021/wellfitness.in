@@ -124,3 +124,18 @@
 @media (min-width: 768px) { .summary-card--goals { padding: 20px 28px; } .summary-goals__body { grid-template-columns: 220px minmax(0, 340px); justify-content: center; gap: 48px; } .summary-rings { width: 220px; height: 220px; } .summary-goals__metrics { gap: 16px; } .summary-ring-metric__label { font-size: 15px; } .summary-ring-metric__value { font-size: 28px; line-height: 30px; } .summary-ring-metric__status, .summary-ring-metric__setup { font-size: 12px; line-height: 16px; } .summary-number { font-size: 40px; line-height: 46px; } .summary-card__caption, .summary-card__period { font-size: 13px; } .summary-training__content { padding: 24px; min-height: 280px; } .summary-training__bottom h2 { font-size: 34px; line-height: 41px; } .summary-customize-backdrop { align-items: center; padding: 24px; } .summary-customize { width: min(480px, 100%); border-radius: var(--radius-card-featured); padding: 24px; } .summary-customize__handle { display: none; } }
 @media (min-width: 1280px) { .summary-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } .summary-grid__item--weekly, .summary-grid__item--nutrition { grid-column: span 2; } .summary-card--training { grid-column: span 2; } .summary-grid__item--recent { grid-column: span 3; } .summary-grid__item--coach { grid-column: span 1; } .summary-card--coach a { flex-wrap: wrap; } }
 @media (prefers-reduced-motion: reduce) { .summary-rings__progress, .summary-customize, .summary-customize.is-closing { animation: none; } .summary-mini-macros__track i, .summary-volume-chart__track i { transition: none; } }
+
+/* Final Summary refinement: readable labels, neutral weight metrics, restrained training accent. */
+.summary-goals__metrics { gap:12px; }
+.summary-ring-metric__status,.summary-ring-metric__setup { font-size:11px; line-height:15px; }
+.summary-ring-metric__setup { min-height:24px; }
+.summary-ring-metric__value small { font-weight:500; margin-left:3px; }
+.summary-card--weight .summary-number { color:var(--color-text-primary); }
+.summary-card--weight .summary-number small { color:var(--color-text-secondary); }
+.summary-mini-macros > div > span:first-child { font-size:11px; }
+.summary-mini-macros small { font-size:11px; }
+.summary-weekly__day small { font-size:11px; }
+.summary-training__image { aspect-ratio:16/9; }
+.summary-training__content { background:linear-gradient(180deg,rgb(0 0 0 / .56),rgb(0 0 0 / .86)); }
+.summary-recent__icon { color:var(--color-text-secondary); }
+@media(max-width:339px) { .summary-progress-pair { gap:10px; } .summary-progress-pair .summary-card__heading h2 { font-size:16px; } }

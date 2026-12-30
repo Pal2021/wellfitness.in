@@ -1,5 +1,7 @@
 # WellFitness 2.0 redesign progress
 
+**Latest (2026-12-31): Phases 10 and 11 implemented locally; visual approval pending.** Phases 0-9 are present, including Phase 9 commit `804a8e3`. Historical entries below describe their original validation state. Phase 3.1 now has a completed rendered matrix and refinement review; this does not imply user approval. Phase 12 has not started.
+
 ## Phase 0 — repository audit
 
 Complete. React/Vite/Tailwind frontend and Spring Boot API were mapped. The existing routes, design tokens, shared components, feature flows and baseline tests were inventoried. No Phase 0 code changes were made.
@@ -192,3 +194,80 @@ Under `frontend/src/features/profile/`:
 - No APIs support additional body circumferences, email/password changes, device notification scheduling, system-theme sync or exact connected-app grant display in this screen. No nonfunctional controls were added. Profile photos use existing links; there is no upload API. Updating profile fields does not automatically rebuild an approved plan.
 - Browser checks prove frontend orchestration with fixtures, not live MySQL/provider persistence or a real OAuth reconnection/revocation flow. Hardware phone keyboards, VoiceOver/TalkBack and a full assistive-technology audit remain unverified. The legacy JSX smoke suite still lacks Vitest/Testing Library dependencies; none were installed.
 - Pending: user visual approval of mobile/desktop in both themes and previous outstanding visual approvals. Phase 10 recommendation only: cross-feature polish, accessibility/device checks and production integration validation after approval. Phase 10 has not started.
+
+
+## Phase 10 - Authentication & onboarding (2026-12-30)
+
+Implemented after reviewing Phases 0-9 on `redesign/apple-fitness-ui` at `804a8e3`. Earlier pending SQL, publication, cleanup and interview files are preserved; the old UI backup is unchanged. No backend, auth/session, API, AI-prompt, calculation or MCP changes.
+
+- Login, registration and email verification share 24px surfaces, 52px inputs, pill actions, native typography and licensed local gym photography on desktop. Added semantic page headings, visible focus, first-invalid-field focus, recoverable errors and full-code OTP autofill. Existing credential, Google, verification, cooldown, redirect and MCP resume flows remain.
+- Seven existing onboarding steps now have concise introductions, photo-backed goal/experience/location/preference radio cards, progress and sticky actions, neutral planning-method cards and grouped editable plan review. Existing screening, nutrition autofill, manual overrides, saved targets, AI fallback, schedule editing and specialist restrictions remain unchanged.
+- Password reset/recovery has no existing route/API. No unsupported controls were added. Google provider UI is external and blocked in isolated fixtures; live Google sign-in is not certified.
+- Phase 10 gate: lint/build pass; **57 Node tests**, **109 auth/UI checks**, **87 broader planning checks**, **33 focused nutrition-autofill checks**, **240 seven-step layout checks** pass. Old planning-script selectors were aligned with the already shipped navigation, Nutrition, Profile and set logger; behavior assertions are retained. Zero page exceptions in passing browser suites. The legacy JSX smoke suite lacks Vitest/Testing Library dependencies and is not executable without installation.
+- Before/after captures: `%TEMP%/wellfitness-phase10/`; all five auth/initial-onboarding screens at eight widths in both themes, seven-step captures under `matrix/`, nutrition review under `before-planning/` and `after-planning/`. Visual review inspected desktop dark login, mobile light personal details, dark goal cards and review, and light desktop methods. Fixtures validate UI orchestration, not live backend or real account changes.
+
+Phase 10 has no identified blocking regression; proceeding to Phase 11 under the user's explicit sequential authorization. Visual approval remains pending. Hardware keyboards, VoiceOver/TalkBack, live Google/email delivery and production OAuth remain outside isolated browser certification.
+
+Phase 10 files: new `frontend/src/features/auth/components/AuthStory.jsx`, `frontend/src/common/utils/{otpDigits.js,otpDigits.test.js}`, `frontend/scripts/verify_auth_ui.py`; modified auth `pages/{LoginPage,RegisterPage,VerifyOTPPage,ConnectChatGptPage}.jsx`, `pages/LoginPage.css`, common `components/OTPInput.jsx`, onboarding `pages/IntelligentOnboarding.jsx`, `onboarding.css`, and `frontend/scripts/verify_planning.py`. Both project design documents are updated. Follow-up checks found and fixed an OTP feedback race: an unstable callback could immediately clear a failed-verification message. Final auth suite: **113 passing checks**, including trusted/untrusted OAuth linking destinations with synthetic credentials.
+
+## Phase 11 - Application-wide polish and visual assets (2026-12-30 to 2026-12-31)
+
+Completed after the Phase 10 validation gate. No commits, branch switches, pushes, merges, deployments or production SQL. Before/after SHA checks confirm all 223 snapshotted pre-existing/backend files are unchanged, including pending historical SQL, publication work and cleanup. `backup/pre-apple-fitness-ui` is still `e5cd01c`.
+
+### Delivered and asset audit
+
+- Reviewed all 19 routed application/support screens with synthetic authenticated data in both themes. Existing unexposed Community/Rewards/phase placeholders remain unrouted; they were inspected in source, not promoted into features.
+- Added four original `NavSymbol` SVGs on a 24px grid with 1.75px strokes: concentric activity arcs, a horizontal dumbbell, a food bowl/leaf, and a minimal Coach symbol. Shared mobile/sidebar usage preserves labels, selected capsules, keyboard navigation and `aria-current`. Selected labels use primary text; accent icons retain at least 3:1 control contrast.
+- Replaced remaining emoji/status artwork in common `PRBanner`, common `SetRow`, workout `PRBanner` and workout `SetRow`, retaining these legacy helpers. The old complete-set div is now a labelled 44px keyboard-operable button. No pictographic emoji remain in frontend JS/JSX/CSS source. Existing appropriate Lucide controls, licensed photographs, brand mark are retained. The legacy blue unavailable-image illustration is replaced with an original neutral camera-off SVG that supports both color schemes. Unused starter assets were not deleted.
+- Reviewed a contact sheet of all **63** existing photographic assets (55 exercise demonstrations, eight category/equipment photos). All **126** full/thumbnail WebPs decode. Existing local photography and license/source records remain in `frontend/public/assets/{SOURCES.md,sources.json}` and `public/exercise-images/SOURCES.md`; no new photography or generated images were necessary. Combined full/thumbnail size remains **2,207,158 bytes**. No new remote stock URLs or font files.
+- Finished the Phase 3.1 Summary review against the actual iOS 26 reference: ring-led hierarchy, larger supporting labels, neutral weight metric, quieter recent-session icons and reliable photographic contrast. Current values/calculations are untouched; no sensor metrics were added. User visual approval remains outstanding.
+- Removed duplicate Exercise Library/body-weight headings, clarified the food screen's parent header and heading semantics, standardized thumbnail corners/strokes, and improved Coach/footer touch targets. Existing cards, badges, sheets, charts and loading states that already meet the system were retained.
+- Browser testing found the food-details Add Food action could overlap the mobile tab bar. It now uses navigation clearance and reserves space so the final nutrient rows remain reachable above the action. Checked at 320x844, 390x844, 844x390 and 1440x900 in both themes.
+
+### Files
+
+New: `frontend/src/common/components/NavSymbol.jsx`, `frontend/scripts/verify_polish.py`. Updated asset: `frontend/public/assets/brand/image-unavailable.svg`.
+
+Modified (in addition to Phase 10 files):
+
+- `frontend/src/App.jsx`; `src/assets/styles/application.css`.
+- Common `components/{AppHeader,AssetImage,BottomNav,SideNav,PRBanner,SetRow}.jsx`.
+- AI `pages/{AiCoachScreen.jsx,AiCoachScreen.css}`.
+- Dashboard `components/SummaryContent.jsx`, `pages/DashboardScreen.css`.
+- Diet `styles/nutrition.css`; exercise `components/ExercisePhoto.jsx`, `pages/ExercisesScreen.jsx`.
+- Landing `pages/LandingPage.css` (the pre-existing JSX footer changes remain untouched).
+- Progress `components/BodyWeightSection.jsx`; workout `components/{PRBanner,SetRow,SessionExerciseHero}.jsx`, `styles/training.css`.
+- `DESIGN_SYSTEM.md` and this document. No service, API client, AuthContext, ThemeContext, backend, database or MCP implementation files changed.
+
+### Validation and responsive matrix
+
+| Coverage | Dark/light widths | Result |
+| --- | --- | --- |
+| 19 application/support screens | 320, 360, 390, 430, 768, 1024, 1440, 1920 | 544 cross-feature checks passed; no overflow, page exceptions or unexpected API calls |
+| Login, register, OTP, linking, initial onboarding | same eight widths | 113 auth checks passed, including errors, redirects, OTP autofill and linking-origin protection |
+| All seven onboarding steps | same eight widths | 240 checks passed; content clear of footer actions |
+| Landscape/reduced height | 844x390 and 390x390 | Included in application/auth matrix; seven onboarding actions also checked in landscape |
+| Food details and diary mutation | mobile, landscape, desktop; both themes | 54 focused checks passed: reuse, quantity scaling, edit, cancelled/confirmed deletion and sticky action clearance; no AI estimate call |
+
+- Frontend lint and production build pass. All **57 Node tests** pass (two new OTP-normalization tests). Broader planning regression: **87 passed**. Focused nutrition autofill: **33 passed**, including AI/Smart/Manual, explicit skipping, existing/manual targets and specialist withholding. Step transitions in the fixture now wait for the new heading rather than racing the next click.
+- Existing Profile suite: **60 passed**, including connection status, disconnect cancel/failure/retry and Coach conversation; existing deletion suite: **9 passed**. Destructive/account writes are intercepted synthetic fixtures. No real OAuth grants or user records were changed.
+- Keyboard focus and return, first invalid field, radio controls, labelled OTP inputs, one visible page heading, 44px practical controls and reduced-motion ring behavior were checked. Selected-label contrast was corrected independently of icon color. Calculated text/button pairs: **4.77:1 or better**; selected icons are **4.22:1 or better**. Photographic text scrims were strengthened. This is not a complete assistive-technology certification.
+- Browser console capture shows only deliberately simulated 503 failures from existing service error logging; no unexpected console error or JavaScript page exception. The legacy JSX smoke suite still lacks Vitest/Testing Library and was not run or installed.
+- Final camera-off fallback refinement: **79 additional asset-focused checks passed** on exercise browsing/detail and active workout at all eight widths, both themes and reduced heights. Rendered dark/light detail screenshots confirm the fallback now uses semantic neutral colors instead of the old ice-blue illustration. This is an unavailable-photo state, not a fabricated exercise photograph.
+- Fresh backend run: `gradlew.bat test --offline --tests "com.wellfitness.features.mcp.*" --tests "com.wellfitness.features.planning.*" --console=plain`: **75 passed, one failed**. `OAuthIntegrationTest.discoversAndExecutesAllNineReadToolsWithAccurateStructuredData` failed its existing `FitnessRpc` token-before-use assertion at line 754 before executing tools. An isolated rerun of that exact test then **passed**, including discovery/execution and current write-tool annotations. This exposes intermittent validity-window timing in an unchanged backend test; its cause was not established or repaired in this UI scope. Do not describe the original 76-test run as wholly passing. Tests use isolated H2 databases and synthetic accounts; no production SQL ran. Backend source hashes are unchanged.
+
+### Performance and review artifacts
+
+Active Workout and Add Food now load on demand behind accessible Suspense statuses; routes, guards and API orchestration are unchanged. Baseline main JS: **451.72 kB / 129.52 kB gzip**. Final main JS: approximately **402.75 kB / 115.83 kB gzip** (about 10.8% / 10.6% smaller). The two deferred screens are approximately 29.93 kB and 14.18 kB. Overall emitted JS is about 0.3% larger because of the new UI and split helpers; this is a loading-distribution improvement, not a claim of equal end-to-end speedup. Existing 435.98 kB barcode code remains a deferred camera import. Images gained explicit geometry/async decoding where missing. No data caches or dependencies were added. Real-device latency, React profiling, CLS and Web Vitals were not benchmarked.
+
+Review galleries: `%TEMP%/wellfitness-phase10/index.html` and `%TEMP%/wellfitness-phase11/index.html`. They link before/after dark/light mobile/desktop, all onboarding steps, errors/empty states, and focused food details. These are ephemeral local artifacts; rerun the scripts to regenerate. Full-page captures include fixed navigation at its original viewport position; food-detail captures use the viewport. The actual Apple reference and photographic contact sheet are retained outside the repository.
+
+Repeat from `frontend` with local Vite on 5177: `python scripts/verify_auth_ui.py --output <temp-directory>`; `python scripts/verify_planning.py --ui-matrix --base http://127.0.0.1:5177 --output <temp-directory>`; `python scripts/verify_polish.py --output <temp-directory>`. Planning also supports `--nutrition-only` and its full default suite. Profile's existing isolated fixture requires port 5174. New suites reject nonlocal origins and block outbound requests.
+
+### Limits, approvals and Phase 12 recommendation
+
+No supported forgot/reset-password APIs, live Google/email/AI provider verification, physical camera verification, hardware keyboard testing, VoiceOver/TalkBack audit or production integration certification. Browser fixtures prove frontend orchestration only; synthetic planning values are not production nutrition calculations. Backend calculation/security tests are separate. Permission consent and the MCP read/write server are unchanged.
+
+Production-readiness follow-up: investigate/stabilize the existing intermittent OAuth token-validity assertion without weakening validation. The complete selected backend run was not rerun after its successful isolated retry. Final frontend build reports 402.75 kB main JS (115.83 kB Vite gzip), with no dependency change. `git diff --check` and whitespace checks on newly created task files pass; Git HEAD remains `804a8e3` and the index is empty.
+
+All phase visual approvals, including the separate Summary review, remain with the user. Deployment remains unapproved. Recommended Phase 12 only: approved visual corrections, real iOS/Android and assistive-technology QA, controlled live integration verification and production performance budgets. **Stop here; Phase 12 is not started.**

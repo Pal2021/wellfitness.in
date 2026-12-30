@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { applyOtpDigits } from '../utils/otpDigits';
 
 /**
  * 6-box robust OTP component
@@ -7,7 +8,7 @@ import React, { useState, useRef, useEffect } from 'react';
  * - Pasting 6 digits fills the whole array sequentially
  * - onChange fires when fully populated
  */
-export default function OTPInput({ length = 6, onChange, error }) {
+export default function OTPInput({ length = 6, onChange, error, disabled = false }) {
   const [otp, setOtp] = useState(new Array(length).fill(""));
   const inputRefs = useRef([]);
 
@@ -21,18 +22,11 @@ export default function OTPInput({ length = 6, onChange, error }) {
   }, [otp, onChange]);
 
   const handleChange = (e, index) => {
-    let value = e.target.value;
-    // Only allow single numeric character
-    if (!/^[0-9]$/.test(value) && value !== "") return;
-
-    const newOtp = [...otp];
-    newOtp[index] = value;
-    setOtp(newOtp);
-
-    // Auto-advance
-    if (value && index < length - 1) {
-      inputRefs.current[index + 1]?.focus();
-    }
+    const value = e.target.value;
+    if (value && !/\d/.test(value)) return;
+    const next = applyOtpDigits(otp, value, index);
+    setOtp(next.digits);
+    if (value) inputRefs.current[next.focus]?.focus();
   };
 
   const handleKeyDown = (e, index) => {
@@ -76,7 +70,6 @@ export default function OTPInput({ length = 6, onChange, error }) {
       inputRefs.current[focusIndex + 1]?.focus();
     } else {
       inputRefs.current[length - 1]?.focus();
-      inputRefs.current[length - 1]?.blur();
     }
   };
 
@@ -91,7 +84,8 @@ export default function OTPInput({ length = 6, onChange, error }) {
           autoComplete={index === 0 ? "one-time-code" : "off"}
           type="text"
           inputMode="numeric"
-          maxLength={1}
+          maxLength={index === 0 ? length : 1}
+          disabled={disabled}
           value={value}
           onChange={(e) => handleChange(e, index)}
           onKeyDown={(e) => handleKeyDown(e, index)}

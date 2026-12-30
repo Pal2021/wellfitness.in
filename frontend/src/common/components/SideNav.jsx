@@ -1,9 +1,5 @@
 import { Link, useLocation } from "react-router-dom";
 import {
-  ChartPie,
-  Dumbbell,
-  Utensils,
-  Sparkles,
   CalendarDays,
   BookOpen,
   History,
@@ -14,11 +10,8 @@ import {
 import { workspaceLinks, trainingLinks, isSectionActive } from "../navigation";
 import useFeatures from '../hooks/useFeatures';
 import BrandLogo from './BrandLogo';
+import NavSymbol from './NavSymbol';
 const icons = {
-  summary: ChartPie,
-  workout: Dumbbell,
-  nutrition: Utensils,
-  ai: Sparkles,
   plan: CalendarDays,
   library: BookOpen,
   history: History,
@@ -40,7 +33,7 @@ export default function SideNav({ isCollapsed, onToggle }) {
           aria-current={active ? (pathname === path ? "page" : "location") : undefined}
           className={`side-nav__row${active ? " is-active" : ""}`}
         >
-          <Icon size={22} aria-hidden="true" />
+          {Icon ? <Icon size={22} strokeWidth={1.75} aria-hidden="true" /> : <NavSymbol name={icon} size={22} />}
           <span className="side-nav__label">{label}</span>
         </Link>
       );

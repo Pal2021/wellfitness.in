@@ -56,7 +56,7 @@ function TrainingCard({ data }) {
   const groups = Array.isArray(data.plan?.muscleGroups) ? data.plan.muscleGroups.join(", ") : data.plan?.muscleGroups;
   const ActionIcon = presentation.emptyPlan ? Pencil : presentation.path.includes("/workout/log") ? Play : ArrowRight;
   return <section className="summary-card summary-card--training" aria-labelledby="summary-training-title">
-    <img src="/assets/photos/gym.webp" alt="" className="summary-training__image" />
+    <img src="/assets/photos/gym.webp" alt="" width="800" height="450" decoding="async" className="summary-training__image" />
     <div className="summary-training__content"><div className="summary-training__top"><p>Today’s Workout</p><Dumbbell size={22} aria-hidden="true" /></div>
       <div className="summary-training__bottom"><div><p className="summary-training__plan">{data.plan?.splitName || (data.active ? "Session in progress" : "Your training")}</p>
         <h2 id="summary-training-title">{data.action.title}</h2>

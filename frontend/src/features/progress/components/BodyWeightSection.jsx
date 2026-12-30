@@ -76,7 +76,7 @@ export default function BodyWeightSection() {
   };
 
   return <section className="weight-section" aria-labelledby="weight-title">
-    <header className="weight-heading"><h2 id="weight-title"><Weight size={19} aria-hidden="true" />Body weight</h2></header>
+    <header className="weight-heading"><h2 id="weight-title"><Weight size={19} aria-hidden="true" />Weight trend</h2></header>
     {loading ? <p className="weight-caption">Loading weight history…</p> : <>
       <div className="weight-metrics">
         <div><small>Starting</small><strong>{display(first?.weightKg)}</strong></div>

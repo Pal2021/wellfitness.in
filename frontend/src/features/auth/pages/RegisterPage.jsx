@@ -12,6 +12,8 @@ import { finishAuthentication } from "../../../common/guestIntent";
 import "./RegisterPage.css";
 import "./LoginPage.css";
 
+import AuthStory from '../components/AuthStory';
+
 export default function RegisterPage() {
   const navigate = useNavigate();
   const { login } = useAuth();
@@ -66,7 +68,10 @@ export default function RegisterPage() {
     e.preventDefault();
     if (loading || requestPending.current) return;
     setFormError("");
-    if (!validate()) return;
+    if (!validate()) {
+      requestAnimationFrame(() => e.target.querySelector('[aria-invalid="true"]')?.focus());
+      return;
+    }
 
     requestPending.current = true;
     setLoading(true);
@@ -132,9 +137,10 @@ export default function RegisterPage() {
         </Link>
       </header>
       <div className="wf-login__layout">
+        <AuthStory />
         <section className="wf-login__card" aria-labelledby="register-title">
           <div className="wf-login__card-heading">
-            <h2 id="register-title">Create your account.</h2>
+            <h1 id="register-title">Create your account.</h1>
             <p>A place for your training, nutrition, and progress.</p>
           </div>
           <div className="wf-login__alternatives">

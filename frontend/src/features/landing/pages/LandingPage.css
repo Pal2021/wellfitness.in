@@ -191,3 +191,8 @@
     padding: 24px;
   }
 }
+
+.landing-footer a,.landing-header > a { min-height:44px; display:inline-flex; align-items:center; }
+.landing-footer nav { display:flex; flex-wrap:wrap; column-gap:16px; }
+
+.landing-footer a { min-width:44px; padding-inline:4px; justify-content:center; }

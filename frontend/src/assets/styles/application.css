@@ -768,3 +768,9 @@ time {
 @media (prefers-reduced-motion: reduce) {
   .route-view, .account-menu, .account-menu.is-closing { animation: none; }
 }
+
+/* Shared functional symbols stay crisp and inherit semantic active/inactive colors. */
+.nav-symbol { flex-shrink:0; overflow:visible; }
+.app-shell .lucide { stroke-width:1.75; }
+.side-nav__row.is-active .side-nav__label,
+.bottom-nav__item.is-active > span { color:var(--color-text-primary); font-weight:600; }
