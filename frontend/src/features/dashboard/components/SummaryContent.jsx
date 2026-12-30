@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, Check, ChevronRight, Dumbbell, Info, Pencil, Play, RefreshCw, Sparkles, Trophy } from "lucide-react";
 import Skeleton from "../../../common/components/Skeleton";
+import MetricValue from "../../../common/components/MetricValue";
 import ActivityRings from "./ActivityRings";
 import CustomizeSummary from "./CustomizeSummary";
 import BodyWeightCard from "./BodyWeightCard";
@@ -39,9 +40,9 @@ function DailyGoals({ extras, training, plan }) {
         const note = pending ? "Loading…" : failed ? "Unavailable" : index === 1
           ? training.completed ? "Completed today" : plan?.isRestDay ? "Rest day" : progress.target ? "Scheduled today" : "No scheduled goal"
           : progress.target ? progress.overTarget ? `${display(progress.value - progress.target)} ${goal.unit} over target` : null : "Set a target";
-        return <div className={`summary-ring-metric${progress.overTarget && index === 0 ? " is-over" : ""}`} key={goal.label} style={{ "--metric-color": goal.color }}>
-          <p className="summary-ring-metric__label">{goal.label}</p>
-          <p className="summary-ring-metric__value numeric">{pending || failed ? "—" : display(progress.value)}{progress.target !== null && <span>/{display(progress.target)}</span>}<small> {goal.unit}</small></p>
+        return <div className={`summary-ring-metric${progress.overTarget && index === 0 ? " is-over" : ""}${index === 1 && training.completed ? " is-complete" : ""}`} key={goal.label} style={{ "--metric-color": goal.color }}>
+          <p className="summary-ring-metric__label">{goal.label}{index === 1 && training.completed && <Check size={13} className="summary-ring-metric__check" aria-hidden="true" />}</p>
+          <p className="summary-ring-metric__value numeric"><MetricValue value={pending || failed ? null : progress.value} />{progress.target !== null && <span>/{display(progress.target)}</span>}<small> {goal.unit}</small></p>
           {note && (index !== 1 && !progress.target && !pending && !failed
             ? <Link className="summary-ring-metric__setup" to="/diet">{note}<ChevronRight size={11} aria-hidden="true" /></Link>
             : <p className="summary-ring-metric__status">{note}</p>)}
@@ -74,13 +75,13 @@ function NutritionCard({ extras, onRetry }) {
     <CardHeading id="summary-nutrition-title" title="Nutrition" to="/diet" label="Open food diary" />
     <p className="summary-card__period">Today</p>
     {extras.loading ? <div role="status" aria-label="Loading nutrition" className="skeleton summary-metric-skeleton" /> : extras.nutritionError ? <div className="summary-card__empty" role="alert">Couldn’t load nutrition.<button onClick={onRetry} type="button" className="summary-inline-action">Retry</button></div> : <>
-      <p className="summary-number summary-number--energy numeric">{display(calories.value)}<small> kcal</small></p>
+      <p className="summary-number summary-number--energy numeric"><MetricValue value={calories.value} /><small> kcal</small></p>
       <p className={`summary-card__caption${calories.overTarget ? " is-over" : ""}`}>{calories.target ? `${display(Math.abs(calories.target - (calories.value ?? 0)))} ${calories.overTarget ? "over" : "remaining"}` : extras.nutrition?.entries?.length ? "Energy logged" : "No meals logged"}</p>
       {calories.target ? <p className="summary-card__caption">of {display(calories.target)} kcal</p> : <Link className="summary-inline-action" to="/diet">Set daily targets</Link>}
       <div className="summary-mini-macros" aria-label="Macronutrients">{macros.map(([key, label, color]) => {
         const progress = progressFor(extras.nutrition?.totals?.[key] ?? null, extras.nutrition?.targets?.[key] ?? null);
         return <div key={key} title={`${label}: ${display(progress.value)}${progress.target ? ` of ${display(progress.target)}` : ""} g`}>
-          <span style={{ color }}>{label}</span><strong className="numeric">{display(progress.value)}<small> g</small></strong>
+          <span style={{ color: `color-mix(in srgb,${color} 85%,var(--color-text-primary))` }}>{label}</span><strong className="numeric"><MetricValue value={progress.value} /><small> g</small></strong>
           <span className="summary-mini-macros__track"><i style={{ width: `${progress.ratio * 100}%`, background: color }} /></span>
         </div>;
       })}</div>
@@ -93,7 +94,7 @@ function WeeklyCard({ data, today }) {
   const completed = data.sessions.filter((session) => session.status === "COMPLETED");
   return <section className="summary-card summary-card--metric" aria-labelledby="summary-weekly-title">
     <CardHeading id="summary-weekly-title" title="Workouts" to="/workout/history" /><p className="summary-card__period">This week</p>
-    <p className="summary-number numeric">{completed.length}</p>
+    <p className="summary-number numeric"><MetricValue value={completed.length} /></p>
     <p className="summary-card__caption">{data.dashboard.streak?.current > 0 ? `${data.dashboard.streak.current} day streak` : "Build your consistency"}</p>
     <div className="summary-weekly__days" aria-label="Completed workouts this week">{weekdays.map((weekday, index) => {
       const day = new Date(monday); day.setDate(monday.getDate() + index);

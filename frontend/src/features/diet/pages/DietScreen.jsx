@@ -199,7 +199,7 @@ export default function DietScreen() {
       <main className="nutrition-content">
         <nav className="nutrition-date" aria-label="Food diary date">
           <button type="button" onClick={() => changeDate(offsetDate(date, -1))} aria-label="Previous day"><ChevronLeft size={21} /></button>
-          <div><strong>{date === today ? 'Today' : 'Food diary'}</strong><time dateTime={date}>{displayDate}</time></div>
+          <div key={date}><strong>{date === today ? 'Today' : 'Food diary'}</strong><time dateTime={date}>{displayDate}</time></div>
           <button type="button" onClick={() => changeDate(offsetDate(date, 1))} disabled={date >= today} aria-label="Next day"><ChevronRight size={21} /></button>
           {date !== today && <button type="button" className="nutrition-today" onClick={() => changeDate(today)}>Today</button>}
         </nav>

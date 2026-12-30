@@ -1,6 +1,6 @@
 # WellFitness 2.0 redesign progress
 
-**Latest (2026-12-31): Phase 12 verification and the workout lock/resume correction are implemented; the owner approved committing and pushing them to main.** Phases 0-11 are present through `e6ea6a6`. The test/manual gates below remain recorded; production deployment is not verified. Historical local-completion entries describe their original state and are superseded by this status.
+**Latest (2026-12-31): the Phase 12 premium visual/motion extension is implemented and approved for commit and push to main.** The previous final-verification and phone-lock timer fix are on main at `7617e12`. Production deployment remains unverified. Review evidence and limitations are recorded below; historical entries retain their original status.
 
 ## Phase 0 — repository audit
 
@@ -337,3 +337,62 @@ The timer already used wall time, but resume only refreshed its local tick; it d
 Changed: `frontend/src/features/workout/pages/WorkoutLogScreen.jsx`, `utils/{sessionMetrics.js,sessionMetrics.test.js}`, `frontend/scripts/verify_release.py`, this document. Earlier Phase 12 and unrelated pending changes are preserved. No backend/API/authentication changes.
 
 Validation: lint/build and **59 Node tests** pass. Production-build browser checks: **12 lock/resume cases** and **22 existing workout workflow checks** pass in both themes; simulated suspended interval callbacks, one-hour lock, authoritative two-hour correction, page-cache restore, refresh and offline fallback. `git diff --check` passes. Real locked iOS/Android hardware was not available; these are isolated browser simulations with synthetic API data. No commit, push or deployment.
+
+
+## Phase 12 extension - Premium visual enhancement & motion (2026-12-31)
+
+Implemented on `redesign/apple-fitness-ui` after `7617e12`, awaiting visual approval. The original Phase 12 verification is preserved; this is the separately requested visual extension, not a new business-feature phase. No commit, push, deployment, dependency, backend, database, API, authentication or MCP change.
+
+### Delivered
+
+- Central `premium.css` extends the existing semantic theme: quiet inset edges, selective energy/protein ambient lighting, a deeper featured goal surface, cinematic photo crops/hover, and solid supporting surfaces. Navigation retains its original SVG symbols and gains spring-like capsule feedback. All themes retain the approved palette; derived accent ink improves text contrast on lit panels.
+- Real-data motion: shared `DataArc` transitions actual goal/nutrition rings; `MetricValue` reveals exact formatted readings without fictitious intermediate counts. Chart bars, macro widths, completion checks and current date labels transition using consistent tokens. The saved workout timer is excluded from metric animation.
+- Nutrition gets a calorie ring, distinct macro treatments, existing licensed category thumbnails, and smooth meal expansion. Closed meal rows are inert and hidden from assistive technology. Existing auto-collapse after logging, search/reuse, quantity calculation, editing/deletion and target behavior remain.
+- Coach uses an original abstract SVG sphere, clearer suggestion cards and message arrival motion. Orbit animation runs only during a real pending request; idle breathing ends after two cycles. Reduced motion keeps the status static. Complete responses arrive normally; streaming/extra processing stages are not simulated.
+- Workout feedback acknowledges actual saved sets, server PRs and confirmed completion. The rest arc transitions smoothly; its subtle pulse is limited to the last ten real seconds. No animation changes elapsed time, rest deadlines, load conventions or the three-hour cap.
+- Existing authentication photography gains a one-time cinematic settle. Onboarding selections/progress and plan review use the same motion language. Step content animates inside the fixed scroll area, keeping footer actions clear. Profile/support/history surfaces and native disclosures share the visual refinements.
+- Shared sheet foundations retain their focus trap, scroll lock and busy guard, adding brief header/backdrop/Escape dismissal motion. Reduced motion closes immediately; existing explicit save/cancel handlers keep their behavior.
+
+### Review corrections
+
+Rendered checks caught and fixed a double-thumbnail suffix in the new meal images and a missing pending-state icon reference. Contrast modeling identified weak accent text on tinted panels; semantic accent ink now blends 15% primary text, with a conservative tested minimum **4.82:1** across the sampled pairings. This is a palette calculation, not a complete accessibility certification.
+
+The onboarding matrix caught the plan-review fieldset briefly moving into its footer during entry. Motion now applies to its clipped content rather than translating the scroll container. Initial development-browser runs were interrupted by edits/live reload; final validation uses the built app, with the Profile fixture on its isolated local development origin.
+
+### Files
+
+Created:
+- `frontend/src/assets/styles/premium.css`.
+- `frontend/src/common/components/{MetricValue,DataArc}.jsx`.
+- `frontend/src/common/hooks/useMotionClose.js`.
+- `frontend/src/features/ai/components/CoachPresence.jsx` (original SVG, no raster/network asset).
+
+Modified:
+- `frontend/src/index.css`; AI `pages/AiCoachScreen.jsx`.
+- Dashboard `components/{ActivityRings,SummaryContent}.jsx`.
+- Diet `components/{DietOverview,MealGroup,NutritionChart,DietDialogs}.jsx`, `pages/DietScreen.jsx`.
+- Onboarding `pages/IntelligentOnboarding.jsx`; Profile `components/ProfileDialog.jsx`.
+- Workout `components/{SessionDialog,SessionRestTimer}.jsx`.
+- `frontend/scripts/{verify_polish.py,verify_release.py}`; both project design documents.
+
+`verify_polish.py --motion-only` adds repeatable pending/idle, exact metric, ring, disclosure, dismissal and reduced-motion checks with a local WebM recording. The workout script retains its assertions and gains a failure screenshot for exercise selection. All API traffic is intercepted; synthetic writes never reach a real account.
+
+### Validation and artifacts
+
+| Final check | Actual result |
+| --- | --- |
+| Frontend lint / production build / Node tests | Passed / passed / **59 passed** |
+| Production application matrix | **544 passed**, 19 routes, dark/light at 320/360/390/430/768/1024/1440/1920px and reduced-height/landscape checks |
+| Authentication / planning / seven-step layouts | **113 / 87 / 240 passed**; the refined step matrix keeps content clear of actions |
+| Profile and Connected Apps | **56 passed**, including focus, theme persistence and disconnect cancel/error/retry; isolated dev origin |
+| Built workout / phone-lock regression | **22 / 12 passed**; logging, rest, completion and authoritative resume remain intact |
+| Motion and reduced-motion / compact Coach | **26 / 8 passed**; pending-only orb, real metrics, inert disclosures, sheet dismissal, primary action clearance |
+| Assets / whitespace / preservation | **126 WebPs decoded** with credits retained; `git diff --check` passed; all **247** snapshotted pending/backend files unchanged |
+
+Successful browser suites reported zero page exceptions and unexpected API calls. Negative-path fixtures deliberately return 503 responses; those existing service logs are not production failures. Backend, auth/AI/MCP services, API clients, contexts and the workout clock implementation have no changes in this extension. No dependency was installed.
+
+Review assets live outside the repository at `%TEMP%/wellfitness-premium-motion/`: `before/`, `before-auth/`, `screens-refined/`, `auth-final/`, `onboarding-refined/`, `profile-final/`, `workout-final/`, and `motion-final/`. The gallery is `index.html`; the recording is `motion-final/motion-review.webm` (about 2.3 MB). Dark/light contact sheets were inspected along with individual new hero, meal, Coach and processing renders. Before/after main/auth captures and final captures of all seven onboarding steps are available. Full-page screenshots retain fixed navigation at its original viewport position; inspect viewport captures for actual action clearance.
+
+Asset policy: all photography reuses the existing licensed local library and thumbnail selection; no external stock URLs, proprietary fonts or generated raster files. The original 63-photo/126-WebP library and source credits are retained. Meal photos illustrate categories rather than guessing an individual food's appearance. The Coach sphere is original code-native SVG. No new raster media files were added to the application; the review recording remains outside the repository.
+
+Remaining limits: physical iOS/Android rendering, keyboard/screen-reader use and live provider/production OAuth were not verified. Native intrinsic disclosure animation falls back to normal disclosure behavior on unsupported browsers. Summary has no supported date picker; date-change motion applies to the existing Nutrition control. The legacy JSX smoke suite still lacks its existing Vitest/Testing Library dependencies. Backend tests were not rerun for this frontend-only extension; the earlier intermittent OAuth test gate remains recorded. No performance/scalability campaign was performed. Final user visual approval is required before any commit, push or release.

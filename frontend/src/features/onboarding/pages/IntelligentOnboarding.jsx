@@ -625,11 +625,12 @@ export default function IntelligentOnboarding() {
           aria-valuemin={1}
           aria-valuemax={STEPS.length}
           aria-valuenow={step + 1}
-          className="mt-2 grid grid-cols-7 gap-1.5"
+          className="onboarding-progress mt-2 grid grid-cols-7 gap-1.5"
         >
           {STEPS.map((title, index) => (
             <span
               key={title}
+              data-current={index === step}
               className={`h-1 rounded-full ${index <= step ? "bg-brand" : "bg-line"}`}
             />
           ))}
@@ -686,8 +687,10 @@ export default function IntelligentOnboarding() {
               className="mt-6"
             >
               <fieldset
+                key={step}
+                data-step={step}
                 disabled={busy || suggesting}
-                className="min-w-0 space-y-6 pb-6"
+                className="onboarding-step min-w-0 space-y-6 pb-6"
               >
                 {step === 0 && (
                   <>

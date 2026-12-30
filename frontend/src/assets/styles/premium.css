@@ -1,0 +1,171 @@
+/* Shared visual and motion language. Feature data and solid surface tokens stay authoritative. */
+:root {
+  --motion-micro: 200ms;
+  --motion-card: 350ms;
+  --motion-data: 800ms;
+  --motion-celebrate: 1000ms;
+  --motion-spring: cubic-bezier(.2, .9, .25, 1.12);
+  --surface-hairline: color-mix(in srgb, var(--color-text-primary) 7%, transparent);
+  --surface-depth: 0 8px 28px color-mix(in srgb, var(--color-text-primary) 4%, transparent);
+}
+
+.metric-value { display: inline-block; max-width: 100%; font: inherit; color: inherit; font-variant-numeric: tabular-nums; }
+.summary-ring-metric__value .metric-value,
+.nutrition-large-value > .metric-value,
+.nutrition-macro-value > .metric-value { font: inherit; color: inherit; margin: 0; }
+
+/* The goal hero carries the ambient lighting; supporting cards stay quiet. */
+.summary-card.summary-card--goals {
+  background: radial-gradient(ellipse at 12% 45%, color-mix(in srgb, var(--color-energy) 8%, transparent), transparent 52%),
+    radial-gradient(ellipse at 95% 5%, color-mix(in srgb, var(--color-protein) 7%, transparent), transparent 60%), var(--color-surface);
+  box-shadow: inset 0 1px var(--surface-hairline), var(--surface-depth);
+  border-radius: var(--radius-card-featured);
+  padding: 20px;
+}
+.summary-card--goals .summary-rings { filter: drop-shadow(0 3px 8px color-mix(in srgb, var(--color-energy) 12%, transparent)); }
+.summary-card--goals .summary-rings__progress { animation: none; transition: stroke-dashoffset var(--motion-data) var(--motion-ease); }
+.summary-card--goals .summary-card__heading { margin-bottom: 18px; }
+.summary-ring-metric__label { letter-spacing: .01em; }
+.summary-ring-metric .summary-ring-metric__value { color: color-mix(in srgb,var(--metric-color) 85%,var(--color-text-primary)); }
+.summary-number.summary-number--energy { color: color-mix(in srgb,var(--color-energy) 85%,var(--color-text-primary)); }
+.summary-ring-metric.is-complete .summary-ring-metric__label { display: flex; align-items: center; gap: 5px; }
+.summary-ring-metric__check { flex-shrink: 0; color: var(--metric-color); }
+.summary-card--metric, .insights-surface, .nutrition-chart.nutrition-surface,
+.profile-page .profile-identity { box-shadow: inset 0 1px var(--surface-hairline); }
+.summary-card--coach { background: linear-gradient(125deg, color-mix(in srgb,var(--color-protein) 6%,transparent), transparent 65%),var(--color-surface); }
+.summary-card--training, .training-hero { box-shadow: inset 0 0 0 1px rgb(255 255 255 / .08), 0 8px 28px rgb(0 0 0 / .12); }
+.training-hero__image, .summary-training__image { transition: transform 800ms var(--motion-ease), filter 350ms var(--motion-ease); }
+.training-category, .exercise-result { transition: transform var(--motion-card) var(--motion-ease), box-shadow var(--motion-card) var(--motion-ease); }
+
+/* Food energy is the nutrition hero; macro colors remain semantic. */
+.nutrition-energy.nutrition-surface {
+  background: radial-gradient(ellipse at 100% 0%,color-mix(in srgb,var(--color-energy) 7%,transparent),transparent 65%),var(--color-surface);
+  box-shadow: inset 0 1px var(--surface-hairline),var(--surface-depth);
+  border-radius: var(--radius-card-featured);
+}
+.nutrition-energy-feature { display: grid; grid-template-columns: minmax(0,1fr) 96px; gap: 12px; align-items: center; margin-block: 8px 20px; }
+.nutrition-energy.nutrition-surface .nutrition-card-heading h2 { color: color-mix(in srgb,var(--color-energy) 85%,var(--color-text-primary)); }
+.nutrition-macro.nutrition-surface h3 { color: color-mix(in srgb,var(--nutrition-tone) 85%,var(--color-text-primary)); }
+.nutrition-energy-feature .nutrition-large-value { margin-top: 0; }
+.nutrition-energy-ring { width: 96px; height: 96px; position: relative; color: var(--color-energy); }
+.nutrition-energy-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
+.nutrition-energy-ring__track { stroke: color-mix(in srgb,var(--color-energy) 15%,transparent); }
+.nutrition-energy-ring__arc { stroke: currentColor; stroke-linecap: round; transition: stroke-dashoffset var(--motion-data) var(--motion-ease); }
+.nutrition-energy-ring > span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.nutrition-energy-ring > span { color: color-mix(in srgb,var(--color-energy) 85%,var(--color-text-primary)); }
+.nutrition-macro.nutrition-surface { background: linear-gradient(160deg,color-mix(in srgb,var(--nutrition-tone) 6%,transparent),transparent 70%),var(--color-surface); box-shadow: inset 0 1px var(--surface-hairline); }
+.nutrition-macro .nutrition-progress > span, .nutrition-chart-track > span,
+.insights-bar-track > span, .session-progress__track > div,
+.summary-mini-macros__track > i { transition: width var(--motion-data) var(--motion-ease), height var(--motion-data) var(--motion-ease); }
+.nutrition-meal.nutrition-surface { box-shadow: inset 0 1px var(--surface-hairline); }
+.nutrition-meal-visual { position: relative; display: block; width: 44px; height: 44px; flex-shrink: 0; }
+.nutrition-meal-visual img { width: 44px; height: 44px; object-fit: cover; border-radius: 13px; }
+.nutrition-meal-visual > svg { position: absolute; bottom: -3px; right: -3px; padding: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--color-surface); color: var(--meal-tone); }
+.nutrition-meal-toggle > svg { transition: rotate var(--motion-standard) var(--motion-ease); }
+.nutrition-meal-toggle[aria-expanded="true"] > svg { rotate: 90deg; }
+.nutrition-meal-reveal { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--motion-card) var(--motion-ease); }
+.nutrition-meal-reveal.is-open { grid-template-rows: 1fr; }
+.nutrition-meal-reveal > div { min-height: 0; overflow: hidden; }
+.nutrition-meal-reveal[aria-hidden="true"] > div { visibility: hidden; }
+
+/* A small abstract sphere replaces the generic empty-state badge. */
+.coach-presence { display: inline-flex; width: 124px; height: 124px; flex-shrink: 0; position: relative; }
+.coach-presence::before { content: ''; position: absolute; inset: 18%; border-radius: 50%; background: color-mix(in srgb,var(--color-protein) 10%,transparent); filter: blur(24px); }
+.coach-presence svg { position: relative; width: 100%; height: 100%; }
+.coach-presence.is-compact { width: 36px; height: 36px; }
+.coach-presence.is-compact::before { filter: blur(8px); }
+.coach-presence__orbit { transform-origin: 80px 80px; }
+.ai-coach-empty-title .coach-presence { margin-bottom: -6px; }
+.ai-coach-empty-copy { max-width: 32ch; color: var(--color-text-secondary); font-size: 15px; line-height: 21px; }
+.ai-coach-suggestion.ai-coach-suggestion { flex-direction: column; gap: 12px; padding: 16px; border: 0; border-radius: 20px; box-shadow: inset 0 1px var(--surface-hairline); }
+.ai-coach-suggestion__label { display: flex; align-items: center; gap: 7px; font-size: 11px; color: var(--color-text-secondary); text-transform: uppercase; letter-spacing: .07em; }
+.ai-coach-suggestion > span:last-child { font-size: 15px; line-height: 20px; }
+.ai-coach-bubble.ai-coach-bubble--loading { display: flex; align-items: center; gap: 8px; }
+.ai-coach-bubble--loading .coach-presence { width: 34px; height: 34px; }
+.ai-coach-message--assistant .ai-coach-bubble { box-shadow: inset 0 1px var(--surface-hairline); }
+.ai-coach-input-shell.ai-coach-input-shell { box-shadow: inset 0 1px var(--surface-hairline), 0 4px 20px rgb(0 0 0 / .04); }
+
+/* Workout feedback only appears for saved sets, server records and confirmed completion. */
+.session-rest__arc { transition: stroke-dashoffset 1000ms linear; }
+.session-sets, .session-rest, .workout-summary__metrics { box-shadow: inset 0 1px var(--surface-hairline); }
+.workout-summary { background: radial-gradient(ellipse 260px 180px at 50% 80px,color-mix(in srgb,var(--color-training) 7%,transparent),transparent 80%); }
+.workout-summary__check { position: relative; isolation: isolate; }
+.workout-summary__check::after { content: ''; position: absolute; inset: -12px; border: 1px solid color-mix(in srgb,var(--color-training) 35%,transparent); border-radius: inherit; pointer-events: none; }
+.session-record { background: linear-gradient(115deg,color-mix(in srgb,var(--color-warning) 10%,transparent),transparent),var(--color-surface); }
+.profile-page .profile-identity { background: radial-gradient(ellipse at 0 0,color-mix(in srgb,var(--color-protein) 5%,transparent),transparent 70%),var(--color-surface); }
+.wf-login .wf-login__card { box-shadow: inset 0 1px var(--surface-hairline),var(--surface-depth); }
+.onboarding-choice, .onboarding-method { transition: border-color var(--motion-micro) var(--motion-ease), background var(--motion-micro) var(--motion-ease), transform var(--motion-card-press) var(--motion-spring); }
+.onboarding-choice.is-selected, .onboarding-method.is-selected { background: color-mix(in srgb,var(--color-training) 5%,var(--color-surface)); }
+.onboarding-progress > span { transition: background-color var(--motion-card) var(--motion-ease), scale var(--motion-micro) var(--motion-spring); }
+.onboarding-progress > [data-current="true"] { scale: 1 1.5; }
+.bottom-nav__selection { transition-timing-function: var(--motion-spring); box-shadow: inset 0 1px var(--surface-hairline); }
+.bottom-nav .is-active .nav-symbol { transition: transform var(--motion-micro) var(--motion-spring); }
+.profile-sheet-backdrop, .nutrition-sheet-backdrop, .session-dialog-backdrop { backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.profile-sheet, .nutrition-sheet, .session-dialog { box-shadow: inset 0 1px var(--surface-hairline),0 24px 64px rgb(0 0 0 / .16); }
+.motion-dismiss { pointer-events: auto; }
+.motion-dismiss > * { pointer-events: none; }
+
+@keyframes premium-enter { from { opacity: 0; transform: translateY(10px) scale(.99); } to { opacity: 1; transform: none; } }
+@keyframes premium-metric { from { opacity: .35; transform: translateY(.18em); filter: blur(2px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes premium-chart { from { transform: scaleY(.05); } to { transform: scaleY(1); } }
+@keyframes premium-saved { 0% { background: color-mix(in srgb,var(--color-training) 13%,transparent); } 100% { background: transparent; } }
+@keyframes premium-check { 0% { transform: scale(.8); opacity: .3; } 65% { transform: scale(1.06); opacity: 1; } 100% { transform: scale(1); } }
+@keyframes premium-echo { from { opacity: .6; transform: scale(.8); } to { opacity: 0; transform: scale(1.55); } }
+@keyframes premium-photo { from { transform: scale(1.04); } to { transform: scale(1); } }
+@keyframes premium-orbit { to { transform: rotate(360deg); } }
+@keyframes premium-breathe { 0%,100% { transform: scale(1); opacity: .8; } 50% { transform: scale(1.025); opacity: 1; } }
+@keyframes premium-dismiss { to { opacity: 0; transform: translateY(16px) scale(.99); } }
+@keyframes premium-skeleton { to { background-position: -200% 0; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .route-view { animation-duration: var(--motion-screen); }
+  .summary-grid > *, .training-page > section, .nutrition-overview > *,
+  .nutrition-meal-groups > *, .insights-column > *, .profile-column > *,
+  .exercise-results > *, .public-info main > section { animation: premium-enter var(--motion-card) var(--motion-ease) backwards; }
+  .summary-grid > :nth-child(2), .nutrition-meal-groups > :nth-child(2), .profile-column > :nth-child(2), .exercise-results > :nth-child(2) { animation-delay: 30ms; }
+  .summary-grid > :nth-child(3), .nutrition-meal-groups > :nth-child(3), .profile-column > :nth-child(3), .exercise-results > :nth-child(3) { animation-delay: 60ms; }
+  .summary-grid > :nth-child(n+4), .nutrition-meal-groups > :nth-child(n+4) { animation-delay: 90ms; }
+  .metric-value { animation: premium-metric 650ms var(--motion-ease) backwards; }
+  .summary-ring-metric__check, .summary-weekly__mark.is-complete > svg { animation: premium-check var(--motion-celebrate) var(--motion-spring) backwards; }
+  .nutrition-chart-track > span, .insights-bar-track > span { transform-origin: bottom; animation: premium-chart var(--motion-data) var(--motion-ease) backwards; }
+  .nutrition-date > div, .nutrition-feedback, .profile-success { animation: premium-enter var(--motion-standard) var(--motion-ease) backwards; }
+  .session-set-row.is-complete { animation: premium-saved 800ms var(--motion-ease); }
+  .session-record > svg, .workout-summary__check { animation: premium-check var(--motion-celebrate) var(--motion-spring) backwards; }
+  .workout-summary__check::after { animation: premium-echo 1200ms var(--motion-ease) both; }
+  .workout-summary > :not(.workout-summary__check) { animation: premium-enter var(--motion-card) var(--motion-ease) backwards; }
+  .session-rest.is-ending .session-rest__dial { animation: premium-breathe 1000ms var(--motion-ease) infinite; }
+  .coach-presence:not(.is-processing):not(.is-compact) { animation: premium-breathe 3200ms var(--motion-ease) 2; }
+  .coach-presence.is-processing .coach-presence__orbit { animation: premium-orbit 4500ms linear infinite; }
+  .coach-presence.is-processing::before { animation: premium-breathe 1500ms var(--motion-ease) infinite; }
+  .ai-coach-message, .ai-coach-suggestion { animation: premium-enter var(--motion-card) var(--motion-ease) backwards; }
+  .auth-story > img { animation: premium-photo 1000ms var(--motion-ease) backwards; }
+  .auth-story__copy, .wf-login__card, .onboarding-step > * { animation: premium-enter var(--motion-card) var(--motion-ease) backwards; }
+  .onboarding-step[data-step="6"] > * { animation-duration: 600ms; }
+  .skeleton { background: linear-gradient(100deg,var(--color-surface-elevated) 25%,color-mix(in srgb,var(--color-text-secondary) 17%,var(--color-surface-elevated)) 45%,var(--color-surface-elevated) 65%); background-size: 200% 100%; animation: premium-skeleton var(--motion-skeleton) linear infinite; }
+  .motion-dismiss :is(.profile-sheet,.nutrition-sheet,.session-dialog) { animation: premium-dismiss 180ms var(--motion-ease) both; }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .training-hero:hover .training-hero__image, .summary-card--training:hover .summary-training__image { transform: scale(1.025); }
+  .training-category:hover, .exercise-result:hover { transform: translateY(-3px); box-shadow: var(--surface-depth); }
+  .ai-coach-suggestion:hover:not(:disabled) { transform: translateY(-2px); }
+  .onboarding-choice:hover, .onboarding-method:hover:not(:has(input:disabled)) { transform: translateY(-2px); }
+}
+@supports (interpolate-size: allow-keywords) {
+  details { interpolate-size: allow-keywords; }
+  details::details-content { block-size: 0; overflow: clip; transition: block-size var(--motion-card) var(--motion-ease), content-visibility var(--motion-card) allow-discrete; }
+  details[open]::details-content { block-size: auto; }
+}
+@media (min-width: 768px) {
+  .summary-card.summary-card--goals { padding: 24px; }
+  .summary-card--goals .summary-goals__body { gap: 32px; }
+}
+@media (max-height: 600px) {
+  .ai-coach-empty-title .coach-presence { width: 64px; height: 64px; }
+  .ai-coach-empty-copy { font-size: 13px; line-height: 18px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .metric-value, .coach-presence, .coach-presence *, .workout-summary__check::after,
+  .session-rest__dial, .summary-rings__progress { animation: none !important; }
+  .summary-rings__progress, .nutrition-energy-ring__arc { stroke-dashoffset: var(--ring-offset) !important; }
+  .nutrition-meal-reveal, details::details-content { transition: none !important; }
+}

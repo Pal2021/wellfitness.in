@@ -1,4 +1,5 @@
 import useDialogFocus from '../../../common/hooks/useDialogFocus';
+import useMotionClose from '../../../common/hooks/useMotionClose';
 import { useEffect, useRef, useState } from 'react';
 import { Sparkles, Trash2, X } from 'lucide-react';
 import { createPortal } from 'react-dom';
@@ -16,11 +17,12 @@ function servingParts(value) {
 
 function Dialog({ title, description, children, onClose, busy }) {
   const dialogRef = useRef(null);
-  useDialogFocus(dialogRef, onClose, busy);
+  const { closing, close } = useMotionClose(onClose, busy);
+  useDialogFocus(dialogRef, close, busy || closing);
   return createPortal(
-    <div className="nutrition-sheet-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) onClose(); }}>
+    <div className={`nutrition-sheet-backdrop${closing ? ' motion-dismiss' : ''}`} onMouseDown={(event) => { if (event.target === event.currentTarget) close(); }}>
       <section ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="diet-dialog-title" aria-describedby="diet-dialog-description" className="nutrition-sheet">
-        <header className="nutrition-sheet-header"><div><h2 id="diet-dialog-title">{title}</h2><p id="diet-dialog-description">{description}</p></div><button type="button" disabled={busy} onClick={onClose} aria-label="Close" className="nutrition-close"><X size={21} /></button></header>
+        <header className="nutrition-sheet-header"><div><h2 id="diet-dialog-title">{title}</h2><p id="diet-dialog-description">{description}</p></div><button type="button" disabled={busy || closing} onClick={close} aria-label="Close" className="nutrition-close"><X size={21} /></button></header>
         {children}
       </section>
     </div>, document.body);

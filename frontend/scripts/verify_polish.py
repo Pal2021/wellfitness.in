@@ -13,6 +13,7 @@ parser.add_argument('--output', required=True)
 parser.add_argument('--stage', default='after')
 parser.add_argument('--interactions-only', action='store_true')
 parser.add_argument('--assets-only', action='store_true')
+parser.add_argument('--motion-only', action='store_true', help='Check meaningful motion/reduced motion and record a local review video')
 args = parser.parse_args()
 if urlparse(args.base).scheme != 'http' or urlparse(args.base).hostname not in ['127.0.0.1','localhost']:
     raise SystemExit('Use an isolated local HTTP origin, never production.')
@@ -20,6 +21,7 @@ out = Path(args.output)
 out.mkdir(parents=True, exist_ok=True)
 checks, errors, unexpected, overflow, small, requests, console_errors, writes = [], [], [], [], {}, [], [], []
 state = {'scenario': 'populated'}
+held_coach = []
 now = datetime.now()
 today = now.strftime('%Y-%m-%d')
 exercise = dict(id='fixture-press', name='Bench Press', muscleGroup='CHEST', equipment='BARBELL', difficulty='INTERMEDIATE', description='Fixture exercise description', instructions='Keep your feet planted and lower with control.')
@@ -53,6 +55,9 @@ def intercept(route):
         route.fulfill(status=204, headers=headers)
         return
     requests.append(path)
+    if path == '/coach/ask' and state.get('hold_coach'):
+        held_coach.append(route)
+        return
     status, data, message = 200, None, ''
     empty = state['scenario'] == 'empty'
     if state['scenario'] == 'error' and path != '/profile':
@@ -102,10 +107,11 @@ def intercept(route):
 
 routes = ['/dashboard','/workout','/splits','/exercises','/exercises/fixture-press','/workout/log','/diet','/diet/add','/progress','/workout/history','/weight','/ai-coach','/profile','/connect/chatgpt','/chatgpt','/support','/privacy','/terms','/']
 if args.assets_only: routes = ['/exercises','/exercises/fixture-press','/workout/log']
+if args.motion_only: routes = []
 
 with sync_playwright() as p:
     browser = p.chromium.launch()
-    context = browser.new_context()
+    context = browser.new_context(**({'record_video_dir': str(out/'recordings'), 'record_video_size': {'width':390,'height':844}} if args.motion_only else {}))
     context.route('**/*', intercept)
     page = context.new_page()
     page.set_default_timeout(10000)
@@ -114,6 +120,57 @@ with sync_playwright() as p:
     for theme in ['dark','light']:
         page.goto(args.base + '/login')
         page.evaluate('(t)=>{localStorage.clear();sessionStorage.clear();localStorage.setItem("authToken","synthetic-only");localStorage.setItem("wellfitness-theme",t)}', theme)
+        if args.motion_only:
+            page.emulate_media(reduced_motion='no-preference')
+            page.set_viewport_size({'width':390,'height':844})
+            page.goto(args.base+'/dashboard',wait_until='networkidle')
+            expect(page.locator('.summary-ring-metric__value').first.locator('.metric-value')).to_have_text('140')
+            check(page.locator('.summary-ring-metric__value').first.locator('.metric-value').evaluate('e=>getComputedStyle(e).animationName')=='premium-metric','metric reveals exact stored value '+theme)
+            check(page.locator('.summary-rings__progress').first.evaluate('e=>parseFloat(getComputedStyle(e).transitionDuration)>0.5'),'rings transition actual progress '+theme)
+            page.wait_for_timeout(900)
+            page.screenshot(path=str(out/f'motion-summary-390-{theme}.png'),animations='disabled')
+            page.goto(args.base+'/diet',wait_until='networkidle')
+            expect(page.get_by_role('progressbar',name='Calorie intake',exact=True)).to_have_attribute('aria-valuenow','140')
+            expect(page.locator('.nutrition-energy-ring > span')).to_have_text('6%')
+            check(page.locator('.nutrition-meal-visual img').evaluate_all('images=>images.every(i=>!i.src.includes("image-unavailable"))'),'meal category thumbnails use real local assets '+theme)
+            check(True,'nutrition ring keeps actual calories and bounded progress '+theme)
+            meal_toggle=page.locator('.nutrition-meal-toggle').filter(has_text='Breakfast')
+            meal_toggle.click()
+            expect(page.get_by_role('button',name='Edit Eggs, 140 kcal',exact=True)).to_be_visible()
+            meal_toggle.click()
+            expect(page.locator('.nutrition-meal-reveal').first).to_have_attribute('inert','')
+            expect(page.get_by_role('button',name='Edit Eggs, 140 kcal',exact=True)).to_have_count(0)
+            check(True,'closed meal rows cannot be focused or read; expansion retains saved food '+theme)
+            page.get_by_role('button',name='Edit nutrition targets',exact=True).click()
+            expect(page.get_by_role('dialog',name='Daily targets',exact=True)).to_be_visible()
+            page.keyboard.press('Escape')
+            expect(page.get_by_role('dialog')).to_have_count(0)
+            check(page.evaluate('document.body.style.overflow!=="hidden"'),'animated dismissal releases scroll lock '+theme)
+            page.goto(args.base+'/ai-coach',wait_until='networkidle')
+            check(page.locator('.coach-presence:not(.is-processing)').count()==1 and page.locator('.coach-presence.is-processing').count()==0,'idle Coach does not claim processing '+theme)
+            state['hold_coach']=True
+            page.get_by_role('textbox').fill('Review my recent training')
+            page.get_by_role('button',name='Send message',exact=True).click()
+            processing=page.locator('.coach-presence.is-processing')
+            expect(processing).to_be_visible()
+            check(processing.locator('.coach-presence__orbit').evaluate('e=>getComputedStyle(e).animationName')=='premium-orbit','Coach orb moves only during actual pending request '+theme)
+            page.wait_for_timeout(1400)
+            page.screenshot(path=str(out/f'coach-processing-390-{theme}.png'),animations='disabled')
+            page.emulate_media(reduced_motion='reduce')
+            check(processing.locator('.coach-presence__orbit').evaluate('e=>getComputedStyle(e).animationName')=='none','processing status remains visible without motion '+theme)
+            for route in held_coach:
+                route.fulfill(status=200,headers={'Access-Control-Allow-Origin':args.base},content_type='application/json',body=json.dumps({'success':True,'data':{'answer':'Keep the same load next session. Review your completed sets.'}}))
+            held_coach.clear();state['hold_coach']=False
+            expect(page.locator('.ai-coach-message--assistant p')).to_have_text('Keep the same load next session. Review your completed sets.')
+            expect(processing).to_have_count(0)
+            check(True,'complete response appears once; no simulated streaming or processing '+theme)
+            page.goto(args.base+'/diet',wait_until='networkidle')
+            check(page.locator('.metric-value').first.evaluate('e=>getComputedStyle(e).animationName')=='none','reduced motion keeps exact metrics static '+theme)
+            page.get_by_role('button',name='Edit nutrition targets',exact=True).click()
+            page.keyboard.press('Escape')
+            expect(page.get_by_role('dialog')).to_have_count(0)
+            check(page.evaluate('document.documentElement.scrollWidth<=innerWidth'),'motion mode fits mobile '+theme)
+            page.screenshot(path=str(out/f'reduced-nutrition-390-{theme}.png'),animations='disabled')
         for path in ([] if args.interactions_only else routes):
             start = len(requests)
             page.goto(args.base + path, wait_until='networkidle')
@@ -126,6 +183,13 @@ with sync_playwright() as p:
                     check(active_nav.locator('.nav-symbol').count() == 1, path+' active custom symbol has text and current state '+theme)
             for width in [320,360,390,430,768,1024,1440,1920]:
                 page.set_viewport_size({'width': width, 'height': 900 if width >= 768 else 844})
+                page.wait_for_function('width => innerWidth === width', arg=width)
+                page.evaluate("""async () => {
+                    await new Promise(requestAnimationFrame);
+                    await new Promise(requestAnimationFrame);
+                    const workspace = document.querySelector('.app-workspace');
+                    if (workspace) await Promise.all(workspace.getAnimations().map(a => a.finished.catch(() => {})));
+                }""")
                 # Resize can animate the workspace inset. Capture its settled geometry.
                 page.wait_for_function("""() => {
                     const nav = document.querySelector('.side-nav');
@@ -146,7 +210,7 @@ with sync_playwright() as p:
                 if args.stage!='before': check(fits,path+f' {theme} {width}x{height} no overflow')
             small[path] = page.locator('button:visible,a:visible').evaluate_all('(els)=>els.filter(e=>{const r=e.getBoundingClientRect();return r.height<43||r.width<43}).map(e=>({text:e.getAttribute("aria-label")||e.textContent.trim().slice(0,50),width:Math.round(e.getBoundingClientRect().width),height:Math.round(e.getBoundingClientRect().height)}))')
             check(page.evaluate('(t)=>document.documentElement.style.colorScheme===t',theme),path+' retains '+theme+' theme')
-        if args.stage!='before' and not args.assets_only:
+        if args.stage!='before' and not args.assets_only and not args.motion_only:
             page.set_viewport_size({'width':390,'height':844})
             page.goto(args.base+'/ai-coach',wait_until='networkidle')
             page.get_by_label('Ask your AI Coach',exact=True).fill('Review my saved sets')
@@ -196,7 +260,7 @@ with sync_playwright() as p:
             page.get_by_role('button',name='Confirm delete',exact=True).click()
             expect(page.get_by_role('dialog')).to_have_count(0)
             check(len(meals)==1 and meals[0]['calories']==140,'edit and confirmed deletion preserve original nutrition '+theme)
-    if args.stage!='before' and not args.assets_only:
+    if args.stage!='before' and not args.assets_only and not args.motion_only:
         page.emulate_media(reduced_motion='reduce')
         page.goto(args.base+'/dashboard',wait_until='networkidle')
         check(page.locator('.summary-rings__progress').first.evaluate('e=>getComputedStyle(e).animationName==="none"'),'goal ring respects reduced motion')
@@ -211,8 +275,12 @@ with sync_playwright() as p:
         check(not any('/nutrition-estimate' in path for path in requests),'meal reuse and editing never call AI nutrition')
         check(all('503' in message for message in console_errors),'only deliberately failed service responses log console errors')
     check(not errors,'no browser page exceptions')
+    if args.motion_only:
+        check(not unexpected,'motion fixtures use only existing API contracts')
+        context.close()
+        page.video.save_as(str(out/'motion-review.webm'))
     browser.close()
 result=dict(passed=len(checks),errors=errors,unexpected=unexpected,overflow=overflow,smallTargets=small,requestCounts=dict(Counter(requests)),consoleErrors=console_errors,syntheticWrites=len(writes))
-result_name = 'assets-results' if args.assets_only else 'interactions-results' if args.interactions_only else f'{args.stage}-results'
+result_name = 'motion-results' if args.motion_only else 'assets-results' if args.assets_only else 'interactions-results' if args.interactions_only else f'{args.stage}-results'
 (out/f'{result_name}.json').write_text(json.dumps(result,indent=2),encoding='utf-8')
 print(json.dumps(dict(passed=len(checks),errors=errors,unexpected=unexpected,overflow=overflow)))

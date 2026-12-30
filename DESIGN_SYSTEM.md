@@ -156,3 +156,28 @@ Onboarding retains seven steps and existing validations. Photo-backed radio card
 - Preserve existing motion/reduced-motion behavior and solid content surfaces. Summary retains meaningful goal rings, neutral non-goal metrics and limited energy/training/protein colors. Keep accessible textual chart values; do not invent unavailable measurements.
 
 References actually inspected: [Apple HIG onboarding](https://developer.apple.com/design/human-interface-guidelines/onboarding), [iOS 26 Fitness Summary guide](https://support.apple.com/en-gb/guide/iphone/ipha5dddb411/26/ios/26) and its actual Summary screenshot, alongside the previously documented Health references. Apple screenshots are review references only and are not bundled application assets. Existing photo licenses/credits are recorded in `frontend/public/assets/SOURCES.md` and `sources.json`.
+
+## Premium surfaces and motion (Phase 12 enhancement)
+
+`frontend/src/assets/styles/premium.css` extends the existing system; it does not replace its tokens. Keep the canvas pure black/neutral light and content surfaces solid. Reserve low-opacity energy/protein lighting for the goal and nutrition heroes, photographic depth for training, and an abstract sphere for Coach. Supporting cards use a quiet inset edge. Glass is confined to existing navigation and modal backdrops. Accent text on lit surfaces mixes 15% primary text into the semantic accent for contrast; ring/graph colors retain their approved values.
+
+| Interaction | Timing / treatment |
+| --- | --- |
+| Press / selection | Existing 150-180ms; 200ms selection feedback |
+| Card / route | 350ms / 300ms; 10px entry travel, at most 90ms stagger |
+| Data progress | 800ms; actual target offsets, widths and heights |
+| Metric readout | 650ms keyed digit reveal, displaying the exact value throughout |
+| Sheet | Existing entry; 180ms header/backdrop/Escape dismissal |
+| Saved set / achievement | 800ms surface acknowledgement / 1000-1200ms check and single echo |
+
+`MetricValue` reveals real formatted values instead of interpolating fictitious intermediate fitness readings. Missing data remains unavailable; timers and editable inputs never use this presentation. `DataArc` transitions real ring progress and preserves the owning graphic's accessible text. No animation updates account data, targets, durations or PR calculations.
+
+Use the shared spring-like easing only for small check/selection feedback. Card hover is limited to precise pointing devices, at most 3px lift or 1.025 photo scale. Do not animate every surface continuously. Coach idle breathing ends after two cycles; orbit motion runs only while the existing request is pending. Rest pulse is limited to the final ten actual seconds. Celebrations require server-confirmed sets/records/completion; excess calorie intake is never celebrated.
+
+Meal disclosure uses an animated grid with closed content inert and hidden from assistive technology. Native details gain intrinsic-size transitions where supported and retain normal behavior elsewhere. `useMotionClose` preserves the existing dialog focus trap/return, pending guard and scroll lock during brief dismissal; explicit save/cancel handlers retain their existing behavior.
+
+Reduced motion removes nonessential animation, renders arcs at their actual target and dismisses sheets immediately. State labels, numeric text, focus indicators and all actions remain available. No streaming UI is simulated: Coach's current API delivers a complete answer. Summary has no supported date picker; existing Nutrition date controls get the date-change transition.
+
+Photography remains the existing licensed local WebP library, including its small thumbnails. Meal-header photographs illustrate categories, not the user's logged food. The new Coach sphere is original SVG, with unique gradient IDs and no image/network dependency. No animation package, font, external stock request or generated raster asset was added.
+
+References: [Apple Fitness+ imagery/composition](https://www.apple.com/apple-fitness-plus/), [Apple HIG motion](https://developer.apple.com/design/human-interface-guidelines/motion), and [WHOOP Strength Trainer](https://www.whoop.com/au/en/thelocker/introducing-strength-trainer-a-new-way-to-quantify-the-impact-of-your-strength-training/). These inform hierarchy and feedback; their assets and unsupported sensor metrics are not included in WellFitness.

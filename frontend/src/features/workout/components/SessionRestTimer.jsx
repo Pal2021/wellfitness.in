@@ -4,7 +4,7 @@ import { formatClock } from '../utils/sessionMetrics';
 export default function SessionRestTimer({ remaining, duration, preference, onPreferenceChange, onAdjust, onSkip, finished }) {
   const running = remaining > 0;
   const progress = running ? Math.min(1, remaining / Math.max(1, duration)) : 0;
-  return <section className={`session-rest${running ? ' is-running' : ''}`} aria-label="Rest between sets">
+  return <section className={`session-rest${running ? ' is-running' : ''}${running && remaining <= 10 ? ' is-ending' : ''}`} aria-label="Rest between sets">
     <div className="session-rest__heading"><h2><Timer size={18} aria-hidden="true" />Rest</h2><label><span className="sr-only">Rest duration for the next saved set</span><select aria-label="Rest duration" value={preference} onChange={(event) => onPreferenceChange(Number(event.target.value))}>{[60, 90, 105, 120, 180].map((seconds) => <option key={seconds} value={seconds}>{formatClock(seconds)}</option>)}</select></label></div>
     <div className="session-rest__body"><div className="session-rest__dial">
       <svg viewBox="0 0 160 160" aria-hidden="true"><circle className="session-rest__track" cx="80" cy="80" r="70" /><circle className="session-rest__arc" style={{ opacity: progress > 0 ? 1 : 0 }} cx="80" cy="80" r="70" pathLength="1" strokeDasharray="1" strokeDashoffset={1 - progress} transform="rotate(-90 80 80)" /></svg>

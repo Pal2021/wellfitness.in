@@ -7,25 +7,28 @@ import {
   HeartPulse,
   LoaderCircle,
   RotateCw,
-  Sparkles,
   Utensils,
 } from "lucide-react";
 import { askCoach } from "../../../services/apiClient";
 import { aiErrorMessage } from "../../../common/utils/aiError";
 import AiUsageNotice from "../../../common/components/AiUsageNotice";
 import useFeatures from "../../../common/hooks/useFeatures";
+import CoachPresence from '../components/CoachPresence';
 import "./AiCoachScreen.css";
 
 const suggestions = [
   {
+    label: 'Training',
     icon: <Dumbbell size={19} className="mt-0.5 shrink-0 text-coach" />,
     text: "How has my strength changed recently?",
   },
   {
+    label: 'Nutrition',
     icon: <Utensils size={19} className="mt-0.5 shrink-0 text-coach" />,
     text: "How has my diet looked this week?",
   },
   {
+    label: 'Your goal',
     icon: <HeartPulse size={19} className="mt-0.5 shrink-0 text-coach" />,
     text: "What should I focus on for my goal?",
   },
@@ -162,13 +165,12 @@ export default function AiCoachScreen() {
         {messages.length === 0 && (
           <section className="ai-coach-empty" aria-label="Suggested questions">
             <div className="ai-coach-empty-title">
-              <span className="ai-coach-mark">
-                <NavSymbol name="ai" size={24} />
-              </span>
+              <CoachPresence />
               <h2>What would you like to focus on?</h2>
+              <p className="ai-coach-empty-copy">Training, nutrition and progress, grounded in your saved activity.</p>
             </div>
             <div className="ai-coach-suggestions">
-              {suggestions.map(({ icon, text }) => (
+              {suggestions.map(({ icon, text, label }) => (
                 <button
                   key={text}
                   type="button"
@@ -176,7 +178,7 @@ export default function AiCoachScreen() {
                   onClick={() => send(text)}
                   className="ai-coach-suggestion"
                 >
-                  {icon}
+                  <span className="ai-coach-suggestion__label">{icon}{label}</span>
                   <span>{text}</span>
                 </button>
               ))}
@@ -196,9 +198,7 @@ export default function AiCoachScreen() {
               className={`ai-coach-message ai-coach-message--${message.role}`}
             >
               {message.role === "assistant" && (
-                <span className="ai-coach-message-mark">
-                  <Sparkles size={15} aria-hidden="true" />
-                </span>
+                <CoachPresence compact />
               )}
               <div className="ai-coach-bubble">
                 <p>{message.content}</p>
@@ -207,19 +207,12 @@ export default function AiCoachScreen() {
           ))}
           {loading && (
             <div className="ai-coach-message ai-coach-message--assistant">
-              <span className="ai-coach-message-mark">
-                <Sparkles size={15} aria-hidden="true" />
-              </span>
               <div
                 className="ai-coach-bubble ai-coach-bubble--loading"
                 role="status"
               >
-                <span className="ai-coach-dots" aria-hidden="true">
-                  <i />
-                  <i />
-                  <i />
-                </span>
-                <span>Reviewing your activity…</span>
+                <CoachPresence processing compact />
+                <span>Preparing your response…</span>
               </div>
             </div>
           )}

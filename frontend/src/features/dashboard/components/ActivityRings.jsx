@@ -1,4 +1,5 @@
 import { progressFor } from "../utils/dashboardMetrics";
+import DataArc from '../../../common/components/DataArc';
 
 const geometry = [
   { radius: 60, color: "var(--color-energy)" },
@@ -22,8 +23,7 @@ export default function ActivityRings({ goals }) {
         return (
           <g key={goal.label} transform="rotate(-90 75 75)" fill="none" stroke={color} strokeWidth="14">
             <circle cx="75" cy="75" r={radius} opacity="0.18" />
-            {offset < length && <circle className="summary-rings__progress" cx="75" cy="75" r={radius} strokeLinecap="round"
-              style={{ "--ring-length": length, "--ring-offset": offset }} />}
+            {offset < length && <DataArc cx={75} cy={75} radius={radius} length={length} offset={offset} className="summary-rings__progress" />}
           </g>
         );
       })}

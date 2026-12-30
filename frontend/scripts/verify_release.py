@@ -182,7 +182,12 @@ with sync_playwright() as p:
         picker = page.get_by_role('dialog', name='Add exercise', exact=True)
         picker.get_by_label('Search exercises to log').fill('Cable')
         picker.get_by_role('button', name='Cable Row', exact=False).click()
-        expect(page.get_by_role('heading', name='Cable Row', exact=True)).to_be_visible()
+        try:
+            expect(page.get_by_role('heading', name='Cable Row', exact=True)).to_be_visible()
+        except AssertionError:
+            page.screenshot(path=str(out / 'exercise-selection-failure.png'), full_page=True)
+            print(json.dumps({'headings': page.get_by_role('heading').all_text_contents(), 'dialogs': page.get_by_role('dialog').all_text_contents()}))
+            raise
         checks.append(theme + ': exercise search adds an existing catalog exercise')
         page.get_by_role('button', name='Finish', exact=True).click()
         page.get_by_role('dialog', name='Finish workout?').get_by_role('button', name='Keep training', exact=True).click()
