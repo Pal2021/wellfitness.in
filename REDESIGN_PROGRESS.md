@@ -1,6 +1,6 @@
 # WellFitness 2.0 redesign progress
 
-**Latest (2026-12-31): Phases 10 and 11 implemented locally; visual approval pending.** Phases 0-9 are present, including Phase 9 commit `804a8e3`. Historical entries below describe their original validation state. Phase 3.1 now has a completed rendered matrix and refinement review; this does not imply user approval. Phase 12 has not started.
+**Latest (2026-12-31): Phase 12 verification and the workout lock/resume correction are implemented; the owner approved committing and pushing them to main.** Phases 0-11 are present through `e6ea6a6`. The test/manual gates below remain recorded; production deployment is not verified. Historical local-completion entries describe their original state and are superseded by this status.
 
 ## Phase 0 — repository audit
 
@@ -271,3 +271,69 @@ No supported forgot/reset-password APIs, live Google/email/AI provider verificat
 Production-readiness follow-up: investigate/stabilize the existing intermittent OAuth token-validity assertion without weakening validation. The complete selected backend run was not rerun after its successful isolated retry. Final frontend build reports 402.75 kB main JS (115.83 kB Vite gzip), with no dependency change. `git diff --check` and whitespace checks on newly created task files pass; Git HEAD remains `804a8e3` and the index is empty.
 
 All phase visual approvals, including the separate Summary review, remain with the user. Deployment remains unapproved. Recommended Phase 12 only: approved visual corrections, real iOS/Android and assistive-technology QA, controlled live integration verification and production performance budgets. **Stop here; Phase 12 is not started.**
+
+
+## Phase 12 - Final verification & release preparation (2026-12-31)
+
+**Status:** verification and preparation complete; frontend release candidate. Final visual approval, the backend full-suite gate and controlled live checks remain open. No release was performed.
+
+| Phase | Current implementation status |
+| --- | --- |
+| 0 | Repository audit complete |
+| 1-2 | Design system, themes and application shell implemented |
+| 3 / 3.1 | Summary and visual corrections implemented; final owner review pending |
+| 4-5 | Workout/library and active logging implemented |
+| 6-7 | Nutrition, Progress and History implemented |
+| 8-9 | Coach, Profile/settings and supporting pages implemented |
+| 10-11 | Authentication/onboarding and application polish merged through `e6ea6a6` |
+| 12 | Final local verification, small corrections and release/rollback checklist prepared |
+
+### Changes and visual review
+
+- Hid Delete Account from Profile > Account as requested, including its dialog entry and availability request. Sign-out, profile editing and Connected Apps remain. The existing deletion dialog component and backend deletion API are retained; this is a UI change, not a server-side access restriction. Published privacy guidance already provides support-assisted deletion.
+- Corrected the workout/rest clock display from `0:00` to `00:00`; timestamps, elapsed calculations and persistence are unchanged. Existing unit tests now cover zero/short-minute formatting.
+- Reviewed rendered Summary, Workout, Nutrition, Coach, exercise browsing/details, plans, History, Progress, weight, Profile, auth/onboarding and public/support screens in dark/light themes. No additional feature-screen redesign was warranted. Existing original vector navigation and licensed photography remain.
+- Corrected a screenshot-fixture issue: desktop captures could occur during the 250ms workspace-inset transition after resizing, showing content beneath the sidebar. The matrix now waits for sidebar clearance before checking/capturing; a settled production-build check confirmed correct application geometry. Workout fixtures now use the actual server `ACTIVE` status.
+- All **126** local WebP originals/thumbnails decode; all **63** photo entries retain source/license metadata; **4** public SVG files parse. No emoji pictographs remain in application JSX/JS. No images, providers, dependencies or architecture were added.
+
+### Actual validation
+
+| Check | Result |
+| --- | --- |
+| Final frontend lint / production build | Passed |
+| All Node-compatible frontend tests | **57 passed**, zero failures |
+| Cross-feature browser matrix | **544 passed on the final production build**; 19 application/support routes, both themes, widths 320/360/390/430/768/1024/1440/1920 plus 844x390 and 390x390; no horizontal overflow/page exceptions/unexpected API calls |
+| Authentication/browser linking | **113 passed**; login/register/OTP feedback, redirects, autofill and trusted-origin protection |
+| Planning / nutrition autofill | **87 / 33 passed**; AI/Smart/Manual, explicit overrides, skipped screening and specialist restrictions |
+| Profile/settings / hidden deletion | **56 / 8 passed**; editing, units, targets, theme refresh persistence, disconnect cancel/failure/retry, sign-out; deletion hidden with no deletion request |
+| Production-build workout workflow | **22 passed**, both themes; cancel/start at 00:00, elapsed/rest refresh, saved sets, exercise selection, rest adjustment/skip, cancel/confirm finish, correct volume and one write per action; 320/390/768/1440px |
+| Backend complete offline suite | **213 passed, 1 failed** of 214; isolated H2/synthetic accounts |
+| Isolated failed OAuth test retry | **1 passed**; original full-run failure remains recorded |
+| Git whitespace / preservation | `git diff --check` passed; all 247 snapshotted pre-existing pending/backend files unchanged; backup ref remains `e5cd01c` |
+
+The backend failure is `OAuthIntegrationTest.rotatingRefreshPreservesApprovedWritePermissionsAndCanNarrowToWriteOnly`, line 1054: `BadOpaqueTokenException` when immediately introspecting the narrowed token. Its exact isolated rerun passed. This resembles the previously recorded validity-window timing symptom, but a cause has not been established. No backend/security change or tolerance was introduced; do not describe the complete 214-test run as passing. MCP accounts for 57 tests in that run (56 passed, this one failed); planning 19/19, workout/history 20/20 and diet 70/70 passed.
+
+Passing MCP tests cover initialization/discovery, real HTTP transport, account linking/consent, PKCE, issuer/audience/expiry/scope validation, revocation, cross-account isolation, read/write tools, idempotent writes and meal/volume readback. Connected Apps and frontend linking were also exercised with browser fixtures. This does **not** certify a live ChatGPT-to-production roundtrip or production data synchronization.
+
+Browser traffic was intercepted and outbound requests blocked; all mutations used synthetic fixtures. Workout checks also exercised the built `dist` through local Vite preview. Nutrition matrix checks covered reuse/quantity scaling, edit, cancelled/confirmed deletion and sticky-action clearance without AI recalculation. Console capture contained only deliberately simulated 503 service failures, with no unexpected application exceptions. Existing JSX smoke tests still require missing Vitest/Testing Library dependencies; nothing was installed.
+
+Basic credential-pattern checks covered 221 frontend source/build files: no high-confidence credential signatures and no tracked non-example `.env` files were found. This is a bounded check, not a security certification. Existing backend isolation/security tests remain the evidence for ownership enforcement; no production credentials or user records were accessed or modified.
+
+### Screenshots, files and release gate
+
+Review gallery: `%TEMP%/wellfitness-phase12/index.html`. Final route captures are in `screenshots-final/`; Profile in `profile/`, auth in `auth/`, food detail captures in the route folder, and built-workout rest/completion in `workout-production/`. `before/` contains the previous Profile captures. Dark/light mobile and desktop contact sheets support review. These artifacts are local/ephemeral and contain synthetic data only; full-page captures place fixed navigation at its original viewport position.
+
+Modified: `frontend/src/features/profile/pages/ProfileScreen.jsx`; `frontend/src/features/workout/utils/{sessionMetrics.js,sessionMetrics.test.js}`; `frontend/scripts/{verify_profile.py,verify_account_deletion.py,verify_polish.py}`; this document. Created: `frontend/scripts/verify_release.py`, `RELEASE_CHECKLIST.md`.
+
+`RELEASE_CHECKLIST.md` records the existing Vercel/Northflank/MySQL configuration, build-time public origins, a test-account smoke check and rollback to the prior recorded Vercel deployment. No Phase 12 SQL, backend rollout, secret rotation or OAuth configuration change is required. The repository's production configuration was reviewed; hosting dashboard values and a live release were not verified.
+
+**Remaining gates:** owner visual/release approval; resolve the existing intermittent full-suite OAuth failure; controlled live Google/email/AI/ChatGPT checks with test accounts; physical iOS/Android camera/keyboard and VoiceOver/TalkBack validation. Unsupported forgot/reset-password flows were not invented. No load/stress/stability campaigns, optimization or new features were added. Phase 12 stops here; commit/push/merge/deploy require explicit approval.
+
+
+### Follow-up: workout clock after phone lock (2026-12-31)
+
+The timer already used wall time, but resume only refreshed its local tick; it did not resynchronize with the saved session or handle page-cache restores. Added read-only server elapsed-time synchronization on visible/focus/pageshow, coalescing concurrent resume events and ignoring responses after session changes. The wall-clock anchor still advances offline. Initial load now anchors at the active-response receipt, before slower catalog/set reads; null/missing durations no longer become an accidental zero. The existing three-hour cap, set logging and completion behavior remain.
+
+Changed: `frontend/src/features/workout/pages/WorkoutLogScreen.jsx`, `utils/{sessionMetrics.js,sessionMetrics.test.js}`, `frontend/scripts/verify_release.py`, this document. Earlier Phase 12 and unrelated pending changes are preserved. No backend/API/authentication changes.
+
+Validation: lint/build and **59 Node tests** pass. Production-build browser checks: **12 lock/resume cases** and **22 existing workout workflow checks** pass in both themes; simulated suspended interval callbacks, one-hour lock, authoritative two-hour correction, page-cache restore, refresh and offline fallback. `git diff --check` passes. Real locked iOS/Android hardware was not available; these are isolated browser simulations with synthetic API data. No commit, push or deployment.

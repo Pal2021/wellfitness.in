@@ -5,6 +5,25 @@ export function elapsedSeconds(startTime, now = Date.now(), endTime) {
   return Number.isFinite(start) && Number.isFinite(end) ? Math.max(0, Math.floor((end - start) / 1000)) : 0;
 }
 
+// Anchor the server's elapsed duration to wall time, never interval callback counts.
+export function createElapsedClock(session, receivedAt = Date.now()) {
+  if (!session) return null;
+  const reported = session.elapsedSeconds;
+  const valid = reported !== null && reported !== undefined && String(reported).trim() !== ''
+    && Number.isFinite(Number(reported)) && Number(reported) >= 0;
+  return {
+    seconds: Math.min(10800, valid ? Number(reported) : elapsedSeconds(session.startTime, receivedAt, session.endTime)),
+    receivedAt,
+    running: !session.endTime && session.status !== 'COMPLETED',
+  };
+}
+
+export function advanceElapsedClock(clock, now = Date.now()) {
+  if (!clock) return 0;
+  const gap = clock.running ? Math.max(0, now - clock.receivedAt) / 1000 : 0;
+  return Math.min(10800, Math.max(0, Math.floor(clock.seconds + gap)));
+}
+
 export function remainingSeconds(deadline, now = Date.now()) {
   return Number.isFinite(Number(deadline)) ? Math.max(0, Math.ceil((Number(deadline) - now) / 1000)) : 0;
 }
@@ -13,7 +32,7 @@ export function formatClock(seconds) {
   const value = Math.max(0, Math.floor(Number(seconds) || 0));
   const minutes = Math.floor(value / 60);
   const tail = String(value % 60).padStart(2, '0');
-  return minutes >= 60 ? `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}:${tail}` : `${minutes}:${tail}`;
+  return minutes >= 60 ? `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}:${tail}` : `${String(minutes).padStart(2, '0')}:${tail}`;
 }
 
 // Same completed-set weight × reps rule as the existing backend; storage stays in kg.

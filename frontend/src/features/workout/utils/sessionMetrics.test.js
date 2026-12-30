@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { adjustRestDeadline, canFinishSession, elapsedSeconds, formatClock, matchesSavedSet, remainingSeconds, trainingVolume, validateSetDraft } from './sessionMetrics.js';
+import { adjustRestDeadline, advanceElapsedClock, canFinishSession, createElapsedClock, elapsedSeconds, formatClock, matchesSavedSet, remainingSeconds, trainingVolume, validateSetDraft } from './sessionMetrics.js';
 import { displayWeight, metricWeight } from '../../../common/utils/measurements.js';
 
 test('elapsed time uses timestamps across background gaps and freezes at completion', () => {
@@ -13,6 +13,30 @@ test('elapsed time uses timestamps across background gaps and freezes at complet
   assert.equal(elapsedSeconds(start, 0), 0);
   assert.equal(formatClock(3662), '1:01:02');
   assert.equal(formatClock(868), '14:28');
+  assert.equal(formatClock(0), '00:00');
+  assert.equal(formatClock(9), '00:09');
+  assert.equal(formatClock(60), '01:00');
+});
+
+test('elapsed clock includes phone-lock gaps without any interval callbacks', () => {
+  const receivedAt = Date.parse('2026-12-31T08:00:00Z');
+  const clock = createElapsedClock({ elapsedSeconds: 0, status: 'ACTIVE' }, receivedAt);
+  assert.equal(advanceElapsedClock(clock, receivedAt), 0);
+  assert.equal(advanceElapsedClock(clock, receivedAt + 2 * 60 * 60 * 1000), 7200);
+  assert.equal(advanceElapsedClock(clock, receivedAt + 4 * 60 * 60 * 1000), 10800);
+  const resumed = createElapsedClock({ elapsedSeconds: 7200, status: 'ACTIVE' }, receivedAt);
+  assert.equal(advanceElapsedClock(resumed, receivedAt + 5000), 7205);
+});
+
+test('missing elapsed values fall back to timestamps; completed clocks stay frozen', () => {
+  const startTime = '2026-12-31T08:00:00Z';
+  const receivedAt = Date.parse('2026-12-31T10:00:00Z');
+  for (const elapsed of [null, undefined, '', -1, 'invalid']) {
+    assert.equal(advanceElapsedClock(createElapsedClock({ startTime, elapsedSeconds: elapsed }, receivedAt), receivedAt), 7200);
+  }
+  const completed = createElapsedClock({ startTime, endTime: '2026-12-31T09:30:00Z', status: 'COMPLETED' }, receivedAt);
+  assert.equal(advanceElapsedClock(completed, receivedAt + 100000), 5400);
+  assert.equal(advanceElapsedClock(null, receivedAt), 0);
 });
 
 test('rest uses an absolute deadline, clamps completion and adjusts by 15 seconds', () => {

@@ -11,7 +11,7 @@ import WorkoutSummary from '../components/WorkoutSummary';
 import ExercisePhoto from '../../exercise/components/ExercisePhoto';
 import { readable } from '../../exercise/utils/exerciseCategories';
 import { getWorkoutProgress } from '../utils/workoutProgress';
-import { adjustRestDeadline, canFinishSession, elapsedSeconds, formatClock, matchesSavedSet, readStored, remainingSeconds, removeStored, store, trainingVolume } from '../utils/sessionMetrics';
+import { adjustRestDeadline, advanceElapsedClock, canFinishSession, createElapsedClock, formatClock, matchesSavedSet, readStored, remainingSeconds, removeStored, store, trainingVolume } from '../utils/sessionMetrics';
 import useMeasurements from '../../../common/hooks/useMeasurements';
 import '../styles/session.css';
 
@@ -29,8 +29,7 @@ export default function WorkoutLogScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [session, setSession] = useState(null);
-  const [elapsedBase, setElapsedBase] = useState(null);
-  const [elapsedAnchor, setElapsedAnchor] = useState(Date.now());
+  const [elapsedClock, setElapsedClock] = useState(null);
   const [split, setSplit] = useState(null);
   const [library, setLibrary] = useState([]);
   const [loggedSets, setLoggedSets] = useState([]);
@@ -69,13 +68,14 @@ export default function WorkoutLogScreen() {
       try {
         const [activeResult, exercisesResult, splitResult] =
           await Promise.allSettled([
-            getActiveWorkout(),
+            getActiveWorkout().then(response => ({ response, receivedAt: Date.now() })),
             getExercises(),
             getActiveSplit(),
           ]);
         if (activeResult.status === "rejected") throw activeResult.reason;
         if (exercisesResult.status === "rejected") throw exercisesResult.reason;
-        const active = activeResult.value.data?.data || null;
+        const active = activeResult.value.response.data?.data || null;
+        const receivedAt = activeResult.value.receivedAt;
         const exercises = exercisesResult.value.data?.data || [];
         const activeSplit =
           splitResult.status === "fulfilled"
@@ -85,12 +85,9 @@ export default function WorkoutLogScreen() {
           ? (await getWorkoutSets(active.id)).data?.data || []
           : [];
         if (cancelled) return;
-        const receivedAt = Date.now();
         setSession(active);
-        setNow(receivedAt);
-        setElapsedBase(active && Number.isFinite(Number(active.elapsedSeconds))
-          ? Number(active.elapsedSeconds) : active ? elapsedSeconds(active.startTime, receivedAt) : null);
-        setElapsedAnchor(receivedAt);
+        setNow(Date.now());
+        setElapsedClock(createElapsedClock(active, receivedAt));
         if (active) {
           setCurrentExerciseId(readStored(`workout_current_${active.id}`, ''));
           setRestSpan(Number(readStored(`workout_rest_span_${active.id}`, REST_SECONDS)) || REST_SECONDS);
@@ -160,8 +157,38 @@ export default function WorkoutLogScreen() {
     const interval = window.setInterval(tick, 1000);
     document.addEventListener('visibilitychange', tick);
     window.addEventListener('focus', tick);
-    return () => { window.clearInterval(interval); document.removeEventListener('visibilitychange', tick); window.removeEventListener('focus', tick); };
+    window.addEventListener('pageshow', tick);
+    return () => { window.clearInterval(interval); document.removeEventListener('visibilitychange', tick); window.removeEventListener('focus', tick); window.removeEventListener('pageshow', tick); };
   }, [session, restUntil]);
+
+  const sessionId = session?.id;
+  useEffect(() => {
+    if (!sessionId) return;
+    let cancelled = false;
+    let pending = false;
+    const resume = async () => {
+      if (document.visibilityState === 'hidden' || pending) return;
+      setNow(Date.now());
+      pending = true;
+      try {
+        const saved = (await getWorkout(sessionId)).data?.data;
+        if (cancelled || saved?.id !== sessionId) return;
+        const receivedAt = Date.now();
+        setElapsedClock(createElapsedClock(saved, receivedAt));
+        setNow(receivedAt);
+      } catch { /* Offline: keep advancing the existing wall-clock anchor. */ }
+      finally { pending = false; }
+    };
+    document.addEventListener('visibilitychange', resume);
+    window.addEventListener('focus', resume);
+    window.addEventListener('pageshow', resume);
+    return () => {
+      cancelled = true;
+      document.removeEventListener('visibilitychange', resume);
+      window.removeEventListener('focus', resume);
+      window.removeEventListener('pageshow', resume);
+    };
+  }, [sessionId]);
 
   useEffect(() => {
     if (completedSummary) document.getElementById('workout-complete-title')?.focus();
@@ -211,7 +238,7 @@ export default function WorkoutLogScreen() {
     .slice(0, 12);
   const totalVolume = trainingVolume(loggedSets);
   const workoutProgress = getWorkoutProgress(trackedExercises, loggedSets);
-  const elapsed = session ? Math.min(10800, (elapsedBase ?? elapsedSeconds(session.startTime, now)) + Math.floor(Math.max(0, now - elapsedAnchor) / 1000)) : 0;
+  const elapsed = session ? advanceElapsedClock(elapsedClock, now) : 0;
   const restRemaining = remainingSeconds(restUntil, now);
   const currentIndex = Math.max(0, trackedExercises.findIndex((exercise) => exercise.id === currentExerciseId));
   const currentExercise = trackedExercises[currentIndex];
@@ -251,8 +278,7 @@ export default function WorkoutLogScreen() {
         throw new Error("The workout did not start. Please try again.");
       setSession(started);
       const startedAt = Date.now();
-      setElapsedBase(Number.isFinite(Number(started.elapsedSeconds)) ? Number(started.elapsedSeconds) : 0);
-      setElapsedAnchor(startedAt);
+      setElapsedClock(createElapsedClock(started, startedAt));
       setNow(startedAt);
       setLoggedSets([]);
       setSelectedExerciseIds((current) => [
@@ -268,8 +294,7 @@ export default function WorkoutLogScreen() {
         if (active) {
           setSession(active);
           const startedAt = Date.now();
-          setElapsedBase(Number.isFinite(Number(active.elapsedSeconds)) ? Number(active.elapsedSeconds) : elapsedSeconds(active.startTime, startedAt));
-          setElapsedAnchor(startedAt);
+          setElapsedClock(createElapsedClock(active, startedAt));
           setNow(startedAt);
           setLoggedSets((await getWorkoutSets(active.id)).data?.data || []);
           setSelectedDayId(active.splitDayId || "");

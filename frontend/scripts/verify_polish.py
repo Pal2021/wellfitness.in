@@ -30,7 +30,7 @@ split = dict(id='fixture-split', name='Push / Pull', days=days)
 sets = [dict(id=f'fixture-set-{n}', exerciseId=exercise['id'], exerciseName=exercise['name'], setNumber=n, weightKg=60, reps=8, completed=True, isPr=n == 1) for n in [1,2,3]]
 sessions = [dict(id=f'fixture-session-{n}', status='COMPLETED', splitDayLabel='Push', startTime=(now-timedelta(days=n+1, minutes=45)).isoformat(), endTime=(now-timedelta(days=n+1)).isoformat(), totalVolumeKg=1440) for n in range(4)]
 history = [dict(sessionId=s['id'], startTime=s['startTime'], splitDayLabel='Push', sets=sets, bestWeightKg=60, volumeKg=1440) for s in sessions]
-active = dict(id='fixture-active', status='IN_PROGRESS', startTime=(now-timedelta(minutes=12)).isoformat(), splitDayId=days[now.weekday()]['id'], splitDayLabel='Push', elapsedSeconds=720)
+active = dict(id='fixture-active', status='ACTIVE', startTime=(now-timedelta(minutes=12)).isoformat(), splitDayId=days[now.weekday()]['id'], splitDayLabel='Push', elapsedSeconds=720)
 targets = dict(calories=2200, proteinGrams=150, carbsGrams=250, fatGrams=65)
 meal = dict(id='fixture-meal', loggedDate=today, mealType='BREAKFAST', foodName='Eggs', serving='2 eggs', calories=140, proteinGrams=12, carbsGrams=1, fatGrams=10)
 meals = [meal]
@@ -126,6 +126,13 @@ with sync_playwright() as p:
                     check(active_nav.locator('.nav-symbol').count() == 1, path+' active custom symbol has text and current state '+theme)
             for width in [320,360,390,430,768,1024,1440,1920]:
                 page.set_viewport_size({'width': width, 'height': 900 if width >= 768 else 844})
+                # Resize can animate the workspace inset. Capture its settled geometry.
+                page.wait_for_function("""() => {
+                    const nav = document.querySelector('.side-nav');
+                    const workspace = document.querySelector('.app-workspace');
+                    return !nav || !workspace || getComputedStyle(nav).display === 'none' ||
+                        workspace.getBoundingClientRect().left >= nav.getBoundingClientRect().right - 1;
+                }""")
                 fits = page.evaluate('document.documentElement.scrollWidth<=innerWidth')
                 if not fits: overflow.append(dict(path=path, theme=theme, width=width))
                 if args.stage != 'before': check(fits, path+f' {theme} {width}px no overflow')

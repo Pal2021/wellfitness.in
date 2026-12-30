@@ -264,27 +264,14 @@ def exercise_settings(page, theme):
     assert all(v is None for v in writes[-1]['data'].values())
     checks.append(f'{theme}: clearing all targets preserves existing removal behavior')
 
-    page.get_by_role('button', name='Delete account', exact=False).click()
-    deletion = page.get_by_role('dialog', name='Delete account?', exact=True)
-    field = deletion.get_by_label('Type DELETE to confirm')
-    expect(field).to_be_focused()
-    field.fill('delete')
-    expect(deletion.get_by_role('button', name='Delete permanently')).to_be_disabled()
-    page.keyboard.press('Escape')
-    expect(deletion).not_to_be_visible()
-    page.get_by_role('button', name='Delete account', exact=False).click()
-    field.fill('DELETE')
-    deletion.get_by_role('button', name='Delete permanently').click()
-    expect(deletion.get_by_role('alert')).to_contain_text('Fixture deletion failed')
-    assert page.evaluate("localStorage.getItem('authToken')") == 'phase9-isolated-fixture'
-    page.screenshot(path=str(output / f'delete-error-390-{theme}.png'))
-    deletion.get_by_role('button', name='Cancel').click()
-    checks.append(f'{theme}: exact deletion confirmation; failure preserves account and focus behavior')
-    state['deletion_enabled'] = False
-    page.reload(wait_until='domcontentloaded')
-    expect(page.get_by_role('heading', name='Account', exact=True)).to_be_visible()
-    expect(page.get_by_role('button', name='Delete account', exact=False)).to_have_count(0)
-    checks.append(f'{theme}: account deletion remains feature-gated')
+    for enabled in [True, False]:
+        state['deletion_enabled'] = enabled
+        page.reload(wait_until='domcontentloaded')
+        expect(page.get_by_role('heading', name='Account', exact=True)).to_be_visible()
+        expect(page.get_by_role('button', name='Delete account', exact=False)).to_have_count(0)
+        expect(page.get_by_role('dialog', name='Delete account?', exact=True)).to_have_count(0)
+    assert not any(w['method'] == 'DELETE' and w['path'] == '/profile' for w in writes)
+    checks.append(f'{theme}: account deletion stays hidden regardless of server availability; no delete request')
     page.get_by_role('button', name='Sign out', exact=True).click()
     page.get_by_role('dialog', name='Sign out?', exact=True).get_by_role('button', name='Cancel').click()
     assert page.evaluate("localStorage.getItem('authToken')") == 'phase9-isolated-fixture'
@@ -336,18 +323,7 @@ def exercise_settings(page, theme):
     expect(page.get_by_role('button', name='Retry targets')).not_to_be_visible()
     checks.append(f'{theme}: plan and nutrition errors recover independently')
 
-    # Destructive actions only touch these in-memory fixtures. Existing logout behavior is exercised unchanged.
-    state['deletion_enabled'] = True
-    page.reload(wait_until='domcontentloaded')
-    page.get_by_role('button', name='Delete account', exact=True).click()
-    state['fail_delete'] = False
-    page.get_by_role('dialog', name='Delete account?', exact=True).get_by_label('Type DELETE to confirm').fill('DELETE')
-    page.get_by_role('dialog', name='Delete account?', exact=True).get_by_role('button', name='Delete permanently').click()
-    page.wait_for_url('**/login')
-    assert page.evaluate("localStorage.getItem('authToken')") is None
-    checks.append(f'{theme}: synthetic deletion succeeds and invokes existing logout')
-    page.evaluate("localStorage.setItem('authToken','phase9-isolated-fixture')")
-    page.goto(args.base + '/profile', wait_until='domcontentloaded')
+    # Sign-out only clears this synthetic browser session.
     page.get_by_role('button', name='Sign out', exact=True).click()
     page.get_by_role('dialog', name='Sign out?', exact=True).get_by_role('button', name='Sign out', exact=True).click()
     page.wait_for_url('**/login')

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CalendarDays, Clock3, History, LayoutList, LogOut, Moon, Pencil, Ruler, Settings2, ShieldCheck, Sun, Target, Trash2, Weight, CircleHelp, FileText } from 'lucide-react';
+import { CalendarDays, Clock3, History, LayoutList, LogOut, Moon, Pencil, Ruler, Settings2, ShieldCheck, Sun, Target, Weight, CircleHelp, FileText } from 'lucide-react';
 import { useAuth } from '../../../common/context/AuthContext';
 import { useTheme } from '../../../common/context/ThemeContext';
-import { getProfile, updateProfile, getAccountDeletionAvailability } from '../../../services/apiClient';
+import { getProfile, updateProfile } from '../../../services/apiClient';
 import { formatHeight, formatWeight } from '../../../common/utils/measurements';
 import { getActiveUserSplit } from '../../split/services/splitService';
 import AppButton from '../../../common/components/AppButton';
@@ -15,7 +15,6 @@ import SettingsItem from '../components/SettingsItem';
 import PersonalPlanSummary from '../components/PersonalPlanSummary';
 import NutritionSettings from '../components/NutritionSettings';
 import ConnectedApps from '../components/ConnectedApps';
-import DeleteAccountDialog from '../components/DeleteAccountDialog';
 import { profileGoals } from '../utils/profileForm';
 import '../styles/profile.css';
 
@@ -38,18 +37,10 @@ export default function ProfileScreen() {
   const [saveError, setSaveError] = useState('');
   const [feedback, setFeedback] = useState('');
   const [recalculatePrompt, setRecalculatePrompt] = useState(false);
-  const [deletionEnabled, setDeletionEnabled] = useState(false);
-  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [signOut, setSignOut] = useState(false);
   const loadId = useRef(0);
   const pending = useRef(false);
 
-  useEffect(() => {
-    let alive = true;
-    getAccountDeletionAvailability().then(({ data }) => { if (alive) setDeletionEnabled(data?.data?.enabled === true); })
-      .catch(() => { if (alive) setDeletionEnabled(false); });
-    return () => { alive = false; };
-  }, []);
   const load = useCallback(async () => {
     const request = ++loadId.current;
     setLoading(true); setLoadError('');
@@ -118,7 +109,6 @@ export default function ProfileScreen() {
           <ConnectedApps />
           <SettingsGroup title="Account" footer="Your saved records stay in your account when you sign out.">
             <SettingsItem icon={LogOut} label="Sign out" onClick={() => setSignOut(true)} />
-            {deletionEnabled && <SettingsItem icon={Trash2} label="Delete account" ariaLabel="Delete account" detail="Permanently remove your account and records" destructive onClick={() => setShowDeleteDialog(true)} />}
           </SettingsGroup>
           <SettingsGroup title="Help & information">
             <SettingsItem icon={CircleHelp} label="Help & support" onClick={() => navigate('/support')} />
@@ -130,7 +120,6 @@ export default function ProfileScreen() {
       </div>
     </>}
     {activeEditor && <ProfileEditor key={activeEditor} type={activeEditor} user={user} saving={saving} error={saveError} onSave={saveChanges} onClose={() => setActiveEditor(null)} />}
-    {showDeleteDialog && <DeleteAccountDialog onClose={() => setShowDeleteDialog(false)} onDeleted={logout} />}
     {signOut && <ProfileDialog title="Sign out?" description="Your saved records stay in your account. Sign in again whenever you are ready." onClose={() => setSignOut(false)}>
       <div className="profile-sheet-actions"><AppButton variant="secondary" onClick={() => setSignOut(false)}>Cancel</AppButton><AppButton onClick={logout}>Sign out</AppButton></div>
     </ProfileDialog>}
