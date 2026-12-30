@@ -97,11 +97,13 @@ class OAuthLinkController {
         StringBuilder controls = new StringBuilder();
         Map<String, String> labels = Map.of("profile:read", "Fitness profile and goals",
                 "workouts:read", "Workouts, plans and personal records", "nutrition:read", "Nutrition and meal history",
-                "weight:read", "Body weight and progress");
+                "weight:read", "Body weight and progress", "nutrition:write", "Add and update meals and nutrition goals",
+                "workouts:write", "Add and update private exercises and workout sets");
         for (String permission : OAuthSettings.SCOPES) if (requested.contains(permission)) {
             controls.append("<label class=\"permission\"><input type=\"checkbox\" name=\"scope\" value=\"")
-                    .append(permission).append("\" checked><span>").append(labels.get(permission))
-                    .append("<small>Read only</small></span></label>");
+                    .append(permission).append(permission.endsWith(":write") ? "\"><span>" : "\" checked><span>").append(labels.get(permission))
+                    .append(permission.endsWith(":write") ? "<small>Optional: can change these records</small>" : "<small>Read only</small>")
+                    .append("</span></label>");
         }
         return """
                 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -118,10 +120,10 @@ class OAuthLinkController {
                 button.secondary{background:var(--surface);color:var(--text)}:focus-visible{outline:3px solid var(--accent);outline-offset:4px}
                 @media(prefers-reduced-motion:no-preference){button{transition:transform 150ms}button:active{transform:scale(.96)}}
                 </style></head><body><main><header>WellFitness</header><h1>Connect ChatGPT</h1>
-                <p>Signed in as %s</p><p>Choose what ChatGPT may read when you ask for fitness guidance. It cannot change your data.</p>
+                <p>Signed in as %s</p><p>Choose what ChatGPT may read. Optional write permissions let it log or correct meals, goals, exercises and sets when you request changes.</p>
                 <form method="post" action="/oauth2/authorize"><input type="hidden" name="client_id" value="%s">
                 <input type="hidden" name="state" value="%s"><input type="hidden" name="%s" value="%s">
-                <fieldset><legend>Allow read access</legend>%s</fieldset>
+                <fieldset><legend>Choose permissions</legend>%s</fieldset>
                 <p>By allowing access, you agree that WellFitness may send your selected fitness, nutrition and body weight data to OpenAI for use in ChatGPT when requested. This information can be sensitive.</p>
                 <p>This connection is for general fitness, not medical care. Do not use it to share medical records or protected health information.</p>
                 <p>You can disconnect in Profile &rarr; Connected Apps at any time. Disconnecting stops future access; it does not delete information already shared with ChatGPT.</p>
@@ -129,7 +131,7 @@ class OAuthLinkController {
                 <form method="post" action="/oauth2/authorize"><input type="hidden" name="client_id" value="%s">
                 <input type="hidden" name="state" value="%s"><input type="hidden" name="%s" value="%s">
                 <button class="secondary" type="submit">Cancel</button></form>
-                <p>This connection cannot change your workouts, meals or body weight.</p></main>
+                <p>Read permissions do not allow changes. Write permissions apply only to the selected categories; body weight remains read only.</p></main>
                 <script nonce="%s">
                 (() => {
                   let submitting = false;

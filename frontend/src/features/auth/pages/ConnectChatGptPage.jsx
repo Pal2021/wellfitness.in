@@ -36,8 +36,8 @@ export default function ConnectChatGptPage() {
   return <main className="mx-auto max-w-md px-4 py-16">
     <ShieldCheck size={36} className="text-brand" aria-hidden="true" />
     <h1 className="mt-6 text-[34px] font-bold leading-tight">Connect ChatGPT</h1>
-    <p className="mt-4 text-muted">Continue with your WellFitness account, then choose read-only permissions.</p>
-    <p className="mt-3 text-sm text-muted">ChatGPT cannot change your data. Disconnect anytime in Profile → Connected Apps.</p>
+    <p className="mt-4 text-muted">Continue with your WellFitness account, then choose read permissions and optional nutrition or workout write access.</p>
+    <p className="mt-3 text-sm text-muted">Write access lets ChatGPT log or correct records you request. Disconnect anytime in Profile → Connected Apps.</p>
     {error && <p role="alert" className="mt-4 text-negative">{error}</p>}
     <button type="button" disabled={busy || isLoading} onClick={continueLink} className="app-button app-button--primary mt-8 w-full">
       {busy ? 'Connecting…' : isAuthenticated ? 'Continue to permissions' : 'Sign in to WellFitness'}

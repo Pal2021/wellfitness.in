@@ -84,7 +84,7 @@ class WorkoutServiceTest {
         WorkoutSession session = WorkoutSession.builder().id(sessionId).userId(userId).status("ACTIVE").build();
         LogSetRequest request = LogSetRequest.builder().exerciseId(exerciseId).setNumber(1)
                 .weightKg(new BigDecimal("40")).reps(8).build();
-        when(sessionRepository.findById(sessionId)).thenReturn(Optional.of(session));
+        when(sessionRepository.findByIdForUpdate(sessionId)).thenReturn(Optional.of(session));
         when(setRepository.existsBySessionIdAndExerciseIdAndSetNumber(sessionId, exerciseId, 1)).thenReturn(true);
 
         assertThrows(BadRequestException.class, () -> workoutService.logSet(userId, sessionId, request));

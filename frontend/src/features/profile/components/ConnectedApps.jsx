@@ -26,7 +26,7 @@ export default function ConnectedApps() {
     <h2 id="connected-apps-title" className="text-lg font-semibold">Connected Apps</h2>
     {error && <p className="mt-3 text-sm text-negative" role="alert">{error}</p>}
     {data?.apps?.length ? <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-      <div><h3 className="font-semibold">ChatGPT</h3><p className="text-sm text-muted">Read-only access you approved</p></div>
+      <div><h3 className="font-semibold">ChatGPT</h3><p className="text-sm text-muted">Only the read and optional write permissions you approved</p></div>
       <button type="button" className="app-button app-button--secondary" disabled={busy} onClick={disconnect}>
         <Unplug size={16} aria-hidden="true" />{busy ? 'Disconnecting…' : 'Disconnect'}
       </button>

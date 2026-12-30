@@ -88,6 +88,9 @@ class OAuthIntegrationTest {
     @Autowired UserSplitRepository splits;
     @Autowired PersonalRecordRepository personalRecords;
     @Autowired com.wellfitness.features.planning.PersonalizedPlanRepository personalizedPlans;
+    @Autowired McpFitnessWriteService writes;
+    @Autowired WorkoutService workoutService;
+    @MockBean McpProductNutrition products;
     @LocalServerPort int port;
     @MockBean EmailService emails;
     @MockBean EmailOtpService otps;
@@ -104,7 +107,7 @@ class OAuthIntegrationTest {
     @Test void discoveryAndAnonymousChallenge() throws Exception {
         mvc.perform(get("/.well-known/oauth-protected-resource"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.resource").value(RESOURCE))
-                .andExpect(jsonPath("$.scopes_supported.length()").value(4));
+                .andExpect(jsonPath("$.scopes_supported.length()").value(6));
         mvc.perform(get("/.well-known/oauth-authorization-server"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.issuer").value("https://auth.wellfitness.test"))
                 .andExpect(jsonPath("$.code_challenge_methods_supported[0]").value("S256"))
@@ -269,9 +272,15 @@ class OAuthIntegrationTest {
         java.nio.file.Files.writeString(java.nio.file.Path.of(System.getProperty("java.io.tmpdir"),
                 "wellfitness-consent-submit-guard.html"), consent.body());
         String form = consent.body().split("<form", 2)[1].split("</form>", 2)[0];
-        var fields = java.util.regex.Pattern.compile("name=\"([^\"]+)\" value=\"([^\"]*)\"").matcher(form);
+        // A browser submits checked checkboxes only; optional write scopes start unchecked.
+        var controls = java.util.regex.Pattern.compile("<input[^>]*>").matcher(form);
         var encoded = new ArrayList<String>();
-        while (fields.find()) encoded.add(enc(fields.group(1)) + "=" + enc(fields.group(2)));
+        while (controls.find()) {
+            String control = controls.group();
+            if (control.contains("type=\"checkbox\"") && !control.contains(" checked")) continue;
+            var fields = java.util.regex.Pattern.compile("name=\"([^\"]+)\" value=\"([^\"]*)\"").matcher(control);
+            if (fields.find()) encoded.add(enc(fields.group(1)) + "=" + enc(fields.group(2)));
+        }
         assertThat(encoded.stream().filter(value -> value.startsWith("scope=")).count()).isEqualTo(4);
         var submission = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/oauth2/authorize"))
                 .header("Cookie", cookie).header("Origin", "https://auth.wellfitness.test")
@@ -456,10 +465,12 @@ class OAuthIntegrationTest {
         fitnessFixture(other);
         var rpc = new FitnessRpc(tokens(owner));
         var discovery = rpc.request("tools/list", Map.of()).path("result").path("tools");
-        assertThat(discovery.size()).isEqualTo(10); // Nine production reads plus the retained connectivity probe.
+        assertThat(discovery.size()).isEqualTo(18); // Existing reads/probe, logging context and seven writes.
         for (JsonNode tool : discovery) {
-            assertThat(tool.at("/annotations/readOnlyHint").asBoolean()).isTrue();
-            assertThat(tool.at("/annotations/destructiveHint").asBoolean()).isFalse();
+            boolean write = tool.at("/securitySchemes/0/scopes/0").asText().endsWith(":write");
+            assertThat(tool.at("/annotations/readOnlyHint").asBoolean()).isEqualTo(!write);
+            assertThat(tool.at("/annotations/destructiveHint").asBoolean()).isEqualTo(write && tool.path("name").asText().startsWith("update_"));
+            assertThat(tool.at("/annotations/idempotentHint").asBoolean()).isTrue();
             assertThat(tool.at("/securitySchemes/0/type").asText()).isEqualTo("oauth2");
         }
         var profile = rpc.data("get_fitness_profile", Map.of());
@@ -605,7 +616,7 @@ class OAuthIntegrationTest {
 
     @Test void eachToolScopeAndSummaryAllScopesAreEnforced() throws Exception {
         var fixture = fitnessFixture(owner);
-        for (String scope : OAuthSettings.SCOPES) {
+        for (String scope : OAuthSettings.READ_SCOPES) {
             var full = tokens(owner);
             var narrowed = json(mvc.perform(post("/oauth2/token").with(httpBasic(CLIENT, SECRET)).param("grant_type", "refresh_token")
                     .param("refresh_token", full.path("refresh_token").asText()).param("resource", RESOURCE).param("scope", scope))
@@ -735,6 +746,13 @@ class OAuthIntegrationTest {
         private int id = 2;
         FitnessRpc(JsonNode tokens) throws Exception {
             this.tokens = tokens;
+            var saved = authorizations.findByToken(tokens.path("access_token").asText(), OAuth2TokenType.ACCESS_TOKEN);
+            assertThat(saved).as("Issued token has a persisted grant").isNotNull();
+            assertThat(saved.getAccessToken()).as("Issued grant has an access token").isNotNull();
+            assertThat(saved.getAccessToken().isInvalidated()).as("Issued grant was not revoked").isFalse();
+            assertThat(saved.getAccessToken().isExpired()).as("Issued token has not expired").isFalse();
+            assertThat(saved.getAccessToken().isBeforeUse()).as("Issued token is not before its validity window").isFalse();
+            assertThatCode(() -> grants.introspect(tokens.path("access_token").asText())).doesNotThrowAnyException();
             var init = send(client, tokens, null, mapper.writeValueAsString(Map.of("jsonrpc", "2.0", "id", 1, "method", "initialize",
                     "params", Map.of("protocolVersion", "2025-11-25", "capabilities", Map.of(), "clientInfo", Map.of("name", "fitness-test", "version", "1")))));
             assertThat(init.statusCode()).isEqualTo(200);
@@ -798,6 +816,248 @@ class OAuthIntegrationTest {
                 .param("refresh_token", token).param("resource", RESOURCE));
     }
     private JsonNode tokens(User user) throws Exception { return json(token(code(user), VERIFIER, RESOURCE).andExpect(status().isOk()).andReturn()); }
+
+    private JsonNode scopedTokens(User account, List<String> scopes) throws Exception {
+        jdbc.update("DELETE FROM oauth2_authorization_consent WHERE principal_name=?", account.getId().toString());
+        var begin = mvc.perform(get("/oauth2/authorize").with(user(account.getId().toString()))
+                .queryParam("response_type", "code").queryParam("client_id", CLIENT).queryParam("redirect_uri", CALLBACK)
+                .queryParam("scope", String.join(" ", scopes)).queryParam("state", UUID.randomUUID().toString())
+                .queryParam("resource", RESOURCE).queryParam("code_challenge", challenge()).queryParam("code_challenge_method", "S256"))
+                .andExpect(status().is3xxRedirection()).andReturn();
+        String location = begin.getResponse().getRedirectedUrl();
+        if (query(location, "code") == null) {
+            location = mvc.perform(post("/oauth2/authorize").with(user(account.getId().toString())).with(csrf())
+                    .param("client_id", CLIENT).param("state", query(location, "state"))
+                    .param("scope", scopes.toArray(String[]::new))).andExpect(status().is3xxRedirection())
+                    .andReturn().getResponse().getRedirectedUrl();
+        }
+        return json(token(query(location, "code"), VERIFIER, RESOURCE).andExpect(status().isOk()).andReturn());
+    }
+
+    private Map<String, Object> mealArguments() {
+        return new LinkedHashMap<>(Map.of("request_id", UUID.randomUUID().toString(), "logged_date", LocalDate.now().toString(),
+                "meal_type", "BREAKFAST", "food_name", "Test oats", "calories", 300, "protein_grams", 12,
+                "nutrition_source", "ESTIMATED"));
+    }
+    private static Map<String, Object> changed(Map<String, Object> args, String key, Object value) {
+        var copy = new LinkedHashMap<>(args); copy.put(key, value); return copy;
+    }
+    private static void rejected(JsonNode rpc) {
+        assertThat(rpc.has("error") || rpc.at("/result/isError").asBoolean()).as(rpc.toString()).isTrue();
+    }
+
+    @Test void nutritionWritesRetryOnceAndCorrectionsDoNotDoubleCountCalories() throws Exception {
+        var rpc = new FitnessRpc(tokens(owner));
+        var args = mealArguments();
+        var first = rpc.data("add_meal_entry", args);
+        assertThat(rpc.data("add_meal_entry", args)).isEqualTo(first);
+        rejected(rpc.request("tools/call", Map.of("name", "add_meal_entry", "arguments", changed(args, "calories", 400))));
+        assertThat(meals.findByUserIdAndLoggedDateOrderByCreatedAtAsc(owner.getId(), LocalDate.now())).hasSize(1);
+        var update = changed(changed(args, "request_id", UUID.randomUUID().toString()), "entry_id", first.path("entry_id").asText());
+        update.put("calories", 450); update.put("protein_grams", 18);
+        var corrected = rpc.data("update_meal_entry", update);
+        assertThat(corrected.at("/daily_totals/calories").asInt()).isEqualTo(450);
+        assertThat(rpc.data("update_meal_entry", update)).isEqualTo(corrected);
+        var diary = rpc.data("get_diet_history", Map.of());
+        assertThat(diary.at("/range_totals/calories").asInt()).isEqualTo(450);
+        assertThat(diary.at("/meals/items/0/nutrition_source").asText()).isEqualTo("ESTIMATED");
+        assertThat(diary.at("/meals/items/0/verification_basis").asText()).isEqualTo("UNVERIFIED");
+        assertThat(diary.at("/meals/items/0/carbs_g").isNull()).isTrue();
+        // Identical food can genuinely be consumed again: a distinct intent remains a separate entry.
+        rpc.data("add_meal_entry", changed(args, "request_id", UUID.randomUUID().toString()));
+        assertThat(rpc.data("get_diet_history", Map.of()).at("/range_totals/calories").asInt()).isEqualTo(750);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ai_daily_usage WHERE user_id=?", Integer.class, owner.getId().toString())).isZero();
+    }
+
+    @Test void targetUpdatesPreserveOmittedMacrosAndUseAbsoluteCalories() throws Exception {
+        targets.save(NutritionTarget.builder().userId(owner.getId()).calories(2000).proteinGrams(new BigDecimal("100"))
+                .carbsGrams(new BigDecimal("250")).fatGrams(new BigDecimal("60")).build());
+        var rpc = new FitnessRpc(scopedTokens(owner, List.of("nutrition:write")));
+        var args = Map.<String, Object>of("request_id", UUID.randomUUID().toString(), "calories", 2200);
+        assertThat(rpc.data("update_nutrition_targets", args).at("/daily_targets/calories").asInt()).isEqualTo(2200);
+        rpc.data("update_nutrition_targets", args);
+        var target = targets.findById(owner.getId()).orElseThrow();
+        assertThat(target.getCalories()).isEqualTo(2200);
+        assertThat(target.getProteinGrams()).isEqualByComparingTo("100");
+        rejected(rpc.request("tools/call", Map.of("name", "update_nutrition_targets", "arguments", Map.of("request_id", UUID.randomUUID().toString()))));
+    }
+
+    @Test void productVerificationIsServerDerivedAndLookupFailureDoesNotSaveOrConsumeRequestKey() throws Exception {
+        String barcode = "12345678";
+        var rpc = new FitnessRpc(tokens(owner));
+        var args = Map.<String, Object>of("request_id", UUID.randomUUID().toString(), "logged_date", LocalDate.now().toString(),
+                "meal_type", "LUNCH", "nutrition_source", "VERIFIED_PRODUCT", "barcode", barcode, "grams", 150);
+        org.mockito.Mockito.when(products.lookup(org.mockito.ArgumentMatchers.eq(barcode), org.mockito.ArgumentMatchers.any()))
+                .thenThrow(new IllegalArgumentException("Product unavailable"));
+        rejected(rpc.request("tools/call", Map.of("name", "add_meal_entry", "arguments", args)));
+        assertThat(meals.findByUserIdAndLoggedDateOrderByCreatedAtAsc(owner.getId(), LocalDate.now())).isEmpty();
+        org.mockito.Mockito.when(products.lookup(org.mockito.ArgumentMatchers.eq(barcode), org.mockito.ArgumentMatchers.any()))
+                .thenReturn(new McpProductNutrition.Product("Packaged oats", 225, new BigDecimal("9"), null, new BigDecimal("4.5"),
+                        "https://world.openfoodfacts.org/product/" + barcode));
+        rejected(rpc.request("tools/call", Map.of("name", "add_meal_entry", "arguments", changed(args, "calories", 1))));
+        var result = rpc.data("add_meal_entry", args);
+        assertThat(result.path("calories").asInt()).isEqualTo(225);
+        assertThat(result.path("verification_basis").asText()).isEqualTo("PRODUCT_DATABASE_MATCH");
+        assertThat(result.path("carbs_g").isNull()).isTrue();
+        assertThat(rpc.data("add_meal_entry", args)).isEqualTo(result);
+        // An ordinary app edit cannot retain the previous database verification.
+        mvc.perform(put("/api/diet/entries/" + result.path("entry_id").asText()).header("Authorization", bearer(owner))
+                        .contentType("application/json").content(mapper.writeValueAsString(Map.of("loggedDate", LocalDate.now().toString(),
+                                "mealType", "LUNCH", "foodName", "Edited food", "calories", 200))))
+                .andExpect(status().isOk());
+        assertThat(meals.findById(UUID.fromString(result.path("entry_id").asText())).orElseThrow().getNutritionSource()).isEqualTo("UNKNOWN");
+    }
+
+    @Test void readOnlyGrantCannotWriteOrEscalateThroughRefreshAndSummaryStillNeedsOnlyReadScopes() throws Exception {
+        var tokens = scopedTokens(owner, OAuthSettings.READ_SCOPES);
+        var rpc = new FitnessRpc(tokens);
+        for (var tool : List.of("add_meal_entry", "update_meal_entry", "update_nutrition_targets", "create_exercise", "update_exercise", "log_workout_set", "update_workout_set")) {
+            var id = UUID.randomUUID().toString();
+            Map<String, Object> arguments = switch (tool) {
+                case "add_meal_entry" -> mealArguments();
+                case "update_meal_entry" -> changed(mealArguments(), "entry_id", id);
+                case "update_nutrition_targets" -> Map.of("request_id", id, "calories", 2000);
+                case "create_exercise" -> Map.of("request_id", id, "name", "Test", "muscle_group", "BACK", "equipment", "CABLE", "difficulty", "BEGINNER");
+                case "update_exercise" -> Map.of("request_id", id, "exercise_id", id, "name", "Test");
+                case "log_workout_set" -> Map.of("request_id", id, "session_id", id, "exercise_id", id, "set_number", 1, "weight_kg", 20, "reps", 8);
+                default -> Map.of("request_id", id, "set_id", id, "weight_kg", 20, "reps", 8);
+            };
+            var response = rpc.request("tools/call", Map.of("name", tool, "arguments", arguments));
+            assertThat(response.at("/result/structuredContent/error").asText()).isEqualTo("insufficient_scope");
+        }
+        rpc.data("get_fitness_summary", Map.of());
+        mvc.perform(post("/oauth2/token").with(httpBasic(CLIENT, SECRET)).param("grant_type", "refresh_token")
+                        .param("refresh_token", tokens.path("refresh_token").asText()).param("resource", RESOURCE).param("scope", "nutrition:write"))
+                .andExpect(status().isBadRequest());
+        assertThat(meals.findByUserIdAndLoggedDateOrderByCreatedAtAsc(owner.getId(), LocalDate.now())).isEmpty();
+    }
+
+    @Test void writeConsentIsExplicitAndUncheckedWhileReadChoicesRemainChecked() throws Exception {
+        var response = mvc.perform(get("/oauth2/consent").with(user(owner.getId().toString())).param("client_id", CLIENT)
+                        .param("state", "test-consent").param("scope", "profile:read nutrition:write workouts:write"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(response).contains("value=\"profile:read\" checked", "value=\"nutrition:write\"><span>", "value=\"workouts:write\"><span>", "Optional: can change");
+        assertThat(response).doesNotContain("value=\"nutrition:write\" checked", "value=\"workouts:write\" checked");
+    }
+
+    @Test void exercisesArePrivateAndUpdatesCannotRewriteGlobalOrForeignExercises() throws Exception {
+        var rpc = new FitnessRpc(tokens(owner));
+        var create = Map.<String, Object>of("request_id", UUID.randomUUID().toString(), "name", "Private row " + UUID.randomUUID(),
+                "muscle_group", "BACK", "equipment", "DUMBBELL", "difficulty", "BEGINNER");
+        var result = rpc.data("create_exercise", create);
+        assertThat(rpc.data("create_exercise", create)).isEqualTo(result);
+        UUID id = UUID.fromString(result.path("exercise_id").asText());
+        assertThat(exercises.findById(id).orElseThrow().getUserId()).isEqualTo(owner.getId());
+        rejected(rpc.request("tools/call", Map.of("name", "create_exercise", "arguments", changed(create, "request_id", UUID.randomUUID().toString()))));
+        var patch = Map.<String, Object>of("request_id", UUID.randomUUID().toString(), "exercise_id", id.toString(), "difficulty", "ADVANCED");
+        rpc.data("update_exercise", patch);
+        assertThat(exercises.findById(id).orElseThrow().getDifficulty()).isEqualTo("ADVANCED");
+        var foreign = new FitnessRpc(tokens(other));
+        rejected(foreign.request("tools/call", Map.of("name", "update_exercise", "arguments", patch)));
+        var global = exercises.save(Exercise.builder().name("Global " + UUID.randomUUID()).muscleGroup("BACK").equipment("CABLE").difficulty("BEGINNER").build());
+        rejected(rpc.request("tools/call", Map.of("name", "update_exercise", "arguments", changed(patch, "exercise_id", global.getId().toString()))));
+        rejected(rpc.request("tools/call", Map.of("name", "update_exercise", "arguments", changed(patch, "equipment", "MACHINE"))));
+        assertThat(foreign.data("get_workout_logging_context", Map.of("search", create.get("name"))).path("exercises")).isEmpty();
+    }
+
+    @Test void loggedSetsAreUniqueAndCompletedSetCorrectionsRecalculateVolumeAndPrWithoutChangingDates() throws Exception {
+        var exercise = exercises.save(Exercise.builder().name("Correction test " + UUID.randomUUID()).userId(owner.getId())
+                .equipment("DUMBBELL").muscleGroup("CHEST").difficulty("BEGINNER").build());
+        var session = workoutService.startSession(owner.getId(), null);
+        var rpc = new FitnessRpc(tokens(owner));
+        var args = Map.<String, Object>of("request_id", UUID.randomUUID().toString(), "session_id", session.getId().toString(),
+                "exercise_id", exercise.getId().toString(), "set_number", 1, "weight_kg", 40, "reps", 10);
+        var first = rpc.data("log_workout_set", args);
+        assertThat(rpc.data("log_workout_set", args)).isEqualTo(first);
+        rejected(rpc.request("tools/call", Map.of("name", "log_workout_set", "arguments", changed(args, "request_id", UUID.randomUUID().toString()))));
+        rpc.data("log_workout_set", changed(changed(changed(args, "request_id", UUID.randomUUID().toString()), "set_number", 2), "weight_kg", 30));
+        var context = rpc.data("get_workout_logging_context", Map.of("search", exercise.getName()));
+        assertThat(context.path("active_session_id").asText()).isEqualTo(session.getId().toString());
+        assertThat(context.path("active_sets")).hasSize(2);
+        assertThat(first.path("weight_convention").asText()).isEqualTo("DUMBBELL_PER_HAND");
+        var finished = workoutService.endSession(owner.getId(), session.getId());
+        var originalEnd = workouts.findById(finished.getId()).orElseThrow().getEndTime();
+        var row = workoutSets.findById(UUID.fromString(first.path("set_id").asText())).orElseThrow();
+        var originalLogged = row.getLoggedAt();
+        var patch = Map.<String, Object>of("request_id", UUID.randomUUID().toString(), "set_id", row.getId().toString(), "weight_kg", 20, "reps", 5);
+        var corrected = rpc.data("update_workout_set", patch);
+        assertThat(corrected.path("session_volume_kg").decimalValue()).isEqualByComparingTo("400");
+        assertThat(rpc.data("update_workout_set", patch)).isEqualTo(corrected);
+        assertThat(workoutSets.findById(row.getId()).orElseThrow().getLoggedAt()).isEqualTo(originalLogged);
+        assertThat(workouts.findById(session.getId()).orElseThrow().getEndTime()).isEqualTo(originalEnd);
+        assertThat(personalRecords.findByUserIdAndExerciseId(owner.getId(), exercise.getId()).orElseThrow().getWeightKg()).isEqualByComparingTo("30");
+        assertThat(workoutSets.findBySessionIdOrderByLoggedAtAsc(session.getId())).hasSize(2);
+        var foreign = new FitnessRpc(tokens(other));
+        rejected(foreign.request("tools/call", Map.of("name", "update_workout_set", "arguments", changed(patch, "request_id", UUID.randomUUID().toString()))));
+        rejected(foreign.request("tools/call", Map.of("name", "log_workout_set", "arguments", changed(changed(args, "request_id", UUID.randomUUID().toString()), "set_number", 3))));
+    }
+
+    @Test void mealWritesCannotUseAnotherAccountsEntryOrCallerSuppliedIdentity() throws Exception {
+        var ownerRpc = new FitnessRpc(tokens(owner));
+        var args = mealArguments();
+        var entry = ownerRpc.data("add_meal_entry", args).path("entry_id").asText();
+        var otherRpc = new FitnessRpc(tokens(other));
+        var patch = changed(changed(args, "request_id", UUID.randomUUID().toString()), "entry_id", entry);
+        rejected(otherRpc.request("tools/call", Map.of("name", "update_meal_entry", "arguments", patch)));
+        rejected(otherRpc.request("tools/call", Map.of("name", "add_meal_entry", "arguments", changed(args, "user_id", owner.getId().toString()))));
+        assertThat(meals.findById(UUID.fromString(entry)).orElseThrow().getCalories()).isEqualTo(300);
+        assertThat(meals.findByUserIdAndLoggedDateOrderByCreatedAtAsc(other.getId(), LocalDate.now())).isEmpty();
+    }
+
+    @Test void invalidNutritionInputsNeverWrite() throws Exception {
+        var rpc = new FitnessRpc(tokens(owner));
+        var args = mealArguments();
+        for (var bad : List.of(changed(args, "calories", -1), changed(args, "calories", 1.5), changed(args, "calories", "300"),
+                changed(args, "protein_grams", 1001), changed(args, "protein_grams", 1.23), changed(args, "food_name", " "),
+                changed(args, "food_name", "x".repeat(121)), changed(args, "logged_date", LocalDate.now().plusDays(1).toString()),
+                changed(args, "logged_date", "2026-02-30"), changed(args, "nutrition_source", "VERIFIED"), changed(args, "request_id", "not-a-uuid")))
+            rejected(rpc.request("tools/call", Map.of("name", "add_meal_entry", "arguments", bad)));
+        assertThat(meals.findByUserIdAndLoggedDateOrderByCreatedAtAsc(owner.getId(), LocalDate.now())).isEmpty();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM mcp_write_receipts WHERE user_id=?", Integer.class, owner.getId().toString())).isZero();
+    }
+
+    @Test void concurrentRetriesCommitOneMealAndAccountDeletionRemovesReceipts() throws Exception {
+        var args = mealArguments();
+        var pool = Executors.newFixedThreadPool(2);
+        try {
+            var responses = pool.invokeAll(List.<java.util.concurrent.Callable<Map<String, Object>>>of(
+                    () -> writes.execute(owner.getId(), "add_meal_entry", new McpInput(args)),
+                    () -> writes.execute(owner.getId(), "add_meal_entry", new McpInput(args))));
+            assertThat(responses.get(0).get().get("entry_id").toString()).isEqualTo(responses.get(1).get().get("entry_id").toString());
+        } finally { pool.shutdownNow(); }
+        assertThat(meals.findByUserIdAndLoggedDateOrderByCreatedAtAsc(owner.getId(), LocalDate.now())).hasSize(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM mcp_write_receipts WHERE user_id=?", Integer.class, owner.getId().toString())).isEqualTo(1);
+        accounts.delete(owner.getId(), "DELETE");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM mcp_write_receipts WHERE user_id=?", Integer.class, owner.getId().toString())).isZero();
+    }
+
+    @Test void revokedOrExpiredTokensCannotReplayACommittedWrite() throws Exception {
+        var tokens = tokens(owner); var rpc = new FitnessRpc(tokens); var args = mealArguments();
+        rpc.data("add_meal_entry", args);
+        String access = tokens.path("access_token").asText();
+        var grant = authorizations.findByToken(access, OAuth2TokenType.ACCESS_TOKEN);
+        var expired = new OAuth2AccessToken(OAuth2AccessToken.TokenType.BEARER, access,
+                Instant.now().minusSeconds(600), Instant.now().minusSeconds(10), Set.copyOf(OAuthSettings.SCOPES));
+        authorizations.save(OAuth2Authorization.from(grant).token(expired, metadata -> metadata.putAll(grant.getAccessToken().getMetadata())).build());
+        String body = mapper.writeValueAsString(Map.of("jsonrpc", "2.0", "id", 99, "method", "tools/call", "params", Map.of("name", "add_meal_entry", "arguments", args)));
+        assertThat(send(HttpClient.newHttpClient(), tokens, null, body).statusCode()).isEqualTo(401);
+        authorizations.save(grant); grants.disconnect(owner.getId());
+        assertThat(send(HttpClient.newHttpClient(), tokens, null, body).statusCode()).isEqualTo(401);
+        assertThat(meals.findByUserIdAndLoggedDateOrderByCreatedAtAsc(owner.getId(), LocalDate.now())).hasSize(1);
+    }
+
+    @Test void rotatingRefreshPreservesApprovedWritePermissionsAndCanNarrowToWriteOnly() throws Exception {
+        var original = tokens(owner);
+        var narrowed = json(mvc.perform(post("/oauth2/token").with(httpBasic(CLIENT, SECRET)).param("grant_type", "refresh_token")
+                .param("refresh_token", original.path("refresh_token").asText()).param("resource", RESOURCE)
+                .param("scope", "workouts:write")).andExpect(status().isOk()).andReturn());
+        assertThat(grants.introspect(narrowed.path("access_token").asText()).getAuthorities())
+                .extracting(a -> a.getAuthority()).containsExactly("SCOPE_workouts:write");
+        var rpc = new FitnessRpc(narrowed);
+        rpc.data("create_exercise", Map.of("request_id", UUID.randomUUID().toString(), "name", "Refreshed exercise " + UUID.randomUUID(),
+                "muscle_group", "BACK", "equipment", "CABLE", "difficulty", "BEGINNER"));
+        rejected(rpc.request("tools/call", Map.of("name", "get_training_plan", "arguments", Map.of())));
+    }
     private JsonNode json(MvcResult result) throws Exception { return mapper.readTree(result.getResponse().getContentAsString()); }
     private String query(String url, String key) {
         String value = UriComponentsBuilder.fromUriString(url).build().getQueryParams().getFirst(key);

@@ -53,6 +53,7 @@ public class WorkoutService {
     private final PRDetectionService prDetectionService;
     private final StreakService streakService;
     private final SplitDayRepository splitDayRepository;
+    private final jakarta.persistence.EntityManager entities;
 
     @Transactional
     public WorkoutSession startSession(UUID userId, UUID splitDayId) {
@@ -90,7 +91,7 @@ public class WorkoutService {
 
     @Transactional
     public SetLogResponse logSet(UUID userId, UUID sessionId, LogSetRequest request) {
-        WorkoutSession session = sessionRepository.findById(sessionId)
+        WorkoutSession session = sessionRepository.findByIdForUpdate(sessionId)
                 .orElseThrow(() -> new ResourceNotFoundException("WorkoutSession", "id", sessionId));
 
         if (!session.getUserId().equals(userId)) {
@@ -99,12 +100,16 @@ public class WorkoutService {
         if (!"ACTIVE".equals(session.getStatus())) {
             throw new BadRequestException("Session is not active");
         }
+        if (!session.getStartTime().plusHours(MAX_SESSION_HOURS).isAfter(LocalDateTime.now())) {
+            throw new BadRequestException("Session has reached its three-hour limit");
+        }
         if (setRepository.existsBySessionIdAndExerciseIdAndSetNumber(
                 sessionId, request.getExerciseId(), request.getSetNumber())) {
             throw new BadRequestException("This set has already been logged");
         }
 
         Exercise exercise = exerciseRepository.findById(request.getExerciseId())
+                .filter(e -> e.getUserId() == null || userId.equals(e.getUserId()))
                 .orElseThrow(() -> new ResourceNotFoundException("Exercise", "id", request.getExerciseId()));
 
         // Create and save the set
@@ -150,6 +155,38 @@ public class WorkoutService {
                 .previousSet(previousSet)
                 .overloadSuggestion(overloadSuggestion)
                 .build();
+    }
+
+    /** Correct a set without appending another one; keep chronology and completed-session volume consistent. */
+    @Transactional
+    public WorkoutSet updateSet(UUID userId, UUID setId, BigDecimal weight, Integer reps, Integer rpe, boolean changeRpe) {
+        if (weight == null || weight.signum() < 0 || weight.compareTo(new BigDecimal("1000")) > 0
+                || weight.stripTrailingZeros().scale() > 2 || reps == null || reps < 1 || reps > 100
+                || (rpe != null && (rpe < 1 || rpe > 10))) throw new BadRequestException("Invalid set values");
+        WorkoutSet set = setRepository.findById(setId)
+                .filter(s -> userId.equals(s.getSession().getUserId()))
+                .orElseThrow(() -> new ResourceNotFoundException("Set not found"));
+        WorkoutSession session = sessionRepository.findByIdForUpdate(set.getSession().getId())
+                .filter(s -> userId.equals(s.getUserId()))
+                .orElseThrow(() -> new ResourceNotFoundException("Set not found"));
+        entities.refresh(session);
+        entities.refresh(set);
+        if (!List.of("ACTIVE", "COMPLETED").contains(session.getStatus())) throw new BadRequestException("Session cannot be edited");
+        exerciseRepository.findById(set.getExerciseId()).filter(e -> e.getUserId() == null || userId.equals(e.getUserId()))
+                .orElseThrow(() -> new ResourceNotFoundException("Exercise not found"));
+        // Refresh after acquiring the session lock so a waiting writer cannot use a stale snapshot.
+        set.setWeightKg(weight); set.setReps(reps);
+        if (changeRpe) set.setRpe(rpe);
+        setRepository.saveAndFlush(set);
+        set.setIsPr(prDetectionService.recalculateAfterCorrection(userId, set.getExerciseId(), setId));
+        if ("COMPLETED".equals(session.getStatus())) {
+            session.setTotalVolumeKg(setRepository.findBySessionIdOrderByLoggedAtAsc(session.getId()).stream()
+                    .filter(s -> Boolean.TRUE.equals(s.getCompleted()))
+                    .map(s -> s.getWeightKg().multiply(BigDecimal.valueOf(s.getReps())))
+                    .reduce(BigDecimal.ZERO, BigDecimal::add));
+            sessionRepository.save(session);
+        }
+        return set;
     }
 
     /**

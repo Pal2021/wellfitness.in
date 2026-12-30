@@ -82,6 +82,9 @@ public class DietService {
     }
 
     private void apply(MealEntryRequest request, MealEntry entry) {
+        // Ordinary form edits do not carry a trusted source proof; invalidate previous verification.
+        entry.setNutritionSource("UNKNOWN");
+        entry.setNutritionReference(null);
         entry.setLoggedDate(request.loggedDate());
         entry.setMealType(request.mealType());
         entry.setFoodName(request.foodName().trim());

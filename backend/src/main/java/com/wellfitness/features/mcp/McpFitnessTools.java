@@ -16,6 +16,7 @@ class McpFitnessTools {
     private final OAuthGrantService grants;
     private final OAuthSettings settings;
     private final McpFitnessReadService reads;
+    private final McpFitnessWriteService writes;
     private final McpRequestLimits limits;
     private final ObjectMapper mapper;
     private record Definition(String name, String description, List<String> scopes,
@@ -27,13 +28,15 @@ class McpFitnessTools {
 
     void register(McpServer.SyncSpecification<?> server) {
         for (var definition : definitions()) {
+            boolean write = definition.scopes().stream().anyMatch(scope -> scope.endsWith(":write"));
             var tool = McpSchema.Tool.builder(definition.name())
                     .description(definition.description())
                     .inputSchema(Map.of("type", "object", "properties", definition.properties(),
                             "required", definition.required(), "additionalProperties", false))
                     .outputSchema(Map.of("type", "object"))
-                    .annotations(McpSchema.ToolAnnotations.builder().readOnlyHint(true).destructiveHint(false)
-                            .idempotentHint(true).openWorldHint(false).build())
+                    .annotations(McpSchema.ToolAnnotations.builder().readOnlyHint(!write)
+                            .destructiveHint(write && definition.name().startsWith("update_"))
+                            .idempotentHint(true).openWorldHint(write && definition.name().contains("meal_entry")).build())
                     .meta(Map.of("securitySchemes", List.of(Map.of("type", "oauth2", "scopes", definition.scopes()))))
                     .build();
             server.toolCall(tool, (exchange, request) -> execute(definition, exchange, request.arguments()));
@@ -68,6 +71,9 @@ class McpFitnessTools {
                 case "get_diet_history" -> reads.diet(user, input);
                 case "get_body_weight_history" -> reads.bodyWeight(user, input);
                 case "get_fitness_summary" -> reads.summary(user, input);
+                case "get_workout_logging_context" -> writes.context(user, input);
+                case "add_meal_entry", "update_meal_entry", "update_nutrition_targets", "create_exercise",
+                        "update_exercise", "log_workout_set", "update_workout_set" -> writes.execute(user, definition.name(), input);
                 default -> throw new IllegalArgumentException("Unknown tool");
             };
             if (mapper.writeValueAsBytes(data).length > 32768)
@@ -79,9 +85,13 @@ class McpFitnessTools {
                             : "WellFitness structured data. Missing values are null; weights are kg.").build();
         } catch (IllegalArgumentException e) {
             return error("invalid_arguments", e.getMessage());
+        } catch (com.wellfitness.common.exception.ResourceNotFoundException e) {
+            return error("not_found", "Record not found in your account.");
+        } catch (com.wellfitness.common.exception.BadRequestException e) {
+            return error("invalid_arguments", e.getMessage());
         } catch (Exception e) {
             // Never surface database messages, token values, account IDs or stack traces to the client.
-            return error("data_unavailable", "Fitness data could not be read. Retry with a narrower query.");
+            return error("data_unavailable", "Operation unavailable. For a write retry, reuse the same request_id.");
         } finally { limits.leaveTool(); }
     }
 
@@ -89,7 +99,7 @@ class McpFitnessTools {
         String challenge = "Bearer resource_metadata=\"" + settings.issuer()
                 + "/.well-known/oauth-protected-resource\", error=\"" + code + "\", scope=\"" + String.join(" ", scopes) + "\"";
         return McpSchema.CallToolResult.builder().isError(true).structuredContent(Map.of("error", code))
-                .addTextContent("Reconnect WellFitness with the required read permissions.")
+                .addTextContent("Reconnect WellFitness with the required permissions. Write access requires new consent.")
                 .meta(Map.of("mcp/www_authenticate", List.of(challenge))).build();
     }
     private static McpSchema.CallToolResult error(String code, String message) {
@@ -105,7 +115,7 @@ class McpFitnessTools {
         var undated = Map.<String, Object>of("include_undated", Map.of("type", "boolean"));
         String paging = " Zero-based page (default 0), limit 1-25 (default 10).";
         String dates = " Inclusive YYYY-MM-DD dates, at most 366 days; default last 30 days in server-local dates.";
-        return List.of(
+        var definitions = new ArrayList<>(List.of(
                 new Definition("get_fitness_profile", "Read goals, training experience, height and unit preferences. No contact details or body weight.",
                         List.of("profile:read"), Map.of(), List.of()),
                 new Definition("get_training_plan", "Read the active saved split, real day labels, exercises, prescribed sets/reps; paginated schedule rows." + paging,
@@ -125,7 +135,12 @@ class McpFitnessTools {
                 new Definition("get_body_weight_history", "Read dated weight entries and actual all-time starting/latest/target weights. Values are explicitly kg, with preferred display unit." + dates + paging,
                         List.of("weight:read"), combine(range, page), List.of()),
                 new Definition("get_fitness_summary", "Read compact profile, completed-session/volume totals, nutrition totals/targets and latest weight. Requires all four read scopes." + dates,
-                        OAuthSettings.SCOPES, range, List.of()));
+                        OAuthSettings.READ_SCOPES, range, List.of())));
+        definitions.add(new Definition("get_workout_logging_context", "Find visible exercise IDs by optional search and read your active session and its sets. Start a workout in WellFitness before logging sets. Paginated exercises and active sets." + paging,
+                List.of("workouts:read"), combine(page, Map.of("search", Map.of("type", "string", "maxLength", 100))), List.of()));
+        for (var write : McpWriteContracts.definitions())
+            definitions.add(new Definition(write.name(), write.description(), List.of(write.scope()), write.properties(), write.required()));
+        return definitions;
     }
     private static Map<String, Object> integer(int min, int max) { return Map.of("type", "integer", "minimum", min, "maximum", max); }
     @SafeVarargs private static Map<String, Object> combine(Map<String, Object>... values) {

@@ -36,4 +36,16 @@ public class ExerciseService {
         exercise.setUserId(userId);
         return exerciseRepository.save(exercise);
     }
+
+    @org.springframework.transaction.annotation.Transactional
+    public Exercise updateOwnExercise(UUID userId, UUID id, String name, String muscle, String difficulty, Boolean compound) {
+        Exercise exercise = exerciseRepository.findById(id).filter(e -> userId.equals(e.getUserId()))
+                .orElseThrow(() -> new ResourceNotFoundException("Exercise not found"));
+        if (name != null) exercise.setName(name);
+        if (muscle != null) exercise.setMuscleGroup(muscle);
+        if (difficulty != null) exercise.setDifficulty(difficulty);
+        if (compound != null) exercise.setIsCompound(compound);
+        // Equipment is deliberately immutable here: changing it would reinterpret existing load history.
+        return exerciseRepository.save(exercise);
+    }
 }

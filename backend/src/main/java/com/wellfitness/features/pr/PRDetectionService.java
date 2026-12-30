@@ -25,6 +25,7 @@ public class PRDetectionService {
 
     private final PersonalRecordRepository personalRecordRepository;
     private final com.wellfitness.features.workout.history.HistoricalPerformanceService historical;
+    private final com.wellfitness.features.workout.WorkoutSetRepository sets;
 
     /**
      * Calculate estimated 1RM using Brzycki formula and check if it's a new PR.
@@ -89,5 +90,33 @@ public class PRDetectionService {
         return historical.baseline(userId, exerciseId, false)
                 .map(r -> estimate.compareTo(com.wellfitness.features.workout.history.HistoricalPerformanceService
                         .estimated1rm(r.getWeightKg(), r.getReps())) > 0).orElse(true);
+    }
+
+    @Transactional
+    public boolean recalculateAfterCorrection(UUID userId, UUID exerciseId, UUID changedSetId) {
+        var candidates = sets.findAllCompletedForExercise(userId, exerciseId);
+        var best = candidates.stream().filter(s -> s.getLoggedAt() != null && estimate(s.getWeightKg(), s.getReps()) != null)
+                .max(java.util.Comparator.comparing((com.wellfitness.features.workout.entity.WorkoutSet s) -> estimate(s.getWeightKg(), s.getReps()))
+                        .thenComparing(s -> s.getLoggedAt(), java.util.Comparator.reverseOrder())).orElse(null);
+        var existing = personalRecordRepository.findByUserIdAndExerciseId(userId, exerciseId).orElse(null);
+        // Preserve a dated standalone/legacy best that cannot be rebuilt from saved sets.
+        boolean detached = existing != null && candidates.stream().noneMatch(s -> s.getSession().getId().equals(existing.getSessionId()));
+        if (detached && (best == null || existing.getEstimated1rm().compareTo(estimate(best.getWeightKg(), best.getReps())) >= 0)) return false;
+        if (best == null) {
+            if (existing != null) personalRecordRepository.delete(existing);
+            return false;
+        }
+        PersonalRecord pr = existing == null ? new PersonalRecord() : existing;
+        var estimated = estimate(best.getWeightKg(), best.getReps());
+        pr.setUserId(userId); pr.setExerciseId(exerciseId); pr.setExerciseName(best.getExerciseName());
+        pr.setWeightKg(best.getWeightKg()); pr.setReps(best.getReps()); pr.setEstimated1rm(estimated);
+        pr.setSessionId(best.getSession().getId()); pr.setAchievedAt(best.getLoggedAt());
+        personalRecordRepository.save(pr);
+        return best.getId().equals(changedSetId) && exceedsHistoricalBest(userId, exerciseId, estimated);
+    }
+
+    private static BigDecimal estimate(BigDecimal weight, int reps) {
+        BigDecimal denominator = new BigDecimal("1.0278").subtract(new BigDecimal("0.0278").multiply(BigDecimal.valueOf(reps)));
+        return weight.signum() <= 0 || reps < 1 || denominator.signum() <= 0 ? null : weight.divide(denominator, 2, RoundingMode.HALF_UP);
     }
 }

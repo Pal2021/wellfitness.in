@@ -15,6 +15,8 @@ import java.util.UUID;
 @Repository
 public interface WorkoutSetRepository extends JpaRepository<WorkoutSet, UUID> {
 
+    org.springframework.data.domain.Slice<WorkoutSet> findBySessionIdOrderBySetNumberAscIdAsc(UUID sessionId, Pageable page);
+
     interface McpSet {
         UUID getId(); UUID getSessionId(); UUID getExerciseId(); String getExerciseName();
         java.time.LocalDateTime getPerformedAt(); Integer getSetNumber(); java.math.BigDecimal getWeightKg();

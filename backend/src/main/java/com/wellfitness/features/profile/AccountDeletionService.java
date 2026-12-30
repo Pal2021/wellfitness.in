@@ -31,7 +31,7 @@ public class AccountDeletionService {
         deleteRows("delete from SplitDayExercise e where e.splitDay.id in (select d.id from SplitDay d where d.split.id in (select s.id from UserSplit s where s.userId = :userId))", userId);
         deleteRows("delete from SplitDay d where d.split.id in (select s.id from UserSplit s where s.userId = :userId)", userId);
         deleteRows("delete from UserSplit s where s.userId = :userId", userId);
-        for (String entity : new String[]{"PersonalizedPlan", "MealEntry", "NutritionTarget", "BodyMeasurement", "UserStreak", "AiDailyUsage", "Exercise"}) {
+        for (String entity : new String[]{"McpWriteReceipt", "PersonalizedPlan", "MealEntry", "NutritionTarget", "BodyMeasurement", "UserStreak", "AiDailyUsage", "Exercise"}) {
             deleteRows("delete from " + entity + " e where e.userId = :userId", userId);
         }
         entities.remove(user);

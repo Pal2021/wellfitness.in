@@ -55,6 +55,14 @@ public class MealEntry {
     @Column(name = "fat_grams", precision = 6, scale = 1)
     private BigDecimal fatGrams;
 
+    // Existing entries remain UNKNOWN; model-supplied numbers can never claim database verification.
+    @Column(name = "nutrition_source", nullable = false, length = 24, columnDefinition = "VARCHAR(24) DEFAULT 'UNKNOWN'")
+    @Builder.Default
+    private String nutritionSource = "UNKNOWN";
+
+    @Column(name = "nutrition_reference", length = 200)
+    private String nutritionReference;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     @Builder.Default
     private LocalDateTime createdAt = LocalDateTime.now();

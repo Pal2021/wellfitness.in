@@ -7,7 +7,9 @@ import java.util.List;
 
 /** Explicit, fixed endpoints: never derive issuer, audience or callbacks from request headers. */
 record OAuthSettings(String issuer, String frontend, String clientId, String clientSecret, List<String> redirects) {
-    static final List<String> SCOPES = List.of("profile:read", "workouts:read", "nutrition:read", "weight:read");
+    static final List<String> READ_SCOPES = List.of("profile:read", "workouts:read", "nutrition:read", "weight:read");
+    static final List<String> SCOPES = List.of("profile:read", "workouts:read", "nutrition:read", "weight:read",
+            "nutrition:write", "workouts:write");
 
     static OAuthSettings from(Environment env) {
         if (!env.getProperty("app.mcp.enabled", Boolean.class, false))

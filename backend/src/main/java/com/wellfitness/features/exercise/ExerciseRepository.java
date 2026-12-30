@@ -13,6 +13,15 @@ import java.util.UUID;
 @Repository
 public interface ExerciseRepository extends JpaRepository<Exercise, UUID> {
 
+    @Query("SELECT e FROM Exercise e WHERE (e.userId IS NULL OR e.userId=:user) " +
+            "AND (:search IS NULL OR LOWER(e.name) LIKE LOWER(CONCAT('%', :search, '%'))) ORDER BY e.name, e.id")
+    org.springframework.data.domain.Slice<Exercise> findMcpVisible(@Param("user") UUID user,
+            @Param("search") String search, org.springframework.data.domain.Pageable page);
+
+    @Query("SELECT COUNT(e)>0 FROM Exercise e WHERE (e.userId IS NULL OR e.userId=:user) " +
+            "AND LOWER(e.name)=LOWER(:name) AND (:except IS NULL OR e.id<>:except)")
+    boolean mcpNameExists(@Param("user") UUID user, @Param("name") String name, @Param("except") UUID except);
+
     List<Exercise> findByMuscleGroupIgnoreCase(String muscleGroup);
 
     List<Exercise> findByEquipmentIgnoreCase(String equipment);

@@ -137,9 +137,11 @@ class McpFitnessReadService {
         var range = input.range();
         var page = meals.findByUserIdAndLoggedDateBetween(user, range.start(), range.end(),
                 PageRequest.of(input.page(), input.limit(), Sort.by(Sort.Order.desc("loggedDate"), Sort.Order.desc("createdAt"), Sort.Order.desc("id"))));
-        return map("range", range(range), "meals", page(page.map(row -> map("date", row.getLoggedDate(),
+        return map("range", range(range), "meals", page(page.map(row -> map("entry_id", row.getId(), "date", row.getLoggedDate(),
                 "meal", row.getMealType(), "food", row.getFoodName(), "serving", row.getServing(),
-                "calories", row.getCalories(), "protein_g", row.getProteinGrams(), "carbs_g", row.getCarbsGrams(), "fat_g", row.getFatGrams())), input),
+                "calories", row.getCalories(), "protein_g", row.getProteinGrams(), "carbs_g", row.getCarbsGrams(), "fat_g", row.getFatGrams(),
+                "nutrition_source", row.getNutritionSource(), "nutrition_reference", row.getNutritionReference(),
+                "verification_basis", "VERIFIED_PRODUCT".equals(row.getNutritionSource()) ? "PRODUCT_DATABASE_MATCH" : "UNVERIFIED")), input),
                 "range_totals", dietTotals(user, range), "current_daily_targets", nutritionTarget(user));
     }
 
@@ -170,7 +172,7 @@ class McpFitnessReadService {
 
     private Map<String, Object> workoutSet(WorkoutSetRepository.McpSet row) {
         boolean bodyweight = "BODYWEIGHT".equalsIgnoreCase(row.getEquipment()) && row.getWeightKg().signum() == 0;
-        return map("session_id", row.getSessionId(), "exercise_id", row.getExerciseId(), "exercise", row.getExerciseName(),
+        return map("set_id", row.getId(), "session_id", row.getSessionId(), "exercise_id", row.getExerciseId(), "exercise", row.getExerciseName(),
                 "performed_at", row.getPerformedAt(), "set_number", row.getSetNumber(), "weight_kg", row.getWeightKg(),
                 "reps", row.getReps(), "rpe", row.getRpe(), "source", "WORKOUT", "bodyweight", bodyweight,
                 "weight_convention", WeightConvention.forLoggedExercise(row.getEquipment(), bodyweight));
