@@ -24,6 +24,14 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.response.MockRestResponseCreators.*;
 
 class AzureNutritionEstimateTest {
+    @Test void parsesOptionalMicronutrientsAsEstimatesWithoutInventingUnknowns() throws Exception {
+        var values = mapper.readTree(VALID);
+        ((com.fasterxml.jackson.databind.node.ObjectNode) values).putObject("nutrients").put("IRON", 2.345).putNull("VITAMIN_D");
+        var result = client.parseNutrition(response(values.toString()));
+        assertThat(result.nutrients().get(com.wellfitness.features.diet.nutrients.Nutrient.IRON).amount()).isEqualByComparingTo("2.345");
+        assertThat(result.nutrients().get(com.wellfitness.features.diet.nutrients.Nutrient.IRON).source()).isEqualTo(com.wellfitness.features.diet.nutrients.NutrientValue.Source.AI_ESTIMATED);
+        assertThat(result.nutrients().get(com.wellfitness.features.diet.nutrients.Nutrient.VITAMIN_D).amount()).isNull();
+    }
     private final ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
     private final RestClient.Builder builder = RestClient.builder();
     private final MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();

@@ -82,6 +82,11 @@ public class DietService {
     }
 
     private void apply(MealEntryRequest request, MealEntry entry) {
+        // Omitted fields keep old clients compatible. A changed food/serving cannot retain stale micros.
+        if (request.nutrients() != null) entry.setNutrients(com.wellfitness.features.diet.nutrients.NutrientValues.normalize(request.nutrients()));
+        else if (!java.util.Objects.equals(entry.getFoodName(), request.foodName().trim())
+                || !java.util.Objects.equals(entry.getServing(), request.serving() == null ? null : request.serving().trim()))
+            entry.setNutrients(new java.util.LinkedHashMap<>());
         // Ordinary form edits do not carry a trusted source proof; invalidate previous verification.
         entry.setNutritionSource("UNKNOWN");
         entry.setNutritionReference(null);
@@ -99,7 +104,7 @@ public class DietService {
     private MealEntryResponse toResponse(MealEntry entry) {
         return new MealEntryResponse(entry.getId(), entry.getLoggedDate(), entry.getMealType(),
                 entry.getFoodName(), entry.getServing(), entry.getCalories(),
-                entry.getProteinGrams(), entry.getCarbsGrams(), entry.getFatGrams(), entry.getRemarks());
+                entry.getProteinGrams(), entry.getCarbsGrams(), entry.getFatGrams(), entry.getRemarks(), entry.getNutrients());
     }
 
     private NutritionValues toValues(NutritionTarget target) {

@@ -1,0 +1,67 @@
+.nutrient-insights { margin-block: var(--section-gap, 28px); min-width: 0; }
+.nutrient-insights .nutrition-section-heading h2 { font-size: 1.375rem; letter-spacing: -.035em; }
+.nutrient-insights .nutrition-section-heading button { min-width: 44px; min-height: 44px; justify-content: center; }
+.nutrient-ranges { margin: 16px 0 8px; }
+.nutrient-filters { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 14px; }
+.nutrient-filters button { min-height: 44px; padding: 8px 12px; border: 0; border-radius: 9999px; background: transparent; color: var(--color-text-secondary); font: inherit; font-size: .8125rem; }
+.nutrient-filters button[aria-pressed="true"] { color: var(--color-text-primary); background: var(--color-bg-elevated); }
+.nutrient-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-block: 16px; }
+.nutrient-card { display: flex; flex-direction: column; gap: 8px; min-width: 0; text-align: left; font: inherit; color: var(--color-text-primary); padding: 16px; cursor: pointer; animation: nutrient-reveal 350ms var(--ease-standard, ease) both; }
+.nutrient-card:nth-child(2n) { animation-delay: 60ms; }
+.nutrient-card:active { transform: scale(.98); }
+.nutrient-vitamins { --nutrient-ink: var(--color-protein); }
+.nutrient-minerals { --nutrient-ink: var(--color-warning); }
+.nutrient-other { --nutrient-ink: var(--color-training); }
+.nutrient-card-heading, .nutrient-card-heading > span { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.nutrient-card-heading { justify-content: space-between; font-size: .8125rem; font-weight: 600; }
+.nutrient-card-heading svg { flex-shrink: 0; color: var(--nutrient-ink); }
+.nutrient-card-number { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; font-size: 1.75rem; font-weight: 600; line-height: 1.15; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.nutrient-card-number small { font-size: .8125rem; font-weight: 400; color: var(--color-text-secondary); letter-spacing: 0; }
+.nutrient-target-label, .nutrient-coverage { font-size: .6875rem; color: var(--color-text-secondary); line-height: 1.45; }
+.nutrient-track { display: block; height: 5px; width: 100%; margin-top: auto; border-radius: 9999px; background: var(--color-bg-elevated); overflow: hidden; }
+.nutrient-track i { display: block; height: 100%; background: var(--nutrient-ink); border-radius: inherit; transition: width 800ms var(--ease-standard, ease); animation: nutrient-progress 800ms ease both; }
+.nutrient-over-limit { --nutrient-ink: var(--color-error); }
+.nutrient-status { font-size: .6875rem; color: var(--color-text-primary); }
+.nutrient-setup { font-size: .8125rem; padding: 16px; border-radius: 16px; background: var(--color-bg-card); line-height: 1.5; }
+.nutrient-setup button { background: none; border: 0; color: var(--color-text-primary); text-decoration: underline; font: inherit; min-height: 44px; }
+.nutrient-editor-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 12px; padding-block: 12px; }
+.nutrient-editor-grid .nutrition-field { min-width: 0; }
+.nutrient-editor-grid select { max-width: 100%; text-overflow: ellipsis; }
+.nutrient-editor-grid small { font-weight: 400; }
+.nutrient-details h3 { font-size: 1.0625rem; margin: 4px 0 12px; }
+.nutrient-detail-hero { padding: 20px; border-radius: 24px; background: var(--color-bg-card); background-image: radial-gradient(ellipse at top right, color-mix(in srgb, var(--color-protein) 7%, transparent), transparent 70%); }
+.nutrient-symbol { display: inline-flex; padding: 12px; border-radius: 16px; background: var(--color-bg-elevated); color: var(--nutrient-ink); margin-bottom: 12px; }
+.nutrient-detail-number { font-size: 2.5rem; font-weight: 600; letter-spacing: -.04em; margin-block: 8px; font-variant-numeric: tabular-nums; }
+.nutrient-detail-number > span:last-child { font-size: 1rem; margin-left: 6px; font-weight: 400; color: var(--color-text-secondary); }
+.nutrient-history-chart { display: flex; align-items: stretch; gap: 2px; height: 140px; margin-block: 16px 32px; }
+.nutrient-history-chart button { display: flex; flex: 1 1 0; min-width: 0; min-height: 44px; align-items: center; justify-content: flex-end; flex-direction: column; position: relative; background: none; padding: 0; border: 0; color: var(--color-text-secondary); }
+.nutrient-history-bar { display: block; flex-shrink: 0; width: 70%; max-width: 30px; border-radius: 4px 4px 0 0; background: color-mix(in srgb, var(--color-protein) 55%, var(--color-bg-elevated)); transition: height 800ms ease; }
+.nutrient-history-chart button[aria-pressed="true"] .nutrient-history-bar { background: var(--color-protein); }
+.nutrient-history-chart small { position: absolute; top: calc(100% + 8px); font-size: .625rem; }
+.nutrient-history-bar.is-unknown { background: var(--color-text-secondary); opacity: .4; border-radius: 9999px; }
+.nutrient-history-readout { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; font-size: .8125rem; }
+.nutrient-history-readout > span { flex-basis: 100%; color: var(--color-text-secondary); font-size: .75rem; }
+.nutrient-contributors { list-style: none; padding: 0; }
+.nutrient-contributors li { display: flex; justify-content: space-between; gap: 16px; padding-block: 12px; border-bottom: 1px solid var(--color-border); font-size: .9375rem; }
+.nutrient-contributors li > div { min-width: 0; }
+.nutrient-contributors li > span { flex-shrink: 0; font-variant-numeric: tabular-nums; }
+.nutrient-contributors small { display: block; color: var(--color-text-secondary); font-size: .75rem; margin-top: 4px; overflow-wrap: anywhere; }
+.nutrient-table-wrap { overflow-x: auto; }
+.nutrient-table-wrap table { width: 100%; font-size: .75rem; text-align: left; }
+.nutrient-table-wrap td, .nutrient-table-wrap th { padding: 8px; }
+.nutrient-ingredient-options { display: flex; flex-direction: column; gap: 4px; margin-block: 12px; }
+.nutrient-ingredient-options button, .nutrient-ingredient-row button { color: var(--color-text-primary); background: var(--color-bg-elevated); border: none; border-radius: 12px; min-height: 44px; padding: 8px 12px; font: inherit; font-size: .8125rem; text-align: left; }
+.nutrient-ingredient-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block: 12px; font-size: .8125rem; }
+.nutrient-ingredient-row > span { flex-basis: 100%; }
+.nutrient-ingredient-row input { width: 80px; min-height: 44px; background: var(--color-bg-elevated); color: var(--color-text-primary); border: 1px solid var(--color-border); border-radius: 12px; padding: 8px; margin-left: 8px; }
+.nutrient-recommendation { border-radius: 16px; padding: 16px; background: var(--color-bg-card); font-size: .8125rem; margin-bottom: 12px; }
+.nutrient-guidance { padding: 20px; margin-top: 16px; }
+.nutrient-guidance h3 { font-size: 1.0625rem; margin-bottom: 8px; }
+.nutrient-suggestion-optin { display: flex; align-items: start; gap: 12px; font-size: .8125rem; line-height: 1.5; min-height: 44px; }
+.nutrient-suggestion-optin input { width: 20px; height: 20px; flex-shrink: 0; }
+@keyframes nutrient-reveal { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes nutrient-progress { from { transform: scaleX(0); transform-origin: left; } to { transform: scaleX(1); transform-origin: left; } }
+@media (min-width: 768px) { .nutrient-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 1200px) { .nutrient-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+@media (max-width: 350px) { .nutrient-card { padding: 12px; } .nutrient-card-heading { font-size: .75rem; } .nutrient-card-heading > span { flex-wrap: wrap; } .nutrient-editor-grid { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .nutrient-card, .nutrient-track i { animation: none; } .nutrient-track i, .nutrient-history-bar { transition: none; } }

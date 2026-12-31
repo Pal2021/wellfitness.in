@@ -10,7 +10,12 @@ import java.math.*;
 /** Verification means a server-side product-database match, not medical or laboratory certification. */
 @Component
 class McpProductNutrition {
-    record Product(String name, int calories, BigDecimal protein, BigDecimal carbs, BigDecimal fat, String reference) {}
+    record Product(String name, int calories, BigDecimal protein, BigDecimal carbs, BigDecimal fat, String reference,
+                   java.util.Map<com.wellfitness.features.diet.nutrients.Nutrient, com.wellfitness.features.diet.nutrients.NutrientValue> nutrients) {
+        Product(String name, int calories, BigDecimal protein, BigDecimal carbs, BigDecimal fat, String reference) {
+            this(name,calories,protein,carbs,fat,reference,java.util.Map.of());
+        }
+    }
     private final RestClient client;
     private final ObjectMapper mapper;
     @Autowired McpProductNutrition(ObjectMapper mapper) {
@@ -47,7 +52,8 @@ class McpProductNutrition {
                 throw new IllegalArgumentException("Product has no usable calorie value for this quantity");
             return new Product(name, energy.intValueExact(), amount(nutrients, "proteins_100g", factor, 1),
                     amount(nutrients, "carbohydrates_100g", factor, 1), amount(nutrients, "fat_100g", factor, 1),
-                    "https://world.openfoodfacts.org/product/" + barcode);
+                    "https://world.openfoodfacts.org/product/" + barcode,
+                    com.wellfitness.features.diet.nutrients.OpenFoodFactsNutrients.extract(nutrients,grams,"https://world.openfoodfacts.org/product/"+barcode));
         } catch (IllegalArgumentException e) { throw e; }
         catch (Exception e) { throw new IllegalArgumentException("Product lookup unavailable; no meal was saved. Retry or use unverified nutrition."); }
     }

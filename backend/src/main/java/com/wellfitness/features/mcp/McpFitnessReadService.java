@@ -38,6 +38,7 @@ class McpFitnessReadService {
     private final BodyMeasurementRepository weights;
     private final PersonalizedPlanRepository plans;
     private final ObjectMapper mapper;
+    private final com.wellfitness.features.diet.nutrients.NutrientInsightsService nutrientInsights;
 
     Map<String, Object> profile(UUID user) {
         var row = users.findById(user).orElseThrow(() -> new IllegalArgumentException("Account unavailable"));
@@ -133,16 +134,23 @@ class McpFitnessReadService {
     }
 
     Map<String, Object> diet(UUID user, McpInput input) {
-        input.only("start_date", "end_date", "page", "limit");
+        input.only("start_date", "end_date", "page", "limit", "include_nutrients");
         var range = input.range();
         var page = meals.findByUserIdAndLoggedDateBetween(user, range.start(), range.end(),
                 PageRequest.of(input.page(), input.limit(), Sort.by(Sort.Order.desc("loggedDate"), Sort.Order.desc("createdAt"), Sort.Order.desc("id"))));
-        return map("range", range(range), "meals", page(page.map(row -> map("entry_id", row.getId(), "date", row.getLoggedDate(),
+        var response = map("range", range(range), "meals", page(page.map(row -> map("entry_id", row.getId(), "date", row.getLoggedDate(),
                 "meal", row.getMealType(), "food", row.getFoodName(), "serving", row.getServing(),
                 "calories", row.getCalories(), "protein_g", row.getProteinGrams(), "carbs_g", row.getCarbsGrams(), "fat_g", row.getFatGrams(),
                 "nutrition_source", row.getNutritionSource(), "nutrition_reference", row.getNutritionReference(),
+                "nutrients",row.getNutrients(),
                 "verification_basis", "VERIFIED_PRODUCT".equals(row.getNutritionSource()) ? "PRODUCT_DATABASE_MATCH" : "UNVERIFIED")), input),
                 "range_totals", dietTotals(user, range), "current_daily_targets", nutritionTarget(user));
+        if(input.bool("include_nutrients",false)) {
+            if(java.time.temporal.ChronoUnit.DAYS.between(range.start(),range.end())>30)
+                throw new IllegalArgumentException("Nutrient summaries support 1-31 days; macro-only history retains its existing range");
+            response.put("nutrient_insights",nutrientInsights.compact(user,range.start(),range.end()));
+        }
+        return response;
     }
 
     Map<String, Object> bodyWeight(UUID user, McpInput input) {

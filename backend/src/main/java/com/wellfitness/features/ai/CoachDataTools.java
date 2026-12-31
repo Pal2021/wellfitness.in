@@ -38,6 +38,7 @@ public class CoachDataTools {
     private final BodyMeasurementRepository measurements;
     private final com.wellfitness.features.planning.PersonalizedPlanRepository plans;
     private final PersonalRecordQueryService personalRecords;
+    private final com.wellfitness.features.diet.nutrients.NutrientInsightsService nutrientInsights;
 
     @Transactional(readOnly = true)
     public Map<String, Object> overview(User user) {
@@ -67,7 +68,7 @@ public class CoachDataTools {
             values.put("fatGrams", target.getFatGrams());
             context.put("userSetNutritionTargets", values);
         });
-        context.put("recentDiet", dietHistory(user.getId(), today.minusDays(6), today));
+        context.put("recentDiet", dietHistory(user.getId(), today.minusDays(6), today, false));
         context.put("recentWorkouts", workoutHistory(user.getId(), today.minusDays(30), today, 5));
         context.put("personalRecords", personalRecords.getAll(user.getId()).stream().limit(8).map(record -> {
             Map<String, Object> item = new LinkedHashMap<>();
@@ -112,6 +113,9 @@ public class CoachDataTools {
     }
 
     private Map<String, Object> dietHistory(UUID userId, LocalDate start, LocalDate end) {
+        return dietHistory(userId,start,end,true);
+    }
+    private Map<String, Object> dietHistory(UUID userId, LocalDate start, LocalDate end, boolean includeContributors) {
         checkRange(start, end, 31);
         Map<LocalDate, DayTotals> days = new LinkedHashMap<>();
         for (MealEntry meal : meals.findByUserIdAndLoggedDateBetweenOrderByLoggedDateAscCreatedAtAsc(
@@ -131,6 +135,7 @@ public class CoachDataTools {
             return day;
         }).toList();
         return Map.of("startDate", start, "endDate", end, "loggedDays", data,
+                "micronutrientInsights", nutrientInsights.coachContext(userId, start, end, includeContributors),
                 "note", "Days missing from loggedDays have no meal entries; they are not zero-intake days.");
     }
 

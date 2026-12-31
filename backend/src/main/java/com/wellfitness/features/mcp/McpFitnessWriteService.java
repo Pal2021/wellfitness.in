@@ -95,9 +95,10 @@ class McpFitnessWriteService {
         var type = MealType.valueOf(v.choice("meal_type", "BREAKFAST", "LUNCH", "DINNER", "SNACK"));
         String source = v.choice("nutrition_source", "ESTIMATED", "USER_PROVIDED", "VERIFIED_PRODUCT");
         String reference = null;
+        java.util.Map<com.wellfitness.features.diet.nutrients.Nutrient,com.wellfitness.features.diet.nutrients.NutrientValue> nutrients = null;
         MealEntryRequest request;
         if ("VERIFIED_PRODUCT".equals(source)) {
-            if (List.of("food_name", "serving", "calories", "protein_grams", "carbs_grams", "fat_grams").stream().anyMatch(v::has))
+            if (List.of("food_name", "serving", "calories", "protein_grams", "carbs_grams", "fat_grams", "nutrients").stream().anyMatch(v::has))
                 throw new IllegalArgumentException("Verified product nutrition cannot be overridden; use barcode and grams only");
             var grams = v.decimal("grams", "0.1", "5000", 1);
             if (grams == null) throw new IllegalArgumentException("grams is required for verified products");
@@ -105,12 +106,37 @@ class McpFitnessWriteService {
             request = new MealEntryRequest(date, type, product.name(), grams.stripTrailingZeros().toPlainString() + " g",
                     product.calories(), product.protein(), product.carbs(), product.fat(), null);
             reference = product.reference();
+            nutrients = product.nutrients();
         } else {
             if (v.has("barcode") || v.has("grams")) throw new IllegalArgumentException("barcode/grams require VERIFIED_PRODUCT");
             request = new MealEntryRequest(date, type, v.text("food_name", 120, true), v.text("serving", 80, false),
                     v.integer("calories", 0, 10000), v.decimal("protein_grams", "0", "1000", 1),
                     v.decimal("carbs_grams", "0", "1000", 1), v.decimal("fat_grams", "0", "1000", 1), null);
+            if (v.has("nutrients")) {
+                var raw = v.input().values().get("nutrients");
+                if (!(raw instanceof Map<?,?> map) || map.size()>10) throw new IllegalArgumentException("nutrients must be an allowlisted object");
+                for (var item:map.values()) {
+                    if (!(item instanceof Map<?,?> fields) || !Set.of("amount","unit","source","reference").containsAll(fields.keySet()))
+                        throw new IllegalArgumentException("Unknown nutrient field");
+                    if (!fields.containsKey("amount") || !(fields.get("unit") instanceof String unit) || !Set.of("g","mg","mcg").contains(unit)
+                            || fields.get("amount")!=null && !(fields.get("amount") instanceof Number))
+                        throw new IllegalArgumentException("Nutrients need a numeric or null amount and g/mg/mcg unit");
+                }
+                nutrients = mapper.convertValue(raw,new TypeReference<>() {});
+                var normalized = new java.util.LinkedHashMap<com.wellfitness.features.diet.nutrients.Nutrient,com.wellfitness.features.diet.nutrients.NutrientValue>();
+                for(var item:nutrients.entrySet()) {
+                    var value=item.getValue();
+                    if(value==null) throw new IllegalArgumentException("Use amount:null for unknown nutrients");
+                    var provenance=value.source()==null ? ("ESTIMATED".equals(source) ? com.wellfitness.features.diet.nutrients.NutrientValue.Source.AI_ESTIMATED : com.wellfitness.features.diet.nutrients.NutrientValue.Source.USER_PROVIDED) : value.source();
+                    if(provenance==com.wellfitness.features.diet.nutrients.NutrientValue.Source.DATABASE || provenance==com.wellfitness.features.diet.nutrients.NutrientValue.Source.PRODUCT_LABEL)
+                        throw new IllegalArgumentException("Unverified nutrient values cannot claim database/label verification");
+                    normalized.put(item.getKey(),new com.wellfitness.features.diet.nutrients.NutrientValue(value.amount(),value.unit(),provenance,value.reference()));
+                }
+                nutrients=com.wellfitness.features.diet.nutrients.NutrientValues.normalize(normalized);
+            }
         }
+        request = new MealEntryRequest(request.loggedDate(),request.mealType(),request.foodName(),request.serving(),request.calories(),
+                request.proteinGrams(),request.carbsGrams(),request.fatGrams(),request.remarks(),nutrients);
         validate(request);
         var response = update ? diet.updateEntry(user, entry, request) : diet.addEntry(user, request);
         var row = meals.findByIdAndUserId(response.id(), user).orElseThrow();
@@ -119,6 +145,7 @@ class McpFitnessWriteService {
         return map("entry_id", row.getId(), "date", date, "food", row.getFoodName(), "calories", row.getCalories(),
                 "protein_g", row.getProteinGrams(), "carbs_g", row.getCarbsGrams(), "fat_g", row.getFatGrams(),
                 "nutrition_source", source, "nutrition_reference", reference,
+                "nutrients",row.getNutrients(),
                 "verification_basis", reference == null ? "UNVERIFIED" : "PRODUCT_DATABASE_MATCH",
                 "daily_totals", totals);
     }
@@ -199,7 +226,14 @@ class McpFitnessWriteService {
     private String hash(String tool, Map<String, Object> arguments) {
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(
-                    (tool + "\n" + mapper.writeValueAsString(new TreeMap<>(arguments))).getBytes(StandardCharsets.UTF_8)));
+                    (tool + "\n" + mapper.writeValueAsString(canonical(arguments))).getBytes(StandardCharsets.UTF_8)));
         } catch (Exception e) { throw new IllegalArgumentException("Invalid arguments"); }
+    }
+    private Object canonical(Object value) {
+        if(value instanceof Map<?,?> map) {
+            var sorted=new TreeMap<String,Object>(); map.forEach((key,item)->sorted.put(key.toString(),canonical(item))); return sorted;
+        }
+        if(value instanceof List<?> list) return list.stream().map(this::canonical).toList();
+        return value;
     }
 }

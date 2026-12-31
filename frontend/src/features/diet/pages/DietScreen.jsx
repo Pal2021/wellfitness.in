@@ -19,6 +19,7 @@ import NutritionChart from "../components/NutritionChart";
 import "../styles/nutrition.css";
 import { MealEditor, TargetEditor } from "../components/DietDialogs";
 import MealGroup from "../components/MealGroup";
+import NutrientInsights from "../components/NutrientInsights";
 
 const mealTypes = ["BREAKFAST", "LUNCH", "DINNER", "SNACK"];
 
@@ -248,6 +249,7 @@ export default function DietScreen() {
                 </section>
                 <div className="nutrition-insights"><NutritionChart entries={entries} /></div>
               </div>
+              <NutrientInsights key={date} date={date} reloadKey={reloadKey} />
             </>
           )
         )}

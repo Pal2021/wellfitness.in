@@ -44,6 +44,9 @@ if (import.meta.env.DEV) {
     let value;
     if (path === '/profile') value = { id: 'fixture-user', name: 'Nutrition Preview', unitsWeight: 'KG' };
     else if (path === '/ai/usage') value = { dailyActions: 20, remainingActions: 18, remainingTokens: 10000, serverNow: new Date().toISOString(), resetAt: new Date(Date.now() + 3600000).toISOString() };
+    else if (path === '/diet/nutrients') value = { startDate: config.params.start, endDate: config.params.end, loggedDays: 0, calendarDays: 1, nutrients: [], recommendations: [], preferences: { age: null, referenceSex: 'UNSPECIFIED', referenceStandard: 'UNSPECIFIED', lifeStage: 'UNSPECIFIED', overrides: {} }, recommendationNote: 'This legacy fixture has no micronutrient data. See verify_nutrients.py for the Phase 13 fixture.' };
+    else if (path === '/diet/recent-entries') value = fixture.entries;
+    else if (path === '/diet/foods') value = { available: false, foods: [] };
     else if (path === '/diet/day') {
       if (scenario === 'error') throw new Error('Fixture diary unavailable');
       const entries = fixture.entries.filter((entry) => entry.loggedDate === config.params.date);

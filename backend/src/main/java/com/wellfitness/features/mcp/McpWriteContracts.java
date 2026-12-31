@@ -15,9 +15,9 @@ final class McpWriteContracts {
                 Map.entry("carbs_grams", decimal(0, 1000, 0.1)), Map.entry("fat_grams", decimal(0, 1000, 0.1)),
                 Map.entry("nutrition_source", Map.of("type", "string", "enum", List.of("ESTIMATED", "USER_PROVIDED", "VERIFIED_PRODUCT"))),
                 Map.entry("barcode", Map.of("type", "string", "pattern", "^[0-9]{8,14}$")),
-                Map.entry("grams", decimal(0.1, 5000, 0.1))));
+                Map.entry("grams", decimal(0.1, 5000, 0.1)), Map.entry("nutrients", nutrientSchema())));
         String retry = " Required request_id is a UUID for this intent; reuse it unchanged on retries, never for a different action.";
-        String nutrition = " Values are totals for the consumed serving, not per-100g. Use ESTIMATED for model estimates, USER_PROVIDED for supplied numbers. VERIFIED_PRODUCT requires barcode and grams; server fetches product nutrition and rejects supplied nutrient overrides. Missing macros remain unknown. Do not add daily totals on top of individual meals.";
+        String nutrition = " Values are totals for the consumed serving, not per-100g. Use ESTIMATED for model estimates, USER_PROVIDED for supplied numbers. VERIFIED_PRODUCT requires barcode and grams; server fetches product nutrition and rejects supplied nutrient overrides. Optional nutrients map stores consumed-serving micronutrients with amount/unit/source/reference. Omit unknown values or use amount:null, never invent zeros. Unverified micronutrient sources may only be AI_ESTIMATED, USER_PROVIDED or UNKNOWN; DATABASE values require server product lookup. Use update_meal_entry to enrich the same entry, never add a second meal. Missing macros remain unknown. Do not add daily totals on top of individual meals.";
         var mealRequired = List.of("request_id", "logged_date", "meal_type", "nutrition_source");
         var exercise = fields(request, Map.of("name", text(100), "muscle_group", text(50), "equipment", text(50),
                 "difficulty", Map.of("type", "string", "enum", List.of("BEGINNER", "INTERMEDIATE", "ADVANCED")),
@@ -45,6 +45,16 @@ final class McpWriteContracts {
                                 "reps", integer(1, 100), "rpe", integer(1, 10))), List.of("request_id", "set_id", "weight_kg", "reps")));
     }
     static Map<String, Object> id() { return Map.of("type", "string", "format", "uuid"); }
+    static Map<String,Object> nutrientSchema() {
+        var value = Map.<String,Object>of("type","object","properties",Map.of(
+                "amount",Map.of("type",List.of("number","null"),"minimum",0,"maximum",1000000),
+                "unit",Map.of("type","string","enum",List.of("g","mg","mcg")),
+                "source",Map.of("type","string","enum",List.of("AI_ESTIMATED","USER_PROVIDED","UNKNOWN")),
+                "reference",Map.of("type","string","maxLength",240)),"required",List.of("amount","unit"),"additionalProperties",false);
+        var properties=new LinkedHashMap<String,Object>();
+        for(var key:com.wellfitness.features.diet.nutrients.Nutrient.values()) properties.put(key.name(),value);
+        return Map.of("type","object","properties",properties,"additionalProperties",false);
+    }
     static Map<String, Object> text(int max) { return Map.of("type", "string", "minLength", 1, "maxLength", max); }
     static Map<String, Object> integer(int min, int max) { return Map.of("type", "integer", "minimum", min, "maximum", max); }
     static Map<String, Object> decimal(double min, int max, double step) {

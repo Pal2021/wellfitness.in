@@ -12,9 +12,26 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @DataJpaTest
 class DietPersistenceTest {
+    @Test
+    void nutrientEditsDeleteAndLegacyRequestsPreserveOwnershipAndNulls() {
+        var service = new DietService(mealEntries, nutritionTargets);
+        UUID owner = UUID.randomUUID(); var date = LocalDate.now();
+        var values = java.util.Map.of(com.wellfitness.features.diet.nutrients.Nutrient.IRON,
+                new com.wellfitness.features.diet.nutrients.NutrientValue(new BigDecimal("2.345"), "mg",
+                        com.wellfitness.features.diet.nutrients.NutrientValue.Source.USER_PROVIDED, "label"));
+        var saved = service.addEntry(owner, new MealEntryRequest(date, MealType.LUNCH, "Dal", "1 bowl", 200, null, null, null, null, values));
+        entityManager.flush(); entityManager.clear();
+        assertThat(service.getDay(owner,date).entries().get(0).nutrients()).isEqualTo(values);
+        assertThatThrownBy(() -> service.updateEntry(UUID.randomUUID(),saved.id(),new MealEntryRequest(date,MealType.LUNCH,"Dal","1 bowl",200,null,null,null,null,values)))
+                .isInstanceOf(com.wellfitness.common.exception.ResourceNotFoundException.class);
+        assertThat(service.updateEntry(owner,saved.id(),new MealEntryRequest(date,MealType.LUNCH,"Dal","2 bowls",400,null,null,null,null)).nutrients()).isEmpty();
+        service.deleteEntry(owner,saved.id()); entityManager.flush();
+        assertThat(service.getDay(owner,date).entries()).isEmpty();
+    }
     @Autowired MealEntryRepository mealEntries;
     @Autowired NutritionTargetRepository nutritionTargets;
     @Autowired EntityManager entityManager;

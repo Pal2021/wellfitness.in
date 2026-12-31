@@ -16,5 +16,11 @@ public record MealEntryResponse(
         BigDecimal proteinGrams,
         BigDecimal carbsGrams,
         BigDecimal fatGrams,
-        String remarks
-) {}
+        String remarks,
+        java.util.Map<com.wellfitness.features.diet.nutrients.Nutrient, com.wellfitness.features.diet.nutrients.NutrientValue> nutrients
+) {
+    public MealEntryResponse(UUID id, LocalDate date, MealType type, String name, String serving, Integer calories,
+                             BigDecimal protein, BigDecimal carbs, BigDecimal fat, String remarks) {
+        this(id, date, type, name, serving, calories, protein, carbs, fat, remarks, java.util.Map.of());
+    }
+}

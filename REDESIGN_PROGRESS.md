@@ -1,6 +1,43 @@
 # WellFitness 2.0 redesign progress
 
-**Latest (2026-12-31): the Phase 12 premium visual/motion extension is implemented and approved for commit and push to main.** The previous final-verification and phone-lock timer fix are on main at `7617e12`. Production deployment remains unverified. Review evidence and limitations are recorded below; historical entries retain their original status.
+**Latest (2027-01-01): Phase 13 nutrition intelligence is implemented and approved for promotion to main, with the limitations below.** The Phase 12 visual extension is on main at `8ace195`. Production migration and deployment remain unverified; no production SQL has been executed by this task. Historical phase entries retain their original status.
+
+## Phase 13 — Advanced Nutrition Intelligence
+
+| Subphase | Status / evidence |
+| --- | --- |
+| 13.1 Model | Ten allowlisted nutrients, canonical g/mg/mcg, decimal serving totals, nullable unknowns, confirmed zeros and per-nutrient provenance. Additive nullable meal JSON column and user reference-settings table; no backfill. Model/persistence tests passed. |
+| 13.2 References / APIs | Explicit India/US reference selection, onboarding age/sex/safety prefill, adult age bands, RDA/AI/minimum/limit distinctions, separately sourced ULs, guarded manual overrides. Owner-scoped 1–31-day daily history/averages, coverage and contributors. Sodium remains a limit. |
+| 13.3 Logging | Existing text AI estimates add optional nullable nutrients in the same metered request; barcode/product lookup, optional free USDA search, manual corrections, saved-food reuse and ingredient composition save the same nutrient map. Quantity drafts can be cleared/edited, scale without AI and retain precision/provenance. Recipe nutrients stay unknown if any ingredient lacks them. |
+| 13.4 Dashboard | Existing `/diet` overview/diary preserved. Nutrient Insights categories, day/7/30 ranges, exact-value reveals, animated progress, coverage, estimates, source-aware fields and reference settings. Focus-trapped details show real intake, history bars/date selector/table, contributors, references and missing-data caveats. |
+| 13.5 Coach / food ideas | Bounded actual nutrient context, recorded-day averages, end-day intake, current references and contributor retrieval. No deficiency diagnosis or automatic supplements. Optional saved-food portions respect recorded calorie budget, gaps and known limits; uncertain restrictions/allergens suppress suggestions. No extra LLM request or quota/exemption changes. |
+| 13.6 MCP | Existing meal tools accept optional nutrients and enrich the same entry. Server-verified products extract available nutrients; model values cannot claim database verification. Existing diet-history tool offers `include_nutrients:true` for 1–31 days. Nutrition scopes, ownership, receipts and all existing tools preserved. Nested key order is canonical for retry hashes. |
+| 13.7 Verification | See actual results below. Only synthetic browser fixtures/H2 test accounts were mutated. Production, live providers and physical cameras remain unverified. |
+
+### Files and deployment
+
+- Model/API/source logic: `backend/src/main/java/com/wellfitness/features/diet/nutrients/`; existing `diet/{DietService,AzureNutritionEstimateClient}.java`, `diet/entity/MealEntry.java`, `diet/dto/{MealEntryRequest,MealEntryResponse,NutritionValues}.java`.
+- Integration: `ai/{CoachDataTools,CoachService}.java`, `mcp/{McpFitnessReadService,McpFitnessWriteService,McpWriteContracts,McpFitnessTools,McpProductNutrition}.java`; `profile/AccountDeletionService.java` includes the new settings in existing cleanup. Account deletion stays disabled by default; OAuth configuration, auth/token logic, quotas and SQL history imports are untouched.
+- Frontend: `features/diet/components/{NutrientInsights,NutrientFields,RecipeComposer,DietDialogs}.jsx`, `pages/{DietScreen,AddFoodScreen}.jsx`, `styles/nutrients.css`, `utils/nutrients{,.test}.js`, `services/apiClient.js`. Existing nutrition preview and browser regression fixture were updated for the additive API; `scripts/verify_nutrients.py` supplies isolated Phase 13 fixtures.
+- Tests: new nutrient model/reference/aggregation/recommendation/USDA tests, extended diet persistence/Azure/Coach tests and MCP product/OAuth integration tests. This document and `DESIGN_SYSTEM.md` describe the UI/data conventions.
+- Apply `backend/sql/2026_12_31_nutrient_insights.sql` **once on staging first, then manually in production before backend deployment**. No SQL was executed against production. See `backend/sql/NUTRIENT_INSIGHTS.md` for sources, contracts, environment/deployment and non-destructive rollback instructions. Optional server-only `USDA_FDC_API_KEY`; do not expose it through Vite. No new dependency, paid provider or hosting service.
+
+### Actual validation
+
+- Full existing/new backend suite: **223 tests passed** on H2. Final targeted nutrient/Coach/REST+MCP regression after compacting Coach context: **10 passed**. REST and MCP read the same updated nutrient row; caller-supplied setting identity cannot affect another account. Tested malformed inputs, unsupported nutrients/source claims, read-only write rejection and cross-account writes.
+- Frontend lint and production build passed. Node tests: **62 passed**. `git diff --check` passed; unrelated pending files' preservation hashes remained unchanged.
+- Cross-feature browser regression: **544 passed**, 19 routes, dark/light and 320/360/390/430/768/1024/1440/1920px plus existing landscape checks; no page exceptions, unexpected API requests or horizontal overflow.
+- Focused nutrient UI suite: **53 passed**. Covers unknown versus zero, range/category filters, 7/30-day chart selection and missing days, reference saving, focus trap/Escape, editable quantity drafts, scaled saved-food corrections, barcode manual-entry fallback, recipe composition, empty/error states and reduced-motion styles. Overview widths match the full matrix; detail sheets additionally checked at 320/390/768/1440px in both themes.
+- Captures/results outside Git: `%TEMP%/wellfitness-phase13/screens-release/` (`nutrients-{width}-{theme}.png`, `magnesium-detail-{theme}.png`, `sodium-detail-{width}-{theme}.png`, `results.json`); full regression in `regression/`. Baseline pre-Phase-13 Nutrition captures remain in `%TEMP%/wellfitness-premium-motion/screens-refined/`. Mobile dark/light details and overview captures were visually inspected; dense monthly tick labels were reduced while retaining all selectable days and the table.
+- Corrections found during validation: canonical micronutrient normalization now ignores harmless trailing decimal zeros; the existing AI response-size bound was preserved; history/source inputs received explicit accessible names; quantity fields no longer overwrite a temporarily empty draft. One existing OAuth test transiently reported an issued token before its validity window; isolated retry and the full 223-test run passed without modifying token validation. A new context-budget check keeps Coach's overview free of repeated contributor/metadata payloads.
+
+### Limits / approval
+
+Historical meals remain valid but have no invented nutrient backfill. Data completeness is entry coverage, not proof of complete intake; averages exclude unknown days. References are current tracking comparisons, not medical prescriptions or historical targets. Indian automatic references currently cover adults 19–59; other unsupported/specialist contexts retain logging without targets. IFCT food tables are not copied without established reuse permission. No food-photo logger existed, so none was invented. USDA requires an optional free key; Open Food Facts/USDA availability and food preparation/serving accuracy still require user review.
+
+Numeric food ideas use saved values and require explicit no-allergy/exclusion confirmation. Nontrivial planning restrictions suppress them because saved food names do not establish ingredient/allergen safety; reliable restricted-diet recipe metadata remains a future requirement. Suggestions use the server's current day and are alternatives, not a combined meal prescription. Nutrient source attribution is not laboratory verification. Existing AI calls may use more input/output tokens within unchanged quotas; no additional paid call is made. Live Azure/USDA/OFF, production MySQL, a live ChatGPT connection, physical Android/iOS cameras and screen readers were not tested. Existing legacy JSX smoke dependencies remain absent; none were installed.
+
+The user approved committing and pushing Phase 13 to main. Preserve `backup/pre-apple-fitness-ui` and unrelated SQL/publication/cleanup changes. Apply the additive migration before backend rollout; production SQL execution and deployment are not part of this task.
 
 ## Phase 0 — repository audit
 

@@ -260,6 +260,9 @@ export const getStreaks = () => api.get('/streaks');
 
 // Diet diary and Azure AI nutrition estimation
 export const getDietDay = (date) => api.get('/diet/day', { params: { date } });
+export const getNutrientInsights = (start, end) => api.get('/diet/nutrients', { params: { start, end } });
+export const saveNutrientSettings = (data) => api.put('/diet/nutrients/settings', data);
+export const searchFoodComposition = (query) => api.get('/diet/foods', { params: { query } });
 export const getRecentMeals = () => api.get('/diet/recent-entries');
 export const addMealEntry = (data) => api.post('/diet/entries', data);
 export const updateMealEntry = (id, data) => api.put(`/diet/entries/${id}`, data);

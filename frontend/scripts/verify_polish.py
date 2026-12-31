@@ -85,6 +85,7 @@ def intercept(route):
     elif path.startswith('/exercises/'): data = exercise
     elif path == '/diet/day': data = {'entries': [] if empty else meals, 'targets': None if empty else targets, 'totals': {key: 0 if empty else sum(m.get(key) or 0 for m in meals) for key in ['calories','proteinGrams','carbsGrams','fatGrams']}}
     elif path == '/diet/recent-entries': data = [] if empty else [meal]
+    elif path == '/diet/nutrients': data = dict(startDate=today,endDate=today,loggedDays=0 if empty else 1,calendarDays=1,nutrients=[],preferences=dict(age=None,referenceSex='UNSPECIFIED',referenceStandard='UNSPECIFIED',lifeStage='UNSPECIFIED',overrides={}),recommendations=[],recommendationNote='Synthetic macro-only fixture; no micronutrient data.')
     elif path.startswith('/diet/entries') and request.method != 'GET':
         body = request.post_data_json if request.method != 'DELETE' else None
         writes.append(dict(path=path,method=request.method,body=body))

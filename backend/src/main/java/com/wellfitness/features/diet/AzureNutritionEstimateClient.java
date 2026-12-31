@@ -34,6 +34,11 @@ public class AzureNutritionEstimateClient implements NutritionEstimateClient {
             from 0 to 1000, rounded to at most one decimal place. These are approximate values for review,
             not daily targets. If the food or quantity cannot be reasonably estimated, refuse rather than
             inventing values or returning zeros as a fallback.
+            Include nutrients for this same consumed serving only when reasonably supported by known food
+            composition or the supplied ingredients/cooking method. Each nutrient may be null when unknown.
+            Canonical units: VITAMIN_D and VITAMIN_B12 mcg; FIBER g; VITAMIN_C, CALCIUM, MAGNESIUM,
+            IRON, ZINC, POTASSIUM and SODIUM mg. Do not convert missing nutrients to zero. Homemade Indian
+            meals vary by recipe: use known quantities only, and leave unsupported nutrients null.
             """;
 
     private final String endpoint;
@@ -112,12 +117,16 @@ public class AzureNutritionEstimateClient implements NutritionEstimateClient {
 
     private Map<String, Object> nutritionFormat() {
         Map<String, Object> grams = Map.of("type", "number", "minimum", 0, "maximum", 1000);
+        var micronutrients = new java.util.LinkedHashMap<String, Object>();
+        for (var nutrient : com.wellfitness.features.diet.nutrients.Nutrient.values())
+            micronutrients.put(nutrient.name(), Map.of("type", List.of("number", "null"), "minimum", 0, "maximum", 1000000));
         Map<String, Object> schema = Map.of(
                 "type", "object",
                 "properties", Map.of(
                         "calories", Map.of("type", "integer", "minimum", 0, "maximum", 10000),
-                        "proteinGrams", grams, "carbsGrams", grams, "fatGrams", grams),
-                "required", List.of("calories", "proteinGrams", "carbsGrams", "fatGrams"),
+                        "proteinGrams", grams, "carbsGrams", grams, "fatGrams", grams,
+                        "nutrients", Map.of("type", "object", "properties", micronutrients, "required", List.copyOf(micronutrients.keySet()), "additionalProperties", false)),
+                "required", List.of("calories", "proteinGrams", "carbsGrams", "fatGrams", "nutrients"),
                 "additionalProperties", false);
         return Map.of("type", "json_schema", "name", "nutrition_estimate", "strict", true, "schema", schema);
     }
@@ -141,7 +150,7 @@ public class AzureNutritionEstimateClient implements NutritionEstimateClient {
                 .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
                 .with(JsonParser.Feature.STRICT_DUPLICATE_DETECTION)
                 .readTree(text);
-        if (values == null || !values.isObject() || values.size() != 4) {
+        if (values == null || !values.isObject() || !(values.size() == 4 || values.size() == 5 && values.has("nutrients"))) {
             throw new NutritionEstimateUnavailableException();
         }
         JsonNode calories = values.path("calories");
@@ -149,8 +158,20 @@ public class AzureNutritionEstimateClient implements NutritionEstimateClient {
                 || calories.intValue() < 0 || calories.intValue() > 10000) {
             throw new NutritionEstimateUnavailableException();
         }
+        var micros = new java.util.LinkedHashMap<com.wellfitness.features.diet.nutrients.Nutrient, com.wellfitness.features.diet.nutrients.NutrientValue>();
+        if (values.has("nutrients")) {
+            if (!values.get("nutrients").isObject()) throw new NutritionEstimateUnavailableException();
+            var fields = values.get("nutrients").fields();
+            while (fields.hasNext()) {
+                var field = fields.next();
+                var key = com.wellfitness.features.diet.nutrients.Nutrient.valueOf(field.getKey());
+                if (!field.getValue().isNull() && !field.getValue().isNumber()) throw new NutritionEstimateUnavailableException();
+                micros.put(key, new com.wellfitness.features.diet.nutrients.NutrientValue(field.getValue().isNull() ? null : field.getValue().decimalValue(),
+                        key.unit, com.wellfitness.features.diet.nutrients.NutrientValue.Source.AI_ESTIMATED, "AI estimate for supplied food/serving/ingredients"));
+            }
+        }
         return new NutritionValues(calories.intValue(), grams(values, "proteinGrams"),
-                grams(values, "carbsGrams"), grams(values, "fatGrams"));
+                grams(values, "carbsGrams"), grams(values, "fatGrams"), com.wellfitness.features.diet.nutrients.NutrientValues.normalize(micros));
     }
 
     private BigDecimal grams(JsonNode values, String field) {

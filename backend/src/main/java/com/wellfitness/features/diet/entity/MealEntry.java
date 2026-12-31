@@ -18,6 +18,10 @@ import java.util.UUID;
 @NoArgsConstructor
 @AllArgsConstructor
 public class MealEntry {
+    @Convert(converter = com.wellfitness.features.diet.nutrients.NutrientConverter.class)
+    @Column(name = "nutrients_json", columnDefinition = "LONGTEXT")
+    @Builder.Default
+    private java.util.Map<com.wellfitness.features.diet.nutrients.Nutrient, com.wellfitness.features.diet.nutrients.NutrientValue> nutrients = new java.util.LinkedHashMap<>();
     @Id
     @GeneratedValue(generator = "UUID")
     @GenericGenerator(name = "UUID", strategy = "org.hibernate.id.UUIDGenerator")

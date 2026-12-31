@@ -7,6 +7,9 @@ import { estimateMealNutrition } from '../../../services/apiClient';
 import { aiErrorMessage } from '../../../common/utils/aiError';
 import AiUsageNotice from '../../../common/components/AiUsageNotice';
 import useFeatures from '../../../common/hooks/useFeatures';
+import NutrientFields from './NutrientFields';
+import RecipeComposer from './RecipeComposer';
+import { scaleNutrients } from '../utils/nutrients';
 
 const fieldClass = 'nutrition-field-control';
 
@@ -15,7 +18,7 @@ function servingParts(value) {
   return match ? { quantity: Math.max(0.25, Number(match[1]) || 1), serving: match[2] } : { quantity: 1, serving: value || '' };
 }
 
-function Dialog({ title, description, children, onClose, busy }) {
+export function NutritionDialog({ title, description, children, onClose, busy }) {
   const dialogRef = useRef(null);
   const { closing, close } = useMotionClose(onClose, busy);
   useDialogFocus(dialogRef, close, busy || closing);
@@ -39,6 +42,8 @@ function NumberField({ label, value, onChange, required = false, min = '0', max 
 export function MealEditor({ entry, template, recentMeals = [], mealType, initialName = '', date, busy, error, onSave, onDelete, onClose }) {
   const features = useFeatures();
   const initialServing = servingParts(entry?.serving || template?.serving);
+  const [nutrients, setNutrients] = useState(entry?.nutrients || template?.nutrients || {});
+  const nutrientBase = useRef(scaleNutrients(entry?.nutrients || template?.nutrients || {}, 1 / initialServing.quantity));
   const [form, setForm] = useState(() => ({
     mealType: entry?.mealType || template?.mealType || mealType,
     foodName: entry?.foodName || template?.foodName || initialName,
@@ -50,6 +55,7 @@ export function MealEditor({ entry, template, recentMeals = [], mealType, initia
     fatGrams: entry?.fatGrams ?? template?.fatGrams ?? '',
   }));
   const [quantity, setQuantity] = useState(initialServing.quantity);
+  const [quantityDraft, setQuantityDraft] = useState(String(initialServing.quantity));
   const [selectedTemplate, setSelectedTemplate] = useState(template);
   const [showFoodOptions, setShowFoodOptions] = useState(false);
   const templateBase = useRef(entry ? {
@@ -72,9 +78,11 @@ export function MealEditor({ entry, template, recentMeals = [], mealType, initia
     setEstimateError('');
     setEstimateMessage('');
     if (key === 'foodName') {
+      setNutrients({}); nutrientBase.current = {};
       setSelectedTemplate(null);
       templateBase.current = null;
       setQuantity(1);
+      setQuantityDraft('1');
     }
     if (['calories', 'proteinGrams', 'carbsGrams', 'fatGrams'].includes(key)) {
       templateBase.current ||= {};
@@ -109,6 +117,10 @@ export function MealEditor({ entry, template, recentMeals = [], mealType, initia
       }
       setForm((current) => ({ ...current, calories: values.calories,
         proteinGrams: Number(values.proteinGrams.toFixed(1)), carbsGrams: Number(values.carbsGrams.toFixed(1)), fatGrams: Number(values.fatGrams.toFixed(1)) }));
+      setNutrients(scaleNutrients(values.nutrients || {}, Number(quantity) || 1));
+      nutrientBase.current = values.nutrients || {};
+      templateBase.current = { calories: values.calories, proteinGrams: values.proteinGrams, carbsGrams: values.carbsGrams, fatGrams: values.fatGrams };
+      if (Number(quantity) !== 1) setForm(current => ({ ...current, calories: Math.round(values.calories * quantity), proteinGrams: Number((values.proteinGrams * quantity).toFixed(1)), carbsGrams: Number((values.carbsGrams * quantity).toFixed(1)), fatGrams: Number((values.fatGrams * quantity).toFixed(1)) }));
       setLocalError('');
       setEstimateMessage('AI estimate—not exact. Values are for the serving you ate. Review or edit every value, then Save food.');
     } catch (requestError) {
@@ -134,16 +146,20 @@ export function MealEditor({ entry, template, recentMeals = [], mealType, initia
       serving: `${quantity} × ${form.serving.trim() || selectedTemplate?.serving || 'serving'}`.slice(0, 80), remarks: form.remarks.trim(), calories,
       proteinGrams: optionalNumber(form.proteinGrams),
       carbsGrams: optionalNumber(form.carbsGrams),
-      fatGrams: optionalNumber(form.fatGrams) });
+      fatGrams: optionalNumber(form.fatGrams), nutrients });
   };
 
   const close = () => { if (revision.current === 0 || window.confirm('Discard unsaved meal changes?')) onClose(); };
   const updateQuantity = (value) => {
-    const next = Math.max(0.25, Math.min(10, Number(value) || 1));
+    revision.current += 1;
+    setQuantityDraft(value);
+    const next = Number(value);
+    if (value === '' || !Number.isFinite(next) || next < .25 || next > 10) return;
     if (!templateBase.current) {
       templateBase.current = Object.fromEntries(['calories', 'proteinGrams', 'carbsGrams', 'fatGrams'].map((key) => [key, form[key] === '' ? null : Number(form[key]) / quantity]));
     }
     setQuantity(next);
+    setNutrients(scaleNutrients(nutrientBase.current, next));
     setForm((current) => ({ ...current,
       calories: templateBase.current.calories == null ? '' : Math.round(Number(templateBase.current.calories) * next),
       proteinGrams: templateBase.current.proteinGrams == null ? '' : Number((Number(templateBase.current.proteinGrams) * next).toFixed(1)),
@@ -156,19 +172,21 @@ export function MealEditor({ entry, template, recentMeals = [], mealType, initia
     revision.current += 1;
     templateBase.current = { calories: meal.calories, proteinGrams: meal.proteinGrams, carbsGrams: meal.carbsGrams, fatGrams: meal.fatGrams };
     setQuantity(1);
+    setQuantityDraft('1');
+    nutrientBase.current = meal.nutrients || {}; setNutrients(meal.nutrients || {});
     setSelectedTemplate(meal);
     setForm((current) => ({ ...current, foodName: meal.foodName, serving: meal.serving || '', remarks: meal.remarks || '', calories: meal.calories ?? '', proteinGrams: meal.proteinGrams ?? '', carbsGrams: meal.carbsGrams ?? '', fatGrams: meal.fatGrams ?? '' }));
     setShowFoodOptions(false);
     setEstimateError('');
     setEstimateMessage('');
   };
-  return <Dialog title={entry ? 'Edit food' : selectedTemplate ? 'Reuse meal' : 'Log food'} description="For the serving you ate. Macros are optional." busy={busy} onClose={close}>
+  return <NutritionDialog title={entry ? 'Edit food' : selectedTemplate ? 'Reuse meal' : 'Log food'} description="For the serving you ate. Macros are optional." busy={busy} onClose={close}>
     <form onSubmit={submit} className="nutrition-form">
       <div className="nutrition-form-group">
         <Field label="Meal"><select value={form.mealType} onChange={(event) => set('mealType', event.target.value)} className={fieldClass}>{['BREAKFAST', 'LUNCH', 'DINNER', 'SNACK'].map((type) => <option key={type} value={type}>{type === 'SNACK' ? 'Snacks' : type[0] + type.slice(1).toLowerCase()}</option>)}</select></Field>
         <Field label="Food name"><div className="nutrition-food-search"><input autoFocus required maxLength={120} placeholder="Search saved foods or enter a name" value={form.foodName} role="combobox" aria-autocomplete="list" aria-expanded={showFoodOptions && matchingMeals.length > 0} aria-controls="saved-food-options" onFocus={() => setShowFoodOptions(true)} onBlur={(event) => { if (!event.currentTarget.parentElement?.contains(event.relatedTarget)) setShowFoodOptions(false); }} onChange={(event) => { set('foodName', event.target.value); setShowFoodOptions(true); }} className={fieldClass} />{showFoodOptions && matchingMeals.length > 0 && <div id="saved-food-options" role="listbox" className="nutrition-food-options">{matchingMeals.map((meal) => <button key={meal.id} type="button" role="option" aria-selected="false" onMouseDown={(event) => event.preventDefault()} onClick={() => chooseSavedMeal(meal)} className="nutrition-food-option"><strong>{meal.foodName}</strong><small>{meal.serving || 'Serving not specified'} · {meal.calories} kcal · P {meal.proteinGrams ?? '—'} / C {meal.carbsGrams ?? '—'} / F {meal.fatGrams ?? '—'} g</small></button>)}</div>}</div></Field>
         <Field label="Serving size"><input maxLength={80} placeholder="1 egg, 100 g, 1 bowl" value={form.serving} onChange={(event) => set('serving', event.target.value)} className={fieldClass} /></Field>
-        <Field label="Quantity"><input type="number" inputMode="decimal" min="0.25" max="10" step="0.25" value={quantity} onChange={(event) => updateQuantity(event.target.value)} className={fieldClass} /></Field>
+        <Field label="Quantity"><input type="number" inputMode="decimal" required min="0.25" max="10" step="0.25" value={quantityDraft} onChange={(event) => updateQuantity(event.target.value)} onBlur={() => setQuantityDraft(String(quantity))} className={fieldClass} /></Field>
       </div>
       <Field label="Ingredients / remarks (optional)"><textarea maxLength={1000} rows={2} placeholder="Include quantities and cooking method for a better estimate." value={form.remarks} onChange={(event) => set('remarks', event.target.value)} className={fieldClass} /></Field>
       <section className="nutrition-form-values" aria-label="Nutrition values">
@@ -185,11 +203,19 @@ export function MealEditor({ entry, template, recentMeals = [], mealType, initia
         </div>
       </details> : <p className="nutrition-caption">AI estimates are turned off. Use the food label or your own records.</p>}
       <p className="nutrition-caption">Daily macro totals include only values you enter.</p>
+      <NutrientFields values={nutrients} disabled={busy || estimating} onChange={values => { revision.current += 1; setNutrients(values); nutrientBase.current = scaleNutrients(values, 1 / quantity); }} />
+      <RecipeComposer recentMeals={recentMeals} disabled={busy || estimating} onApply={values => {
+        revision.current += 1; setQuantity(1); setQuantityDraft('1');
+        templateBase.current = { calories: values.calories, proteinGrams: values.proteinGrams, carbsGrams: values.carbsGrams, fatGrams: values.fatGrams };
+        nutrientBase.current = values.nutrients; setNutrients(values.nutrients);
+        setForm(current => ({ ...current, serving: '1 prepared serving', remarks: values.remarks.slice(0, 1000), calories: values.calories,
+          proteinGrams: values.proteinGrams == null ? '' : Number(values.proteinGrams.toFixed(1)), carbsGrams: values.carbsGrams == null ? '' : Number(values.carbsGrams.toFixed(1)), fatGrams: values.fatGrams == null ? '' : Number(values.fatGrams.toFixed(1)) }));
+      }} />
       {(localError || error) && <p role="alert" className="nutrition-error">{localError || error}</p>}
       {entry && <div>{confirmDelete ? <div className="nutrition-delete-confirm"><p>Delete this food entry?</p><button type="button" disabled={busy} onClick={onDelete} className="nutrition-destructive">Confirm delete</button><button type="button" disabled={busy} onClick={() => setConfirmDelete(false)} className="nutrition-secondary">Keep food</button></div> : <button type="button" disabled={busy} onClick={() => setConfirmDelete(true)} className="nutrition-destructive"><Trash2 size={17} />Delete entry</button>}</div>}
       <footer className="nutrition-sheet-actions"><button type="button" disabled={busy} onClick={close} className="nutrition-secondary">Cancel</button><button type="submit" disabled={busy || estimating} aria-busy={busy || undefined} className="app-button app-button--primary">{busy ? 'Saving...' : 'Save food'}</button></footer>
     </form>
-  </Dialog>;
+  </NutritionDialog>;
 }
 
 export function TargetEditor({ targets, busy, error, onSave, onClose }) {
@@ -209,7 +235,7 @@ export function TargetEditor({ targets, busy, error, onSave, onClose }) {
       carbsGrams: toValue(form.carbsGrams), fatGrams: toValue(form.fatGrams) });
   };
 
-  return <Dialog title="Daily targets" description="Your current plan targets appear here when available. You can adjust them." busy={busy} onClose={onClose}>
+  return <NutritionDialog title="Daily targets" description="Your current plan targets appear here when available. You can adjust them." busy={busy} onClose={onClose}>
     <form onSubmit={submit} className="nutrition-form">
       <section className="nutrition-form-values" aria-label="Daily nutrition targets">
         <NumberField label="Calories (kcal)" value={form.calories} onChange={(value) => set('calories', value)} min="1" max={10000} step="1" />
@@ -219,5 +245,5 @@ export function TargetEditor({ targets, busy, error, onSave, onClose }) {
       {error && <p role="alert" className="nutrition-error">{error}</p>}
       <footer className="nutrition-sheet-actions"><button type="button" disabled={busy} onClick={onClose} className="nutrition-secondary">Cancel</button><button type="submit" disabled={busy} aria-busy={busy || undefined} className="app-button app-button--primary">{busy ? 'Saving...' : 'Save targets'}</button></footer>
     </form>
-  </Dialog>;
+  </NutritionDialog>;
 }

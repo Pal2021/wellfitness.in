@@ -15,5 +15,11 @@ public record MealEntryRequest(
         @DecimalMin("0.0") @DecimalMax("1000.0") @Digits(integer = 4, fraction = 1) BigDecimal proteinGrams,
         @DecimalMin("0.0") @DecimalMax("1000.0") @Digits(integer = 4, fraction = 1) BigDecimal carbsGrams,
         @DecimalMin("0.0") @DecimalMax("1000.0") @Digits(integer = 4, fraction = 1) BigDecimal fatGrams,
-        @Size(max = 1000) String remarks
-) {}
+        @Size(max = 1000) String remarks,
+        java.util.Map<com.wellfitness.features.diet.nutrients.Nutrient, com.wellfitness.features.diet.nutrients.NutrientValue> nutrients
+) {
+    public MealEntryRequest(LocalDate date, MealType type, String name, String serving, Integer calories,
+                            BigDecimal protein, BigDecimal carbs, BigDecimal fat, String remarks) {
+        this(date, type, name, serving, calories, protein, carbs, fat, remarks, null);
+    }
+}

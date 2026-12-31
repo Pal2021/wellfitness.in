@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Barcode, Camera, ChevronRight, Leaf, PencilLine, Search, X } from 'lucide-react';
-import { addMealEntry, getRecentMeals } from '../../../services/apiClient';
+import { addMealEntry, getRecentMeals, searchFoodComposition } from '../../../services/apiClient';
+import NutrientFields from '../components/NutrientFields';
+import { nutrientsFromOff, scaleNutrients } from '../utils/nutrients';
 import '../styles/nutrition.css';
 
 const OFF_FIELDS = 'code,product_name,brands,quantity,image_front_url,image_url,serving_size,serving_quantity,nutriments';
 const MEAL_TYPES = ['BREAKFAST', 'LUNCH', 'DINNER', 'SNACK'];
 const MICRO_FIELDS = [
-  ['fiber_100g', 'Fiber'], ['sugars_100g', 'Sugar'], ['sodium_100g', 'Sodium'],
-  ['salt_100g', 'Salt'], ['calcium_100g', 'Calcium'], ['iron_100g', 'Iron'],
-  ['potassium_100g', 'Potassium'], ['vitamin-c_100g', 'Vitamin C'], ['vitamin-a_100g', 'Vitamin A'],
+  ['sugars_100g', 'Sugar', 'g', 1], ['salt_100g', 'Salt', 'g', 1], ['vitamin-a_100g', 'Vitamin A', 'mcg', 1000000],
 ];
 
 const finite = (value) => Number.isFinite(Number(value)) && value !== null && value !== '';
@@ -41,6 +41,7 @@ function productFromOff(product) {
     brand: Array.isArray(product.brands) ? product.brands.map((brand) => brand.replace(/^[a-z]{2}:/i, '')).join(', ') : product.brands || '',
     image: product.image_front_url || product.image_url || '',
     serving: product.serving_size || `${servingGrams} g`, servingGrams, nutrients, per100,
+    nutrientBase: nutrientsFromOff(nutrients, 100, product.code),
   };
 }
 
@@ -53,13 +54,14 @@ function foodFromSaved(meal) {
       proteinGrams: finite(meal.proteinGrams) ? Number(meal.proteinGrams) : null,
       carbsGrams: finite(meal.carbsGrams) ? Number(meal.carbsGrams) : null,
       fatGrams: finite(meal.fatGrams) ? Number(meal.fatGrams) : null,
-    }, nutrients: {},
+    }, nutrients: {}, nutrientBase: meal.nutrients || {},
   };
 }
 
 function scaledValues(food, quantity) {
-  if (food.source === 'openfoodfacts') {
-    const ratio = (Number(food.servingGrams) || 100) * quantity / 100;
+  if (food.source === 'openfoodfacts' || food.source === 'composition') {
+    const grams = Number(food.servingGrams);
+    const ratio = (Number.isFinite(grams) && grams > 0 ? grams : 100) * quantity / 100;
     return Object.fromEntries(Object.entries(food.per100).map(([key, value]) => [key, value == null ? null : key === 'calories' ? Math.round(value * ratio) : round(value * ratio)]));
   }
   return Object.fromEntries(Object.entries(food.perServing).map(([key, value]) => [key, value == null ? null : key === 'calories' ? Math.round(value * quantity) : round(value * quantity)]));
@@ -139,12 +141,17 @@ export default function AddFoodScreen() {
   const [searchError, setSearchError] = useState('');
   const [food, setFood] = useState(null);
   const [quantity, setQuantity] = useState(1);
+  const [quantityDraft, setQuantityDraft] = useState('1');
   const [servingText, setServingText] = useState('');
   const [busy, setBusy] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [scannerOpen, setScannerOpen] = useState(false);
   const [barcode, setBarcode] = useState('');
   const values = useMemo(() => food ? scaledValues(food, quantity) : null, [food, quantity]);
+  const nutrientFactor = food?.source === 'saved' ? quantity : (Number(food?.servingGrams) > 0 ? Number(food.servingGrams) : 100) * quantity / 100;
+  const trackedNutrients = scaleNutrients(food?.nutrientBase || {}, nutrientFactor);
+  const validQuantity = quantityDraft !== '' && Number(quantityDraft) >= .25 && Number(quantityDraft) <= 10;
+  const validServing = !food || food.source === 'saved' || Number(food.servingGrams) >= 1 && Number(food.servingGrams) <= 5000;
   const availableMacros = food ? ['proteinGrams', 'carbsGrams', 'fatGrams'].filter((key) => values[key] != null) : [];
   const macroEnergy = values ? availableMacros.reduce((total, key) => total + values[key] * (key === 'fatGrams' ? 9 : 4), 0) : 0;
 
@@ -172,6 +179,7 @@ export default function AddFoodScreen() {
       const found = productFromOff(data.product);
       setFood(found);
       setQuantity(1);
+      setQuantityDraft('1');
       setServingText(found.serving);
       setProducts([]);
       setSearchError('');
@@ -197,10 +205,16 @@ export default function AddFoodScreen() {
     setProducts([]);
     try {
       const search = new URLSearchParams({ q: term, page_size: '12', fields: OFF_FIELDS });
-      const response = await fetch(`https://search.openfoodfacts.org/search?${search.toString()}`);
-      if (!response.ok) throw new Error('The food database is temporarily unavailable.');
-      const data = await response.json();
+      const [productResult, compositionResult] = await Promise.allSettled([
+        fetch(`https://search.openfoodfacts.org/search?${search.toString()}`).then(response => { if (!response.ok) throw new Error(); return response.json(); }),
+        searchFoodComposition(term),
+      ]);
+      const data = productResult.status === 'fulfilled' ? productResult.value : {};
+      const composition = compositionResult.status === 'fulfilled' ? compositionResult.value.data?.data?.foods || [] : [];
       const found = (data.hits || []).filter((item) => item.code && item.product_name).map(productFromOff);
+      found.push(...composition.map(item => ({ source: 'composition', code: `fdc-${item.id}`, name: item.name, serving: '100 g', servingGrams: 100,
+        brand: 'USDA FoodData Central · per 100 g', per100: item, nutrients: {}, nutrientBase: item.nutrients || {} })));
+      if (!found.length && productResult.status === 'rejected') throw new Error('Food lookup unavailable');
       setProducts(found);
       if (!found.length) setSearchError('No matching products found. Try another name or enter the food manually.');
     } catch {
@@ -214,6 +228,7 @@ export default function AddFoodScreen() {
     const saved = foodFromSaved(meal);
     setFood(saved);
     setQuantity(1);
+    setQuantityDraft('1');
     setServingText(saved.serving);
     setSaveError('');
   };
@@ -221,13 +236,14 @@ export default function AddFoodScreen() {
   const selectFood = (nextFood) => {
     setFood(nextFood);
     setQuantity(1);
+    setQuantityDraft('1');
     setServingText(nextFood.serving || '1 serving');
     setSaveError('');
     setSearchError('');
   };
 
   const saveFood = async () => {
-    if (!food || values.calories == null || busy) {
+    if (!food || values.calories == null || busy || !validQuantity || !validServing) {
       setSaveError('Calories are unavailable for this food. Enter values manually in the diary to save it.');
       return;
     }
@@ -242,6 +258,7 @@ export default function AddFoodScreen() {
         proteinGrams: values.proteinGrams,
         carbsGrams: values.carbsGrams,
         fatGrams: values.fatGrams,
+        nutrients: trackedNutrients,
       });
       navigate(`/diet?date=${date}`, { state: { nutritionSaved: true } });
     } catch (error) {
@@ -277,9 +294,10 @@ export default function AddFoodScreen() {
       <button type="button" className="nutrition-detail-back" onClick={() => setFood(null)}><ArrowLeft size={17} />Back to foods</button>
       <div className="nutrition-detail-hero nutrition-surface">
         {food.image ? <img src={food.image} alt="" /> : <div className="nutrition-detail-placeholder"><Leaf size={34} /></div>}
-        <div><p className="nutrition-eyebrow">{food.source === 'openfoodfacts' ? 'PRODUCT NUTRITION' : 'SAVED FOOD'}</p><h2>{food.name}</h2>{food.brand && <p className="nutrition-caption">{food.brand}</p>}</div>
+        <div><p className="nutrition-eyebrow">{food.source === 'openfoodfacts' ? 'PRODUCT NUTRITION' : food.source === 'composition' ? 'FOOD COMPOSITION' : 'SAVED FOOD'}</p><h2>{food.name}</h2>{food.brand && <p className="nutrition-caption">{food.brand}</p>}</div>
       </div>
-      <section className="nutrition-detail-serving nutrition-surface"><label>Serving size<input value={servingText} maxLength={80} onChange={(event) => setServingText(event.target.value)} placeholder="Serving size" /></label><label>Quantity<input type="number" min="0.25" max="10" step="0.25" inputMode="decimal" value={quantity} onChange={(event) => setQuantity(Math.max(0.25, Math.min(10, Number(event.target.value) || 1)))} /></label></section>
+      <section className="nutrition-detail-serving nutrition-surface"><label>Serving size<input value={servingText} maxLength={80} onChange={(event) => setServingText(event.target.value)} placeholder="Serving size" /></label><label>Quantity<input type="number" min="0.25" max="10" step="0.25" inputMode="decimal" value={quantityDraft} onChange={(event) => { const draft = event.target.value; setQuantityDraft(draft); const next = Number(draft); if (draft !== '' && Number.isFinite(next) && next >= .25 && next <= 10) setQuantity(next); }} onBlur={() => setQuantityDraft(String(quantity))} /></label></section>
+      {food.source !== 'saved' && <label className="nutrition-field nutrition-surface">Grams per serving<input className="nutrition-field-control" type="number" min="1" max="5000" step="any" value={food.servingGrams} onChange={event => { const grams = event.target.value; setFood(current => ({ ...current, servingGrams: grams })); setServingText(`${grams} g`); }} /></label>}
       <section className="nutrition-detail-energy nutrition-surface"><p className="nutrition-eyebrow">ENERGY</p><p className="nutrition-detail-calories">{values.calories == null ? '—' : values.calories}<span>kcal</span></p><p className="nutrition-caption">{quantity} × {servingText || 'serving'}</p></section>
       <section className="nutrition-detail-macros nutrition-surface" aria-label="Macronutrients"><h2>Macronutrients</h2>{[
         ['proteinGrams', 'Protein', 'nutrition-tone-protein'], ['carbsGrams', 'Carbohydrates', 'nutrition-tone-carbs'], ['fatGrams', 'Fat', 'nutrition-tone-fat'],
@@ -288,10 +306,12 @@ export default function AddFoodScreen() {
         const share = value == null || macroEnergy <= 0 ? 0 : (value * (key === 'fatGrams' ? 9 : 4) / macroEnergy) * 100;
         return <div className={`nutrition-detail-macro ${tone}`} key={key}><div><strong>{label}</strong><span>{value == null ? 'Not available' : `${value} g`}</span></div><span className="nutrition-detail-track"><i style={{ width: `${share}%` }} /></span></div>;
       })}</section>
-      {food.source === 'openfoodfacts' && <section className="nutrition-detail-micros nutrition-surface"><h2>Other nutrients</h2>{MICRO_FIELDS.filter(([key]) => finite(food.nutrients[key])).length ? <dl>{MICRO_FIELDS.filter(([key]) => finite(food.nutrients[key])).map(([key, label]) => { const unitKey = key.replace(/_100g$/, '_unit'); const raw = Number(food.nutrients[key]) * (Number(food.servingGrams) || 100) * quantity / 100; return <div key={key}><dt>{label}</dt><dd>{round(raw, 3)} {food.nutrients[unitKey] || 'unit not listed'}</dd></div>; })}</dl> : <p className="nutrition-caption">No additional nutrient values were provided for this product.</p>}<p className="nutrition-caption">Product information from Open Food Facts. Values may be incomplete.</p></section>}
+      {food.source === 'openfoodfacts' && <section className="nutrition-detail-micros nutrition-surface"><h2>Other nutrients</h2>{MICRO_FIELDS.filter(([key]) => finite(food.nutrients[key])).length ? <dl>{MICRO_FIELDS.filter(([key]) => finite(food.nutrients[key])).map(([key, label, unit, conversion]) => { const raw = Number(food.nutrients[key]) * (Number(food.servingGrams) || 100) * quantity * conversion / 100; return <div key={key}><dt>{label}</dt><dd>{round(raw, 3)} {unit}</dd></div>; })}</dl> : <p className="nutrition-caption">No additional nutrient values were provided for this product.</p>}<p className="nutrition-caption">Product information from Open Food Facts. Values may be incomplete.</p></section>}
       {saveError && <p role="alert" className="nutrition-error">{saveError}</p>}
+      <NutrientFields values={trackedNutrients} disabled={busy} onChange={next => setFood(current => ({ ...current, nutrientBase: scaleNutrients(next, 1 / nutrientFactor) }))} />
+      {food.source === 'composition' && <p className="nutrition-caption">USDA FoodData Central · select the matching preparation. Homemade recipes vary; review ingredients and quantities.</p>}
       {values.calories == null && <button type="button" onClick={() => enterFoodManually(food.name)} className="nutrition-secondary">Enter nutrition manually</button>}
-      <button type="button" onClick={saveFood} disabled={busy} className="nutrition-detail-add app-button app-button--primary">{busy ? 'Adding…' : 'Add food'}</button>
+      <button type="button" onClick={saveFood} disabled={busy || !validQuantity || !validServing} className="nutrition-detail-add app-button app-button--primary">{busy ? 'Adding…' : 'Add food'}</button>
     </section>}
   </main>;
 }

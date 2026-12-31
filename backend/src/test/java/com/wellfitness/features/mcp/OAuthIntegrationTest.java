@@ -839,6 +839,42 @@ class OAuthIntegrationTest {
                 "meal_type", "BREAKFAST", "food_name", "Test oats", "calories", 300, "protein_grams", 12,
                 "nutrition_source", "ESTIMATED"));
     }
+    @Test void micronutrientWritesShareDiaryAndRemainIdempotentScopedAndAccountIsolated() throws Exception {
+        var rpc = new FitnessRpc(tokens(owner));
+        var args = mealArguments();
+        args.put("nutrients",Map.of("IRON",Map.of("amount",2.345,"unit","mg","source","AI_ESTIMATED"),
+                "VITAMIN_B12",Map.of("amount",0.0024,"unit","mg","source","USER_PROVIDED")));
+        var first=rpc.data("add_meal_entry",args);
+        assertThat(first.at("/nutrients/IRON/amount").decimalValue()).isEqualByComparingTo("2.345");
+        assertThat(first.at("/nutrients/VITAMIN_B12/amount").decimalValue()).isEqualByComparingTo("2.4");
+        assertThat(rpc.data("add_meal_entry",args)).isEqualTo(first);
+        assertThat(meals.findByUserIdAndLoggedDateOrderByCreatedAtAsc(owner.getId(),LocalDate.now())).hasSize(1);
+        var update=changed(changed(args,"entry_id",first.path("entry_id").asText()),"request_id",UUID.randomUUID().toString());
+        update.put("nutrients",Map.of("IRON",Map.of("amount",4.5,"unit","mg","source","USER_PROVIDED")));
+        rpc.data("update_meal_entry",update);
+        mvc.perform(get("/api/diet/nutrients").header("Authorization",bearer(owner))
+                .queryParam("start",LocalDate.now().toString()).queryParam("end",LocalDate.now().toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.nutrients[5].recordedTotal").value(4.5));
+        mvc.perform(put("/api/diet/nutrients/settings").header("Authorization",bearer(owner)).contentType("application/json")
+                .content(mapper.writeValueAsString(Map.of("userId",other.getId().toString(),"age",28,"referenceSex","MALE","referenceStandard","ICMR_IN","lifeStage","NONE_REPORTED"))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.userId").doesNotExist());
+        mvc.perform(get("/api/diet/nutrients/settings").header("Authorization",bearer(other)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.referenceStandard").value("UNSPECIFIED"));
+        var diary=rpc.data("get_diet_history",Map.of("include_nutrients",true,"start_date",LocalDate.now().toString(),"end_date",LocalDate.now().toString()));
+        assertThat(diary.at("/range_totals/calories").asInt()).isEqualTo(300);
+        assertThat(diary.at("/meals/items/0/nutrients/IRON/amount").decimalValue()).isEqualByComparingTo("4.5");
+        assertThat(diary.path("nutrient_insights").toString()).contains("averageOnRecordedDays","knownEntries","Low recorded intake");
+        var otherRpc=new FitnessRpc(tokens(other));
+        rejected(otherRpc.request("tools/call",Map.of("name","update_meal_entry","arguments",changed(update,"request_id",UUID.randomUUID().toString()))));
+        assertThat(otherRpc.data("get_diet_history",Map.of("include_nutrients",true)).at("/meals/items").size()).isZero();
+        for(var invalid:List.of(Map.of("IRON",Map.of("amount",-1,"unit","mg")),Map.of("IRON",Map.of("amount","2.5","unit","mg")),
+                Map.of("IRON",Map.of("amount",1,"unit","mg","source","DATABASE")),Map.of("VITAMIN_A",Map.of("amount",1,"unit","mg")))) {
+            rejected(rpc.request("tools/call",Map.of("name","add_meal_entry","arguments",changed(changed(args,"request_id",UUID.randomUUID().toString()),"nutrients",invalid))));
+        }
+        assertThat(meals.findByUserIdAndLoggedDateOrderByCreatedAtAsc(owner.getId(),LocalDate.now())).hasSize(1);
+        var readonly=new FitnessRpc(scopedTokens(owner,List.of("nutrition:read")));
+        rejected(readonly.request("tools/call",Map.of("name","add_meal_entry","arguments",changed(args,"request_id",UUID.randomUUID().toString()))));
+    }
     private static Map<String, Object> changed(Map<String, Object> args, String key, Object value) {
         var copy = new LinkedHashMap<>(args); copy.put(key, value); return copy;
     }

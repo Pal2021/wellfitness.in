@@ -1,5 +1,15 @@
 # WellFitness 2.0 design system
 
+## Nutrient Insights (Phase 13)
+
+Nutrition keeps calories/macros first and the existing diary intact. `features/diet/styles/nutrients.css` adds compact semantic-surface nutrient cards: two columns on phones, three at 768px and five at 1200px. Vitamin symbols/progress use protein cyan; minerals use warning amber; fiber uses training; sodium exceeding its limit uses error. These are categories, not a health score. Labels and numbers retain primary/secondary text contrast. Use existing Lucide vectors and local meal photography; no new image/font/animation dependency.
+
+Cards show the selected day's recorded intake or the average **only over days with that nutrient**. Unknown is `—`, not 0. Always show entry coverage and estimates. Sodium is a limit to stay below, never a fill-to-win goal. RDA, AI, minimum, manual tracking override and food-inclusive UL are distinct labels; a reached reference is not a clinical achievement. No combined health score or deficiency badge.
+
+Nutrient details reuse the existing focus-trapped nutrition sheet, focus return, scroll lock, Escape and reduced-motion dismissal. History has selectable bars, a labeled date selector and a table alternative; missing days remain gaps. Current references are identified as current, not historical targets. Nutrient amount/source controls have explicit accessible names and blank values mean unknown. Quantity controls retain temporary editing drafts instead of replacing a cleared field with 1.
+
+Reuse `MetricValue` for exact-value reveals, not invented intermediate readings. Progress enters in 800ms, card entrance in 350ms with a 60ms stagger; reduced motion removes both. No continuous animation. Diet restrictions/allergies cannot be inferred from a food name: saved-food suggestions are optional and withheld when ingredients/restrictions cannot be assessed. Source attribution is not a certification of nutritional accuracy.
+
 Phases 1–2 establish shared tokens, primitives and the application shell. Feature screen layouts remain for later phases. The values below are WellFitness specifications inspired by Apple Fitness and Health, not Apple internal tokens.
 
 ## Semantic colors

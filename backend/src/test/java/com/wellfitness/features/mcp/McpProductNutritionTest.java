@@ -15,13 +15,16 @@ class McpProductNutritionTest {
         var builder = RestClient.builder(); var server = MockRestServiceServer.bindTo(builder).build();
         server.expect(requestTo("https://world.openfoodfacts.org/api/v2/product/12345678.json?fields=product_name,nutriments"))
                 .andRespond(withSuccess("""
-                        {"status":1,"product":{"product_name":"Oats","nutriments":{"energy-kcal_100g":150,"proteins_100g":6,"fat_100g":3}}}
+                        {"status":1,"product":{"product_name":"Oats","nutriments":{"energy-kcal_100g":150,"proteins_100g":6,"fat_100g":3,"vitamin-b12_100g":0.0000024,"vitamin-b12_unit":"mcg","sodium_100g":0}}}
                         """, MediaType.APPLICATION_JSON));
         var result = new McpProductNutrition(builder.build(), new ObjectMapper()).lookup("12345678", new BigDecimal("150"));
         assertThat(result.calories()).isEqualTo(225);
         assertThat(result.protein()).isEqualByComparingTo("9");
         assertThat(result.fat()).isEqualByComparingTo("4.5");
         assertThat(result.carbs()).isNull();
+        assertThat(result.nutrients().get(com.wellfitness.features.diet.nutrients.Nutrient.VITAMIN_B12).amount()).isEqualByComparingTo("3.6");
+        assertThat(result.nutrients().get(com.wellfitness.features.diet.nutrients.Nutrient.SODIUM).amount()).isZero();
+        assertThat(result.nutrients()).doesNotContainKey(com.wellfitness.features.diet.nutrients.Nutrient.IRON);
         assertThat(result.reference()).isEqualTo("https://world.openfoodfacts.org/product/12345678");
         server.verify();
     }

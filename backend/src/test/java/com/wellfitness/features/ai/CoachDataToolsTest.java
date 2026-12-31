@@ -35,6 +35,7 @@ class CoachDataToolsTest {
     @Autowired BodyMeasurementRepository measurements;
     @Autowired com.wellfitness.features.planning.PersonalizedPlanRepository plans;
     @Autowired PersonalRecordQueryService personalRecords;
+    @Autowired com.wellfitness.features.diet.nutrients.NutrientPreferencesRepository nutrientPreferences;
 
     @Test
     void toolsReturnOnlyAuthenticatedUsersMealsAndExerciseSets() {
@@ -49,7 +50,9 @@ class CoachDataToolsTest {
         saveSet(stranger, "Lat Pulldown", new BigDecimal("100"));
         sessions.flush();
 
-        CoachDataTools tools = new CoachDataTools(meals, targets, sessions, sets, measurements, plans, personalRecords);
+        var nutrientInsights = new com.wellfitness.features.diet.nutrients.NutrientInsightsService(meals,nutrientPreferences,plans,new ObjectMapper(),
+                new com.wellfitness.features.diet.nutrients.NutrientRecommendations(meals,targets,plans,new ObjectMapper()));
+        CoachDataTools tools = new CoachDataTools(meals, targets, sessions, sets, measurements, plans, personalRecords, nutrientInsights);
         var dietArgs = new ObjectMapper().createObjectNode()
                 .put("startDate", today.toString()).put("endDate", today.toString());
         Map<String, Object> diet = tools.run(owner, "get_diet_history", dietArgs);
