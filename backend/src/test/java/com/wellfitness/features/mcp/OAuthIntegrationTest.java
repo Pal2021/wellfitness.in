@@ -839,6 +839,74 @@ class OAuthIntegrationTest {
                 "meal_type", "BREAKFAST", "food_name", "Test oats", "calories", 300, "protein_grams", 12,
                 "nutrition_source", "ESTIMATED"));
     }
+    @Test void discoveryPublishesOptionalMicronutrientsWithoutChangingExistingToolPermissions() throws Exception {
+        var rpc = new FitnessRpc(tokens(owner));
+        var discovery = rpc.request("tools/list", Map.of()).at("/result/tools");
+        for (String name : List.of("add_meal_entry", "update_meal_entry", "update_nutrition_targets", "get_diet_history")) {
+            JsonNode tool = java.util.stream.StreamSupport.stream(discovery.spliterator(), false)
+                    .filter(row -> name.equals(row.path("name").asText())).findFirst().orElseThrow();
+            boolean write = !name.equals("get_diet_history");
+            assertThat(tool.at("/securitySchemes/0/scopes/0").asText())
+                    .isEqualTo(write ? "nutrition:write" : "nutrition:read");
+            assertThat(tool.at("/annotations/readOnlyHint").asBoolean()).isEqualTo(!write);
+            assertThat(tool.at("/annotations/idempotentHint").asBoolean()).isTrue();
+            if (write) {
+                for (String field : List.of("protein_grams", "carbs_grams", "fat_grams")) {
+                    var schema = tool.at("/inputSchema/properties/" + field);
+                    assertThat(schema.path("type").asText()).isEqualTo("number");
+                    assertThat(schema.has("multipleOf")).isFalse();
+                    assertThat(schema.path("minimum").decimalValue()).isEqualByComparingTo(
+                            name.equals("update_nutrition_targets") ? "0.1" : "0");
+                    assertThat(schema.path("maximum").asInt()).isEqualTo(1000);
+                }
+                if (name.equals("update_nutrition_targets")) continue;
+                assertThat(tool.at("/inputSchema/properties/grams").has("multipleOf")).isFalse();
+                assertThat(tool.at("/inputSchema/properties/grams/minimum").decimalValue()).isEqualByComparingTo("0.1");
+                assertThat(tool.at("/inputSchema/properties/grams/maximum").asInt()).isEqualTo(5000);
+                var nutrients = tool.at("/inputSchema/properties/nutrients");
+                assertThat(nutrients.path("properties").size()).isEqualTo(10);
+                assertThat(nutrients.at("/properties/IRON/properties/amount/type").toString()).contains("number", "null");
+                assertThat(nutrients.path("additionalProperties").asBoolean()).isFalse();
+                assertThat(tool.at("/inputSchema/required").toString()).doesNotContain("nutrients");
+            } else {
+                assertThat(tool.at("/inputSchema/properties/include_nutrients/type").asText()).isEqualTo("boolean");
+                assertThat(tool.at("/inputSchema/required").toString()).doesNotContain("include_nutrients");
+            }
+        }
+    }
+
+    @Test void decimalNutritionWritesAcceptTenthsAndRejectExcessPrecisionWithoutDoubleCounting() throws Exception {
+        var rpc = new FitnessRpc(tokens(owner));
+        var args = mealArguments();
+        args.put("protein_grams", 12.6); args.put("fat_grams", 10.6); args.put("carbs_grams", 9.8);
+        args.put("nutrients", Map.of("IRON", Map.of("amount", 2.345, "unit", "mg", "source", "USER_PROVIDED")));
+        var added = rpc.data("add_meal_entry", args);
+        assertThat(added.path("protein_g").decimalValue()).isEqualByComparingTo("12.6");
+        assertThat(added.path("fat_g").decimalValue()).isEqualByComparingTo("10.6");
+        assertThat(rpc.data("add_meal_entry", args)).isEqualTo(added);
+        var update = changed(changed(changed(args, "entry_id", added.path("entry_id").asText()),
+                "request_id", UUID.randomUUID().toString()), "calories", 350);
+        var updated = rpc.data("update_meal_entry", update);
+        assertThat(rpc.data("update_meal_entry", update)).isEqualTo(updated);
+        assertThat(updated.at("/nutrients/IRON/amount").decimalValue()).isEqualByComparingTo("2.345");
+        var goals = Map.<String,Object>of("request_id", UUID.randomUUID().toString(),
+                "protein_grams", 12.6, "fat_grams", 10.6, "carbs_grams", 9.8);
+        var target = rpc.data("update_nutrition_targets", goals);
+        assertThat(target.at("/daily_targets/proteinGrams").decimalValue()).isEqualByComparingTo("12.6");
+        assertThat(target.at("/daily_targets/fatGrams").decimalValue()).isEqualByComparingTo("10.6");
+        assertThat(rpc.data("update_nutrition_targets", goals)).isEqualTo(target);
+        for (String field : List.of("protein_grams", "carbs_grams", "fat_grams")) {
+            for (double invalid : List.of(12.61, -0.1, 1000.1)) {
+                rejected(rpc.request("tools/call", Map.of("name", "add_meal_entry", "arguments",
+                        changed(changed(args, "request_id", UUID.randomUUID().toString()), field, invalid))));
+            }
+        }
+        rejected(rpc.request("tools/call", Map.of("name", "update_nutrition_targets", "arguments",
+                changed(changed(goals, "request_id", UUID.randomUUID().toString()), "protein_grams", 12.61))));
+        assertThat(meals.findByUserIdAndLoggedDateOrderByCreatedAtAsc(owner.getId(), LocalDate.now())).hasSize(1);
+        assertThat(rpc.data("get_diet_history", Map.of()).at("/range_totals/calories").asInt()).isEqualTo(350);
+    }
+
     @Test void micronutrientWritesShareDiaryAndRemainIdempotentScopedAndAccountIsolated() throws Exception {
         var rpc = new FitnessRpc(tokens(owner));
         var args = mealArguments();
@@ -848,6 +916,10 @@ class OAuthIntegrationTest {
         assertThat(first.at("/nutrients/IRON/amount").decimalValue()).isEqualByComparingTo("2.345");
         assertThat(first.at("/nutrients/VITAMIN_B12/amount").decimalValue()).isEqualByComparingTo("2.4");
         assertThat(rpc.data("add_meal_entry",args)).isEqualTo(first);
+        var reordered = new LinkedHashMap<String,Object>();
+        reordered.put("source", "AI_ESTIMATED"); reordered.put("unit", "mg"); reordered.put("amount", 2.345);
+        assertThat(rpc.data("add_meal_entry", changed(args, "nutrients", Map.of("VITAMIN_B12",
+                Map.of("source", "USER_PROVIDED", "unit", "mg", "amount", 0.0024), "IRON", reordered)))).isEqualTo(first);
         assertThat(meals.findByUserIdAndLoggedDateOrderByCreatedAtAsc(owner.getId(),LocalDate.now())).hasSize(1);
         var update=changed(changed(args,"entry_id",first.path("entry_id").asText()),"request_id",UUID.randomUUID().toString());
         update.put("nutrients",Map.of("IRON",Map.of("amount",4.5,"unit","mg","source","USER_PROVIDED")));
@@ -864,6 +936,16 @@ class OAuthIntegrationTest {
         assertThat(diary.at("/range_totals/calories").asInt()).isEqualTo(300);
         assertThat(diary.at("/meals/items/0/nutrients/IRON/amount").decimalValue()).isEqualByComparingTo("4.5");
         assertThat(diary.path("nutrient_insights").toString()).contains("averageOnRecordedDays","knownEntries","Low recorded intake");
+        var historical = rpc.data("get_diet_history", Map.of("include_nutrients", true,
+                "start_date", LocalDate.now().minusDays(6).toString(), "end_date", LocalDate.now().toString()));
+        var iron = java.util.stream.StreamSupport.stream(historical.at("/nutrient_insights/nutrients").spliterator(), false)
+                .filter(row -> "IRON".equals(row.path("nutrient").asText())).findFirst().orElseThrow();
+        assertThat(iron.path("recordedTotal").decimalValue()).isEqualByComparingTo("4.5");
+        assertThat(iron.path("averageOnRecordedDays").decimalValue()).isEqualByComparingTo("4.5");
+        assertThat(iron.path("daysWithData").asInt()).isEqualTo(1);
+        assertThat(iron.at("/currentDailyReference/amount").decimalValue()).isPositive();
+        assertThat(meals.findById(UUID.fromString(first.path("entry_id").asText())).orElseThrow()
+                .getNutrients().get(com.wellfitness.features.diet.nutrients.Nutrient.IRON).amount()).isEqualByComparingTo("4.5");
         var otherRpc=new FitnessRpc(tokens(other));
         rejected(otherRpc.request("tools/call",Map.of("name","update_meal_entry","arguments",changed(update,"request_id",UUID.randomUUID().toString()))));
         assertThat(otherRpc.data("get_diet_history",Map.of("include_nutrients",true)).at("/meals/items").size()).isZero();

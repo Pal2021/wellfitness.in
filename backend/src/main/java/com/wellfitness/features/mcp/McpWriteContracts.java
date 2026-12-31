@@ -11,11 +11,11 @@ final class McpWriteContracts {
                 Map.entry("logged_date", Map.of("type", "string", "format", "date")),
                 Map.entry("meal_type", Map.of("type", "string", "enum", List.of("BREAKFAST", "LUNCH", "DINNER", "SNACK"))),
                 Map.entry("food_name", text(120)), Map.entry("serving", text(80)),
-                Map.entry("calories", integer(0, 10000)), Map.entry("protein_grams", decimal(0, 1000, 0.1)),
-                Map.entry("carbs_grams", decimal(0, 1000, 0.1)), Map.entry("fat_grams", decimal(0, 1000, 0.1)),
+                Map.entry("calories", integer(0, 10000)), Map.entry("protein_grams", decimal(0, 1000)),
+                Map.entry("carbs_grams", decimal(0, 1000)), Map.entry("fat_grams", decimal(0, 1000)),
                 Map.entry("nutrition_source", Map.of("type", "string", "enum", List.of("ESTIMATED", "USER_PROVIDED", "VERIFIED_PRODUCT"))),
                 Map.entry("barcode", Map.of("type", "string", "pattern", "^[0-9]{8,14}$")),
-                Map.entry("grams", decimal(0.1, 5000, 0.1)), Map.entry("nutrients", nutrientSchema())));
+                Map.entry("grams", decimal(0.1, 5000)), Map.entry("nutrients", nutrientSchema())));
         String retry = " Required request_id is a UUID for this intent; reuse it unchanged on retries, never for a different action.";
         String nutrition = " Values are totals for the consumed serving, not per-100g. Use ESTIMATED for model estimates, USER_PROVIDED for supplied numbers. VERIFIED_PRODUCT requires barcode and grams; server fetches product nutrition and rejects supplied nutrient overrides. Optional nutrients map stores consumed-serving micronutrients with amount/unit/source/reference. Omit unknown values or use amount:null, never invent zeros. Unverified micronutrient sources may only be AI_ESTIMATED, USER_PROVIDED or UNKNOWN; DATABASE values require server product lookup. Use update_meal_entry to enrich the same entry, never add a second meal. Missing macros remain unknown. Do not add daily totals on top of individual meals.";
         var mealRequired = List.of("request_id", "logged_date", "meal_type", "nutrition_source");
@@ -30,8 +30,8 @@ final class McpWriteContracts {
                 new Definition("update_meal_entry", "Replace your existing meal's nutrition and details by entry_id, rather than adding calories again. Confirm corrections with the user." + nutrition + retry,
                         "nutrition:write", fields(meal, Map.of("entry_id", id())), append(mealRequired, "entry_id")),
                 new Definition("update_nutrition_targets", "Set absolute daily calorie/macro goals. Only supplied fields change; omitted existing targets are preserved. At least one field is required. Confirm changed goals." + retry,
-                        "nutrition:write", fields(request, Map.of("calories", integer(1, 10000), "protein_grams", decimal(0.1, 1000, 0.1),
-                                "carbs_grams", decimal(0.1, 1000, 0.1), "fat_grams", decimal(0.1, 1000, 0.1))), List.of("request_id")),
+                        "nutrition:write", fields(request, Map.of("calories", integer(1, 10000), "protein_grams", decimal(0.1, 1000),
+                                "carbs_grams", decimal(0.1, 1000), "fat_grams", decimal(0.1, 1000))), List.of("request_id")),
                 new Definition("create_exercise", "Create an exercise in your private library, not the shared catalogue. Search logging context first to avoid duplicates." + retry,
                         "workouts:write", exercise, List.of("request_id", "name", "muscle_group", "equipment", "difficulty")),
                 new Definition("update_exercise", "Update name, muscle group, difficulty or compound flag of your private exercise. Shared exercises and equipment convention changes are forbidden. Confirm corrections." + retry,
@@ -57,6 +57,11 @@ final class McpWriteContracts {
     }
     static Map<String, Object> text(int max) { return Map.of("type", "string", "minLength", 1, "maxLength", max); }
     static Map<String, Object> integer(int min, int max) { return Map.of("type", "integer", "minimum", min, "maximum", max); }
+    // Nutrition precision is checked with BigDecimal in McpWriteInput, avoiding floating-point schema modulo.
+    static Map<String, Object> decimal(double min, int max) {
+        return Map.of("type", "number", "minimum", min, "maximum", max,
+                "description", "At most one decimal place; precision is validated by the server.");
+    }
     static Map<String, Object> decimal(double min, int max, double step) {
         return Map.of("type", "number", "minimum", min, "maximum", max, "multipleOf", step);
     }
