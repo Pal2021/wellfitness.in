@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wellfitness.features.diet.nutrients.*;
 import com.wellfitness.features.diet.entity.*;
 import com.wellfitness.features.planning.*;
+import com.wellfitness.common.time.UserDates;
 import org.junit.jupiter.api.Test;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -14,9 +15,11 @@ import static org.mockito.Mockito.*;
 class NutrientRecommendationTest {
     @Test void suggestionsUseActualSavedNutritionAndRespectBudgetConsentAndRestrictions() {
         var meals=mock(MealEntryRepository.class); var targets=mock(NutritionTargetRepository.class); var plans=mock(PersonalizedPlanRepository.class);
-        var service=new NutrientRecommendations(meals,targets,plans,new ObjectMapper());
+        var dates=mock(UserDates.class);
+        var service=new NutrientRecommendations(meals,targets,plans,new ObjectMapper(),dates);
         var prefs=new NutrientPreferences(); prefs.setAge(25); prefs.setReferenceSex("MALE"); prefs.setReferenceStandard("ICMR_IN"); prefs.setLifeStage("NONE_REPORTED");
         UUID user=UUID.randomUUID(); var today=LocalDate.now();
+        when(dates.today(user)).thenReturn(today);
         assertThat(service.recommend(user,today,prefs,List.of()).foods()).isEmpty();
         prefs.setFoodSuggestionsEnabled(true);
         when(targets.findById(user)).thenReturn(Optional.of(NutritionTarget.builder().userId(user).calories(300).build()));

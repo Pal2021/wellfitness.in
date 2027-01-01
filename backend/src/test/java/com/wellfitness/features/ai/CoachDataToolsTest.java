@@ -50,8 +50,10 @@ class CoachDataToolsTest {
         saveSet(stranger, "Lat Pulldown", new BigDecimal("100"));
         sessions.flush();
 
+        var dates = org.mockito.Mockito.mock(com.wellfitness.common.time.UserDates.class);
+        org.mockito.Mockito.when(dates.today(owner)).thenReturn(today);
         var nutrientInsights = new com.wellfitness.features.diet.nutrients.NutrientInsightsService(meals,nutrientPreferences,plans,new ObjectMapper(),
-                new com.wellfitness.features.diet.nutrients.NutrientRecommendations(meals,targets,plans,new ObjectMapper()));
+                new com.wellfitness.features.diet.nutrients.NutrientRecommendations(meals,targets,plans,new ObjectMapper(),dates),dates);
         CoachDataTools tools = new CoachDataTools(meals, targets, sessions, sets, measurements, plans, personalRecords, nutrientInsights);
         var dietArgs = new ObjectMapper().createObjectNode()
                 .put("startDate", today.toString()).put("endDate", today.toString());

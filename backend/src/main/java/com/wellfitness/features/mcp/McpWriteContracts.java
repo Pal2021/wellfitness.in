@@ -8,7 +8,7 @@ final class McpWriteContracts {
     static List<Definition> definitions() {
         var request = Map.<String, Object>of("request_id", id());
         var meal = fields(request, Map.ofEntries(
-                Map.entry("logged_date", Map.of("type", "string", "format", "date")),
+                Map.entry("logged_date", Map.of("type", "string", "format", "date", "description", "Calendar date through today in your saved account time zone (UTC if unset).")),
                 Map.entry("meal_type", Map.of("type", "string", "enum", List.of("BREAKFAST", "LUNCH", "DINNER", "SNACK"))),
                 Map.entry("food_name", text(120)), Map.entry("serving", text(80)),
                 Map.entry("calories", integer(0, 10000)), Map.entry("protein_grams", decimal(0, 1000)),

@@ -11,8 +11,9 @@ class McpWriteInputTest {
     }
 
     @Test void decimalPrecisionUsesDecimalTextRatherThanBinaryModulo() {
-        assertThat(amount(12.6)).isEqualByComparingTo("12.6");
-        assertThat(amount(10.6)).isEqualByComparingTo("10.6");
+        for (double valid : new double[]{12.6, 10.6, 1.1, 2.4, 15.6}) {
+            assertThat(amount(valid)).isEqualByComparingTo(BigDecimal.valueOf(valid));
+        }
         assertThat(amount(new BigDecimal("12.600"))).isEqualByComparingTo("12.6");
         assertThat(amount(0)).isZero();
         assertThat(amount(1000)).isEqualByComparingTo("1000");

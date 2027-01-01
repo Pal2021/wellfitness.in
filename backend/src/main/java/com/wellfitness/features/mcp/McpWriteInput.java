@@ -32,13 +32,13 @@ record McpWriteInput(McpInput input) {
             return value;
         } catch (NumberFormatException e) { throw new IllegalArgumentException(key + " is outside its range or precision"); }
     }
-    LocalDate date() {
+    LocalDate date(LocalDate today) {
         String text = text("logged_date", 10, true);
         try {
             if (!text.matches("\\d{4}-\\d{2}-\\d{2}")) throw new IllegalArgumentException();
             var date = LocalDate.parse(text);
-            if (date.isBefore(LocalDate.of(1900, 1, 1)) || date.isAfter(LocalDate.now())) throw new IllegalArgumentException();
+            if (date.isBefore(LocalDate.of(1900, 1, 1)) || date.isAfter(today)) throw new IllegalArgumentException();
             return date;
-        } catch (RuntimeException e) { throw new IllegalArgumentException("logged_date must be YYYY-MM-DD from 1900 through today"); }
+        } catch (RuntimeException e) { throw new IllegalArgumentException("logged_date must be YYYY-MM-DD from 1900 through today in your account time zone"); }
     }
 }

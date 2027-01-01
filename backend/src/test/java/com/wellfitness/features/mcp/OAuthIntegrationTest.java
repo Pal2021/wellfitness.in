@@ -3,6 +3,7 @@ package com.wellfitness.features.mcp;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wellfitness.common.security.JwtUtil;
+import com.wellfitness.common.time.UserDates;
 import com.wellfitness.features.auth.*;
 import com.wellfitness.features.auth.entity.User;
 import com.wellfitness.features.exercise.ExerciseRepository;
@@ -24,6 +25,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.test.mock.mockito.SpyBean;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
@@ -44,11 +46,13 @@ import java.security.MessageDigest;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.math.BigDecimal;
 import java.util.*;
 import java.util.concurrent.Executors;
 
 import static org.assertj.core.api.Assertions.*;
+import static org.mockito.Mockito.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -91,6 +95,7 @@ class OAuthIntegrationTest {
     @Autowired McpFitnessWriteService writes;
     @Autowired WorkoutService workoutService;
     @MockBean McpProductNutrition products;
+    @SpyBean UserDates accountDates;
     @LocalServerPort int port;
     @MockBean EmailService emails;
     @MockBean EmailOtpService otps;
@@ -784,7 +789,8 @@ class OAuthIntegrationTest {
     }
 
     private User createUser(boolean verified) {
-        return users.save(User.builder().name("OAuth test").email(UUID.randomUUID() + "@example.test").emailVerified(verified).build());
+        return users.save(User.builder().name("OAuth test").email(UUID.randomUUID() + "@example.test")
+                .emailVerified(verified).timeZone(ZoneId.systemDefault().getId()).build());
     }
     private String bearer(User user) { return "Bearer " + jwt.generateToken(user.getId(), user.getEmail()); }
     private String challenge() throws Exception { return Base64.getUrlEncoder().withoutPadding().encodeToString(MessageDigest.getInstance("SHA-256").digest(VERIFIER.getBytes(StandardCharsets.US_ASCII))); }
@@ -842,6 +848,15 @@ class OAuthIntegrationTest {
     @Test void discoveryPublishesOptionalMicronutrientsWithoutChangingExistingToolPermissions() throws Exception {
         var rpc = new FitnessRpc(tokens(owner));
         var discovery = rpc.request("tools/list", Map.of()).at("/result/tools");
+        String schemaSnapshot = System.getenv("WELLFITNESS_MCP_SCHEMA_SNAPSHOT");
+        if (schemaSnapshot != null && !schemaSnapshot.isBlank()) {
+            java.nio.file.Files.writeString(java.nio.file.Path.of(schemaSnapshot),
+                    mapper.writerWithDefaultPrettyPrinter().writeValueAsString(Map.of("tools", discovery)));
+        }
+        for (JsonNode step : discovery.findValues("multipleOf")) {
+            assertThat(step.decimalValue()).as("No tool may reintroduce the fractional nutrition constraint")
+                    .isNotEqualByComparingTo("0.1");
+        }
         for (String name : List.of("add_meal_entry", "update_meal_entry", "update_nutrition_targets", "get_diet_history")) {
             JsonNode tool = java.util.stream.StreamSupport.stream(discovery.spliterator(), false)
                     .filter(row -> name.equals(row.path("name").asText())).findFirst().orElseThrow();
@@ -875,6 +890,74 @@ class OAuthIntegrationTest {
         }
     }
 
+    private void accountClock(String instant) {
+        var now = Instant.parse(instant);
+        doAnswer(call -> now.atZone(call.getArgument(0, ZoneId.class)).toLocalDate())
+                .when(accountDates).today(any(ZoneId.class));
+    }
+
+    @Test void indianMidnightUsesAccountDateForMealsReadsMicronutrientsSummaryAndRetries() throws Exception {
+        owner.setTimeZone("Asia/Kolkata"); users.save(owner);
+        other.setTimeZone("UTC"); users.save(other);
+        accountClock("2030-12-31T18:30:00Z");
+        var rpc = new FitnessRpc(tokens(owner));
+        var foreign = new FitnessRpc(tokens(other));
+        var args = changed(mealArguments(), "logged_date", "2031-01-01");
+        args = changed(args, "nutrients", Map.of("IRON", Map.of("amount",1.2,"unit","mg","source","USER_PROVIDED")));
+        var saved = rpc.data("add_meal_entry",args);
+        assertThat(rpc.data("add_meal_entry",args)).isEqualTo(saved);
+        assertThat(meals.findByUserIdAndLoggedDateOrderByCreatedAtAsc(owner.getId(),LocalDate.of(2031,1,1))).hasSize(1);
+        var history = rpc.data("get_diet_history",Map.of("include_nutrients",true));
+        assertThat(history.at("/range/end_date").asText()).isEqualTo("2031-01-01");
+        assertThat(history.at("/range/time_zone").asText()).isEqualTo("Asia/Kolkata");
+        assertThat(history.at("/range/date_basis").asText()).isEqualTo("user_local");
+        assertThat(history.at("/meals/items/0/date").asText()).isEqualTo("2031-01-01");
+        assertThat(history.at("/meals/items/0/nutrients/IRON/amount").decimalValue()).isEqualByComparingTo("1.2");
+        assertThat(history.has("nutrient_insights")).isTrue();
+        assertThat(rpc.data("get_fitness_summary",Map.of()).at("/nutrition/meal_count").asInt()).isEqualTo(1);
+        var profile = rpc.data("get_fitness_profile",Map.of());
+        assertThat(profile.path("time_zone").asText()).isEqualTo("Asia/Kolkata");
+        assertThat(profile.path("local_date").asText()).isEqualTo("2031-01-01");
+        assertThat(foreign.data("get_diet_history",Map.of()).at("/range/end_date").asText()).isEqualTo("2030-12-31");
+        assertThat(foreign.data("get_diet_history",Map.of()).at("/meals/items")).isEmpty();
+        rejected(foreign.request("tools/call",Map.of("name","add_meal_entry","arguments",args)));
+        rejected(rpc.request("tools/call",Map.of("name","add_meal_entry","arguments",
+                changed(changed(args,"request_id",UUID.randomUUID().toString()),"logged_date","2031-01-02"))));
+        var update = changed(changed(args,"request_id",UUID.randomUUID().toString()),"entry_id",saved.path("entry_id").asText());
+        assertThat(rpc.data("update_meal_entry",update).path("entry_id")).isEqualTo(saved.path("entry_id"));
+        // Existing receipts must still replay if a later timezone preference makes that date future-local.
+        owner.setTimeZone("UTC"); users.save(owner);
+        assertThat(rpc.data("add_meal_entry",args)).isEqualTo(saved);
+        assertThat(meals.findByUserIdAndLoggedDateOrderByCreatedAtAsc(owner.getId(),LocalDate.of(2031,1,1))).hasSize(1);
+    }
+
+    @Test void indianDateBecomesValidExactlyAtLocalMidnightWithoutLeavingFailedWriteReceipts() throws Exception {
+        owner.setTimeZone("Asia/Kolkata"); users.save(owner);
+        accountClock("2030-12-31T18:29:59.999Z");
+        var rpc = new FitnessRpc(tokens(owner));
+        var args = changed(mealArguments(),"logged_date","2031-01-01");
+        rejected(rpc.request("tools/call",Map.of("name","add_meal_entry","arguments",args)));
+        rejected(rpc.request("tools/call",Map.of("name","get_diet_history","arguments",Map.of("end_date","2031-01-01"))));
+        assertThat(meals.findByUserIdAndLoggedDateOrderByCreatedAtAsc(owner.getId(),LocalDate.of(2031,1,1))).isEmpty();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM mcp_write_receipts WHERE user_id=?",Integer.class,owner.getId().toString())).isZero();
+        accountClock("2030-12-31T18:30:00Z");
+        rpc.data("add_meal_entry",args);
+        assertThat(rpc.data("get_diet_history",Map.of("start_date","2031-01-01","end_date","2031-01-01"))
+                .at("/range_totals/meal_count").asInt()).isEqualTo(1);
+    }
+
+    @Test void utcMidnightDoesNotAdvanceTheDayForAnAccountWestOfUtc() throws Exception {
+        owner.setTimeZone("America/Los_Angeles"); users.save(owner);
+        accountClock("2031-01-01T07:59:59.999Z");
+        var rpc = new FitnessRpc(tokens(owner));
+        var args = changed(mealArguments(),"logged_date","2031-01-01");
+        assertThat(rpc.data("get_diet_history",Map.of()).at("/range/end_date").asText()).isEqualTo("2030-12-31");
+        rejected(rpc.request("tools/call",Map.of("name","add_meal_entry","arguments",args)));
+        accountClock("2031-01-01T08:00:00Z");
+        rpc.data("add_meal_entry",args);
+        assertThat(rpc.data("get_diet_history",Map.of()).at("/range_totals/meal_count").asInt()).isEqualTo(1);
+    }
+
     @Test void decimalNutritionWritesAcceptTenthsAndRejectExcessPrecisionWithoutDoubleCounting() throws Exception {
         var rpc = new FitnessRpc(tokens(owner));
         var args = mealArguments();
@@ -895,6 +978,14 @@ class OAuthIntegrationTest {
         assertThat(target.at("/daily_targets/proteinGrams").decimalValue()).isEqualByComparingTo("12.6");
         assertThat(target.at("/daily_targets/fatGrams").decimalValue()).isEqualByComparingTo("10.6");
         assertThat(rpc.data("update_nutrition_targets", goals)).isEqualTo(target);
+        // Exercise the other problematic tenths through the real authenticated HTTP transport.
+        update = changed(changed(changed(changed(update, "request_id", UUID.randomUUID().toString()),
+                "protein_grams", 1.1), "carbs_grams", 2.4), "fat_grams", 15.6);
+        updated = rpc.data("update_meal_entry", update);
+        assertThat(updated.path("protein_g").decimalValue()).isEqualByComparingTo("1.1");
+        assertThat(updated.path("carbs_g").decimalValue()).isEqualByComparingTo("2.4");
+        assertThat(updated.path("fat_g").decimalValue()).isEqualByComparingTo("15.6");
+        assertThat(rpc.data("update_meal_entry", update)).isEqualTo(updated);
         for (String field : List.of("protein_grams", "carbs_grams", "fat_grams")) {
             for (double invalid : List.of(12.61, -0.1, 1000.1)) {
                 rejected(rpc.request("tools/call", Map.of("name", "add_meal_entry", "arguments",
@@ -998,6 +1089,24 @@ class OAuthIntegrationTest {
         assertThat(target.getCalories()).isEqualTo(2200);
         assertThat(target.getProteinGrams()).isEqualByComparingTo("100");
         rejected(rpc.request("tools/call", Map.of("name", "update_nutrition_targets", "arguments", Map.of("request_id", UUID.randomUUID().toString()))));
+    }
+
+    @Test void productDecimalQuantitiesReachServerLookupExactlyOncePerIntent() throws Exception {
+        String barcode = "12345678";
+        var rpc = new FitnessRpc(tokens(owner));
+        org.mockito.Mockito.when(products.lookup(org.mockito.ArgumentMatchers.eq(barcode), org.mockito.ArgumentMatchers.any()))
+                .thenReturn(new McpProductNutrition.Product("Synthetic product", 20, BigDecimal.ONE,
+                        BigDecimal.ONE, BigDecimal.ONE, "https://world.openfoodfacts.org/product/" + barcode));
+        for (double quantity : new double[]{12.6, 10.6, 1.1, 2.4, 15.6}) {
+            var args = Map.<String,Object>of("request_id", UUID.randomUUID().toString(),
+                    "logged_date", LocalDate.now().toString(), "meal_type", "LUNCH",
+                    "nutrition_source", "VERIFIED_PRODUCT", "barcode", barcode, "grams", quantity);
+            var result = rpc.data("add_meal_entry", args);
+            assertThat(result.path("entry_id").asText()).isNotBlank();
+            assertThat(rpc.data("add_meal_entry", args)).isEqualTo(result);
+            org.mockito.Mockito.verify(products).lookup(barcode, BigDecimal.valueOf(quantity));
+        }
+        assertThat(meals.findByUserIdAndLoggedDateOrderByCreatedAtAsc(owner.getId(), LocalDate.now())).hasSize(5);
     }
 
     @Test void productVerificationIsServerDerivedAndLookupFailureDoesNotSaveOrConsumeRequestKey() throws Exception {

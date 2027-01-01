@@ -9,13 +9,15 @@ import static org.assertj.core.api.Assertions.*;
 
 class McpReadLimitsTest {
     @Test void validatesRangePageNumbersWeightsAndUnknownIdentityInputs() {
-        assertThat(new McpInput(Map.of()).range().start()).isEqualTo(LocalDate.now().minusDays(29));
+        var today = LocalDate.of(2027, 1, 1);
+        var zone = ZoneId.of("UTC");
+        assertThat(new McpInput(Map.of()).range(today, zone).start()).isEqualTo(today.minusDays(29));
         for (Map<String, Object> bad : java.util.List.<Map<String, Object>>of(Map.of("limit", 26), Map.of("page", 400),
                 Map.of("limit", 1.2), Map.of("limit", "1"))) {
             assertThatThrownBy(() -> new McpInput(bad).paging()).isInstanceOf(IllegalArgumentException.class);
         }
-        for (String date : java.util.List.of("2020-01-01", "2026-02-30", LocalDate.now().plusDays(1).toString()))
-            assertThatThrownBy(() -> new McpInput(Map.of("start_date", date)).range()).isInstanceOf(IllegalArgumentException.class);
+        for (String date : java.util.List.of("2020-01-01", "2026-02-30", today.plusDays(1).toString()))
+            assertThatThrownBy(() -> new McpInput(Map.of("start_date", date)).range(today, zone)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new McpInput(Map.of("user_id", "other")).only("page", "limit")).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new McpInput(Map.of("current_weight_kg", -1)).weight()).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new McpInput(Map.of("include_undated", "true")).bool("include_undated", true)).isInstanceOf(IllegalArgumentException.class);

@@ -114,7 +114,7 @@ class McpFitnessTools {
         var exercise = Map.<String, Object>of("exercise_id", Map.of("type", "string", "format", "uuid"));
         var undated = Map.<String, Object>of("include_undated", Map.of("type", "boolean"));
         String paging = " Zero-based page (default 0), limit 1-25 (default 10).";
-        String dates = " Inclusive YYYY-MM-DD dates, at most 366 days; default last 30 days in server-local dates.";
+        String dates = " Inclusive YYYY-MM-DD dates in your saved account time zone (UTC if unset), at most 366 days; default last 30 local days.";
         var definitions = new ArrayList<>(List.of(
                 new Definition("get_fitness_profile", "Read goals, training experience, height and unit preferences. No contact details or body weight.",
                         List.of("profile:read"), Map.of(), List.of()),

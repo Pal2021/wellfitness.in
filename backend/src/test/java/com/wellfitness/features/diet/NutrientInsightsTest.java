@@ -2,6 +2,7 @@ package com.wellfitness.features.diet;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wellfitness.features.diet.nutrients.*;
+import com.wellfitness.common.time.UserDates;
 import com.wellfitness.features.diet.entity.MealEntry;
 import com.wellfitness.features.planning.PersonalizedPlanRepository;
 import java.math.BigDecimal;
@@ -40,8 +41,10 @@ class NutrientInsightsTest {
                 .nutrients(Map.of(Nutrient.IRON, new NutrientValue(new BigDecimal("4.5"), "mg", NutrientValue.Source.AI_ESTIMATED, null))).build();
         when(meals.findByUserIdAndLoggedDateBetweenOrderByLoggedDateAscCreatedAtAsc(owner, start, end)).thenReturn(List.of(m1,m2));
         when(prefs.findById(owner)).thenReturn(Optional.of(adult("ICMR_IN", "FEMALE", 28)));
+        var dates = mock(UserDates.class);
+        when(dates.today(owner)).thenReturn(end);
         var service = new NutrientInsightsService(meals,prefs,plans,new ObjectMapper(),
-                new NutrientRecommendations(meals,mock(NutritionTargetRepository.class),plans,new ObjectMapper()));
+                new NutrientRecommendations(meals,mock(NutritionTargetRepository.class),plans,new ObjectMapper(),dates),dates);
         var result = service.insights(owner,start,end);
         var iron = result.nutrients().stream().filter(v -> v.key() == Nutrient.IRON).findFirst().orElseThrow();
         assertThat(iron.recordedTotal()).isEqualByComparingTo("4.5");

@@ -76,6 +76,10 @@ public class User {
     @Column(name = "notification_time", length = 20)
     private String notificationTime;
 
+    // Null legacy preferences have a deterministic UTC fallback; never infer from the server.
+    @Column(name = "time_zone", length = 64)
+    private String timeZone;
+
     @Column(name = "units_weight", length = 5)
     @Builder.Default
     private String unitsWeight = "KG";

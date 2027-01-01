@@ -3,6 +3,7 @@ package com.wellfitness.features.diet.nutrients;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wellfitness.features.diet.*;
 import com.wellfitness.features.planning.PersonalizedPlanRepository;
+import com.wellfitness.common.time.UserDates;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,11 +18,12 @@ public class NutrientRecommendations {
     private final NutritionTargetRepository targets;
     private final PersonalizedPlanRepository plans;
     private final ObjectMapper mapper;
+    private final UserDates dates;
     public record Food(UUID entryId, String food, String serving, int calories, BigDecimal proteinGrams,
                        Map<Nutrient,NutrientValue> nutrients, String reason) {}
     public record Result(List<Food> foods, String note) {}
     public Result recommend(UUID user, LocalDate date, NutrientPreferences preferences, List<NutrientInsightsService.Summary> summaries) {
-        if (!date.equals(LocalDate.now()) || !preferences.isFoodSuggestionsEnabled() || !NutrientReferences.eligible(preferences))
+        if (!date.equals(dates.today(user)) || !preferences.isFoodSuggestionsEnabled() || !NutrientReferences.eligible(preferences))
             return new Result(List.of(),"Optional saved-food suggestions require adult references and confirmation that you have no food allergies or dietary exclusions. Suggestions are for today only.");
         String restrictions = plans.findByUserIdAndActiveTrue(user).map(plan -> {
             try {

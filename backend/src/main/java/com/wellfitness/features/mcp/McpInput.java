@@ -2,7 +2,7 @@ package com.wellfitness.features.mcp;
 
 import org.springframework.data.domain.PageRequest;
 import java.math.BigDecimal;
-import java.time.LocalDate;
+import java.time.*;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
 
@@ -46,15 +46,23 @@ record McpInput(Map<String, Object> values) {
     int page() { return integer("page", 0, 0, 399); }
     int limit() { return integer("limit", 10, 1, 25); }
     PageRequest paging() { return PageRequest.of(page(), limit()); }
-    record Range(LocalDate start, LocalDate end) {}
-    Range range() {
+    record Range(LocalDate start, LocalDate end, ZoneId zone) {
+        // Existing timestamp columns contain server-local wall times. Translate boundaries,
+        // not historical records; date-only meal/weight columns use start/end unchanged.
+        LocalDateTime startTime() { return storedTime(start); }
+        LocalDateTime endTime() { return storedTime(end.plusDays(1)); }
+        private LocalDateTime storedTime(LocalDate date) {
+            return date.atStartOfDay(zone).withZoneSameInstant(ZoneId.systemDefault()).toLocalDateTime();
+        }
+    }
+    Range range(LocalDate today, ZoneId zone) {
         try {
-            LocalDate end = date("end_date", LocalDate.now());
+            LocalDate end = date("end_date", today);
             LocalDate start = date("start_date", end.minusDays(29));
             if (start.isBefore(LocalDate.of(1900, 1, 1)) || start.isAfter(end)
-                    || end.isAfter(LocalDate.now()) || ChronoUnit.DAYS.between(start, end) > 365)
+                    || end.isAfter(today) || ChronoUnit.DAYS.between(start, end) > 365)
                 throw new IllegalArgumentException("Use an inclusive date range of at most 366 days, ending no later than today");
-            return new Range(start, end);
+            return new Range(start, end, zone);
         } catch (java.time.DateTimeException e) { throw new IllegalArgumentException("Dates must use YYYY-MM-DD"); }
     }
     private LocalDate date(String key, LocalDate fallback) {

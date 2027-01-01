@@ -2,6 +2,7 @@ package com.wellfitness.features.profile;
 
 import com.wellfitness.common.response.ApiResponse;
 import com.wellfitness.common.exception.BadRequestException;
+import com.wellfitness.common.time.UserDates;
 import com.wellfitness.features.auth.entity.User;
 import com.wellfitness.features.auth.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -45,6 +46,7 @@ public class ProfileController {
         profile.put("notificationTime", user.getNotificationTime() != null ? user.getNotificationTime() : "");
         profile.put("unitsWeight", user.getUnitsWeight());
         profile.put("unitsHeight", user.getUnitsHeight());
+        profile.put("timeZone", UserDates.zoneOf(user).getId());
         profile.put("profilePhotoUrl", user.getProfilePhotoUrl() != null ? user.getProfilePhotoUrl() : "");
         return profile;
     }
@@ -106,6 +108,10 @@ public class ProfileController {
                 }
             }
             user.setNotificationTime(time);
+        }
+        if (updates.containsKey("timeZone")) {
+            try { user.setTimeZone(UserDates.validateZone(text(updates, "timeZone")).getId()); }
+            catch (IllegalArgumentException ex) { throw new BadRequestException(ex.getMessage()); }
         }
         if (updates.containsKey("unitsWeight")) {
             String units = text(updates, "unitsWeight");

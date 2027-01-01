@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wellfitness.features.diet.*;
 import com.wellfitness.features.diet.entity.MealEntry;
 import com.wellfitness.features.planning.PersonalizedPlanRepository;
+import com.wellfitness.common.time.UserDates;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,6 +20,7 @@ public class NutrientInsightsService {
     private final PersonalizedPlanRepository plans;
     private final ObjectMapper mapper;
     private final NutrientRecommendations recommendations;
+    private final UserDates dates;
     public record Point(LocalDate date, BigDecimal amount, int knownEntries, int mealCount, boolean estimated) {}
     public record Contributor(UUID entryId, String food, String serving, LocalDate date, BigDecimal amount,
                               NutrientValue.Source source, String reference) {}
@@ -64,7 +66,7 @@ public class NutrientInsightsService {
     }
     public Insights insights(UUID user, LocalDate start, LocalDate end) {
         if (start == null || end == null || start.isBefore(LocalDate.of(2000, 1, 1)) || start.isAfter(end)
-                || ChronoUnit.DAYS.between(start, end) > 30 || end.isAfter(LocalDate.now().plusDays(1)))
+                || ChronoUnit.DAYS.between(start, end) > 30 || end.isAfter(dates.today(user).plusDays(1)))
             throw new IllegalArgumentException("Use a date range of 1 to 31 days");
         var entries = meals.findByUserIdAndLoggedDateBetweenOrderByLoggedDateAscCreatedAtAsc(user, start, end);
         var p = settings(user);

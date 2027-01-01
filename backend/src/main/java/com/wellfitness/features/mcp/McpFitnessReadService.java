@@ -2,6 +2,7 @@ package com.wellfitness.features.mcp;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wellfitness.features.auth.UserRepository;
+import com.wellfitness.common.time.UserDates;
 import com.wellfitness.features.diet.*;
 import com.wellfitness.features.exercise.ExerciseRepository;
 import com.wellfitness.features.exercise.entity.Exercise;
@@ -26,6 +27,7 @@ import java.util.*;
 @Transactional(readOnly = true, timeout = 5)
 class McpFitnessReadService {
     private final UserRepository users;
+    private final UserDates dates;
     private final UserSplitRepository splits;
     private final ExerciseRepository exercises;
     private final WorkoutSessionRepository sessions;
@@ -44,7 +46,8 @@ class McpFitnessReadService {
         var row = users.findById(user).orElseThrow(() -> new IllegalArgumentException("Account unavailable"));
         return map("goal", row.getGoal(), "experience", row.getExperience(), "height_cm", row.getHeightCm(),
                 "training_days_per_week", row.getDaysPerWeek(), "preferred_weight_unit", row.getUnitsWeight(),
-                "preferred_height_unit", row.getUnitsHeight());
+                "preferred_height_unit", row.getUnitsHeight(), "time_zone", UserDates.zoneOf(row).getId(),
+                "local_date", dates.today(row));
     }
 
     Map<String, Object> plan(UUID user, McpInput input) {
@@ -67,13 +70,13 @@ class McpFitnessReadService {
 
     Map<String, Object> workouts(UUID user, McpInput input) {
         input.only("start_date", "end_date", "page", "limit", "session_id");
-        var range = input.range();
+        var range = range(user, input);
         var session = input.id("session_id", false);
         if (session != null) {
-            var page = sets.findMcpSets(user, null, session, range.start().atStartOfDay(), range.end().plusDays(1).atStartOfDay(), input.paging());
+            var page = sets.findMcpSets(user, null, session, range.startTime(), range.endTime(), input.paging());
             return map("range", range(range), "sets", page(page.map(this::workoutSet), input));
         }
-        var page = sessions.findMcpHistory(user, range.start().atStartOfDay(), range.end().plusDays(1).atStartOfDay(), input.paging());
+        var page = sessions.findMcpHistory(user, range.startTime(), range.endTime(), input.paging());
         return map("range", range(range), "sessions", page(page.map(row -> map("session_id", row.getId(),
                 "label", row.getSplitDayLabel(), "started_at", row.getStartTime(), "ended_at", row.getEndTime(),
                 "elapsed_seconds", row.getEndTime() == null ? null : Math.max(0, Math.min(10800,
@@ -85,13 +88,13 @@ class McpFitnessReadService {
         input.only("exercise_id", "start_date", "end_date", "page", "limit", "historical_page", "include_undated");
         UUID id = input.id("exercise_id", true);
         Exercise exercise = ownedExercise(user, id);
-        var range = input.range();
-        var live = sets.findMcpSets(user, id, null, range.start().atStartOfDay(), range.end().plusDays(1).atStartOfDay(), input.paging());
+        var range = range(user, input);
+        var live = sets.findMcpSets(user, id, null, range.startTime(), range.endTime(), input.paging());
         var conventions = new HashSet<>(List.of(WeightConvention.forLoggedExercise(exercise.getEquipment(), false)));
         if ("BODYWEIGHT".equalsIgnoreCase(exercise.getEquipment())) conventions.add(WeightConvention.BODYWEIGHT);
         int historicPage = input.integer("historical_page", 0, 0, 399);
-        var imported = historical.findMcpHistory(user, id, conventions, range.start().atStartOfDay(),
-                range.end().plusDays(1).atStartOfDay(), input.bool("include_undated", true), PageRequest.of(historicPage, input.limit()));
+        var imported = historical.findMcpHistory(user, id, conventions, range.startTime(),
+                range.endTime(), input.bool("include_undated", true), PageRequest.of(historicPage, input.limit()));
         var imports = imported.getContent().stream().filter(HistoricalPerformanceService::valid).map(row -> map(
                 "performance_id", row.getId(), "original_name", row.getOriginalExerciseName(), "performed_at", row.getPerformedAt(),
                 "date_status", row.getPerformedAt() == null ? "undated" : "dated", "source", "HISTORICAL",
@@ -107,12 +110,12 @@ class McpFitnessReadService {
         UUID id = input.id("exercise_id", false);
         if (id != null) ownedExercise(user, id);
         // These are existing all-time bests, optionally filtered by achievement date, never invented period bests.
-        var range = input.values().containsKey("start_date") || input.values().containsKey("end_date") ? input.range() : null;
+        var range = input.values().containsKey("start_date") || input.values().containsKey("end_date") ? range(user, input) : null;
         var visible = records.getAll(user).stream().filter(row -> row.exerciseId() == null || visible(user, row.exerciseId()))
                 .filter(row -> id == null || id.equals(row.exerciseId()))
                 .filter(row -> row.achievedAt() == null ? input.bool("include_undated", true)
-                        : range == null || (!row.achievedAt().toLocalDate().isBefore(range.start())
-                            && !row.achievedAt().toLocalDate().isAfter(range.end())))
+                        : range == null || (!row.achievedAt().isBefore(range.startTime())
+                            && row.achievedAt().isBefore(range.endTime())))
                 .map(row -> map("exercise_id", row.exerciseId(), "exercise", row.exerciseName(), "weight_kg", row.weightKg(),
                         "reps", row.reps(), "estimated_1rm_kg", row.estimated1rm(), "achieved_at", row.achievedAt(),
                         "date_status", row.achievedAt() == null ? "undated" : "dated", "source", row.source(),
@@ -135,7 +138,7 @@ class McpFitnessReadService {
 
     Map<String, Object> diet(UUID user, McpInput input) {
         input.only("start_date", "end_date", "page", "limit", "include_nutrients");
-        var range = input.range();
+        var range = range(user, input);
         var page = meals.findByUserIdAndLoggedDateBetween(user, range.start(), range.end(),
                 PageRequest.of(input.page(), input.limit(), Sort.by(Sort.Order.desc("loggedDate"), Sort.Order.desc("createdAt"), Sort.Order.desc("id"))));
         var response = map("range", range(range), "meals", page(page.map(row -> map("entry_id", row.getId(), "date", row.getLoggedDate(),
@@ -155,7 +158,7 @@ class McpFitnessReadService {
 
     Map<String, Object> bodyWeight(UUID user, McpInput input) {
         input.only("start_date", "end_date", "page", "limit");
-        var range = input.range();
+        var range = range(user, input);
         var page = weights.findByUserIdAndWeightKgIsNotNullAndLoggedDateBetween(user, range.start(), range.end(),
                 PageRequest.of(input.page(), input.limit(), Sort.by(Sort.Order.desc("loggedDate"), Sort.Order.desc("id"))));
         var first = weights.findFirstByUserIdAndWeightKgIsNotNullOrderByLoggedDateAsc(user).orElse(null);
@@ -169,8 +172,8 @@ class McpFitnessReadService {
 
     Map<String, Object> summary(UUID user, McpInput input) {
         input.only("start_date", "end_date");
-        var range = input.range();
-        var workout = sessions.mcpSummary(user, range.start().atStartOfDay(), range.end().plusDays(1).atStartOfDay()).get(0);
+        var range = range(user, input);
+        var workout = sessions.mcpSummary(user, range.startTime(), range.endTime()).get(0);
         var latest = weights.findFirstByUserIdAndWeightKgIsNotNullOrderByLoggedDateDesc(user).orElse(null);
         return map("range", range(range), "profile", profile(user), "workouts", map("completed_sessions", workout[0],
                 "volume_kg", workout[1] == null ? BigDecimal.ZERO : workout[1]), "nutrition", dietTotals(user, range),
@@ -210,7 +213,12 @@ class McpFitnessReadService {
                 .orElseThrow(() -> new IllegalArgumentException("Exercise unavailable"));
     }
     private static Map<String, Object> range(McpInput.Range range) {
-        return map("start_date", range.start(), "end_date", range.end(), "date_basis", "server_local");
+        return map("start_date", range.start(), "end_date", range.end(), "date_basis", "user_local", "time_zone", range.zone().getId());
+    }
+
+    private McpInput.Range range(UUID user, McpInput input) {
+        var zone = dates.zone(user);
+        return input.range(dates.today(zone), zone);
     }
     static Map<String, Object> map(Object... pairs) {
         var result = new LinkedHashMap<String, Object>();

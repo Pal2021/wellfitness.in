@@ -19,6 +19,27 @@ class ProfileControllerTest {
     private final BodyMeasurementService measurements = mock(BodyMeasurementService.class);
     private final ProfileController controller = new ProfileController(repository, measurements);
 
+    @Test void timeZonePreferenceIsValidatedSavedAndReturnedWithoutChangingOtherFields() {
+        var user = User.builder().id(java.util.UUID.randomUUID()).name("Member").email("member@example.test").build();
+        assertThat(controller.getProfile(user).getBody().getData().get("timeZone")).isEqualTo("UTC");
+        controller.updateProfile(user, Map.of("timeZone", "Asia/Kolkata"));
+        assertThat(user.getTimeZone()).isEqualTo("Asia/Kolkata");
+        assertThat(controller.getProfile(user).getBody().getData().get("timeZone")).isEqualTo("Asia/Kolkata");
+        assertThat(user.getName()).isEqualTo("Member");
+        verify(repository).save(user);
+        org.mockito.Mockito.verifyNoInteractions(measurements);
+    }
+
+    @Test void invalidTimeZoneDoesNotOverwriteTheExistingPreference() {
+        var user = User.builder().timeZone("Asia/Kolkata").build();
+        for (String value : new String[]{"IST", "+05:30", "Invalid/Zone", ""}) {
+            assertThatThrownBy(() -> controller.updateProfile(user, Map.of("timeZone",value)))
+                    .isInstanceOf(BadRequestException.class);
+            assertThat(user.getTimeZone()).isEqualTo("Asia/Kolkata");
+        }
+        org.mockito.Mockito.verifyNoInteractions(repository, measurements);
+    }
+
     @Test
     void updatesReturnTheSavedProfileAndPreserveMetricMeasurements() {
         User user = User.builder().name("Old Name").email("member@example.com").unitsWeight("KG").unitsHeight("CM").build();

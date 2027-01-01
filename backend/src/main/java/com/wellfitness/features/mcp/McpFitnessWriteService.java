@@ -3,6 +3,7 @@ package com.wellfitness.features.mcp;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wellfitness.features.auth.entity.User;
+import com.wellfitness.common.time.UserDates;
 import com.wellfitness.features.diet.*;
 import com.wellfitness.features.diet.dto.*;
 import com.wellfitness.features.diet.entity.MealEntry;
@@ -38,6 +39,7 @@ class McpFitnessWriteService {
     private final WorkoutService workouts;
     private final WorkoutSetRepository sets;
     private final McpProductNutrition products;
+    private final UserDates dates;
 
     @Transactional(timeout = 15)
     public Map<String, Object> execute(UUID user, String tool, McpInput input) {
@@ -91,7 +93,7 @@ class McpFitnessWriteService {
         UUID entry = update ? v.input().id("entry_id", true) : null;
         if (update && meals.findByIdAndUserId(entry, user).isEmpty())
             throw new com.wellfitness.common.exception.ResourceNotFoundException("Meal entry not found");
-        var date = v.date();
+        var date = v.date(dates.today(user));
         var type = MealType.valueOf(v.choice("meal_type", "BREAKFAST", "LUNCH", "DINNER", "SNACK"));
         String source = v.choice("nutrition_source", "ESTIMATED", "USER_PROVIDED", "VERIFIED_PRODUCT");
         String reference = null;
